@@ -1,5 +1,5 @@
 {
-  "_comment": "Plan #14 Step C task spec for scripts/code-intel-microbench.mjs. Ground truth locked with graph-dev against Project S WSL clangd 18.1.3 (2026-05-22 to 2026-05-23). Edit projectRoot to your Project S absolute path before running.",
+  "_comment": "Plan #14 Step C task spec for scripts/code-intel-microbench.mjs. Ground truth locked with the reviewer against Project S WSL clangd 18.1.3 (2026-05-22 to 2026-05-23). Edit projectRoot to your Project S absolute path before running.",
   "schema_version": "0.1",
   "projectRoot": "/mnt/c/Users/user/project_s",
   "lockedAt": "2026-05-23",
