@@ -1,0 +1,228 @@
+{
+  "spec": "scripts/ab-specs/references-admission.json",
+  "question": "What does refusing a bare-lowercase REFERENCES terminal do to the graph?",
+  "subject": {
+    "commit": "ccbc599661dabace5db9fd402d0164f8968f9db6",
+    "tree": "e96c38a9e1c345a53f403dd7aec7f0b1c04575f9",
+    "cleanAtRun": true,
+    "dirtyPathsDisclosed": []
+  },
+  "platform": {
+    "node": "v22.20.0",
+    "platform": "win32",
+    "arch": "x64"
+  },
+  "heldFixed": "both arms are detached worktrees of the SAME subject commit; only arm A carries the transport",
+  "closure": {
+    "closureInventoried": false,
+    "dependencyCarrier": "shared mutable node_modules junction from the main checkout",
+    "packageLockSha256": "85d63ae7415dd4a677fe8b7f828769b970117b789c58a3308129cb21e2c24c43",
+    "claimCeiling": "paired observation under one disclosed mutable dependency carrier"
+  },
+  "evidenceDir": "docs/evidence/ab-references-admission",
+  "evidenceRetention": {
+    "policy": [
+      "diffs"
+    ],
+    "durableDirectory": true,
+    "note": "retained artifacts are committed with this receipt; a hash with retained:false is what a re-run must reproduce, not a file you can open"
+  },
+  "arms": [
+    {
+      "name": "A-admit-all-references",
+      "describes": "every REFERENCES terminal admitted, including bare local names",
+      "worktree": "disposable detached worktree at the subject commit",
+      "dependencyTransport": "JUNCTION -> C:\\Docker\\aify-project-graph\\node_modules (shared, mutable)",
+      "probe": "AB-ARM-A-admit-all-references",
+      "governedFileSha256": {
+        "mcp/stdio/ingest/external-admission.js": "39d8cc2d2c7382492954546a6e75bb7ea00070b90d1e6188c366f1c921890389",
+        "mcp/stdio/ingest/resolver.js": "85f606d602edde165f1b3e5a8f756452243c2fc8dfafae0fe2a4b191cfa5d8eb",
+        "mcp/stdio/freshness/unresolved-categorization.js": "595d39aabe1fdff3823aae130322a5dcf34916ff77fbf27663a036469639d1e5",
+        "mcp/stdio/freshness/unresolved-metrics.js": "d84e798dab45f5df6e8a9d2860ff7faca6cb150240ed4dc7a273a24877a7ccde",
+        "scripts/ab-arm-worker.mjs": "4aacecb466698fd962c4bf8386dd2bfc807657d6acc187b19c66c1ce1a4e7147"
+      },
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "disposal": [
+        {
+          "step": "remove-deps-junction",
+          "ok": true
+        },
+        {
+          "step": "remove-registration",
+          "ok": true
+        },
+        {
+          "step": "remove-directory",
+          "ok": true
+        },
+        {
+          "step": "prune",
+          "ok": true
+        }
+      ],
+      "membership": {
+        "retained": false,
+        "nodesFile": null,
+        "nodesSha256": "8273ea715534acc35104a1dcfdeaf75692a9572b46c738eb98dbcc622ac47ebc",
+        "nodesCount": 8177,
+        "edgesFile": null,
+        "edgesSha256": "900b0213f27a98c57dd2075f9de66e1c1fc38b239ea37c9ca71d3e0c8541d1a9",
+        "edgesCount": 27370
+      },
+      "counts": {
+        "nodes": 8177,
+        "edges": 27370,
+        "byRelation": {
+          "CALLS": 9103,
+          "CONTAINS": 1080,
+          "DECLARES_BINDING": 1,
+          "DEFINES": 2500,
+          "EXTENDS": 6,
+          "IMPLEMENTS": 1,
+          "IMPORTS": 1459,
+          "LINKS_TO": 602,
+          "MENTIONS": 34,
+          "REFERENCES": 12573,
+          "TESTS": 3,
+          "USES_TYPE": 8
+        },
+        "externalByRelation": {
+          "CALLS": 5905,
+          "EXTENDS": 6,
+          "REFERENCES": 10461,
+          "USES_TYPE": 2
+        },
+        "dirtyEdgeCount": 10704,
+        "trustDirtyEdgeCount": 38
+      },
+      "failures": []
+    },
+    {
+      "name": "B-type-like-only",
+      "describes": "as committed: only type-like REFERENCES terminals are admitted",
+      "worktree": "disposable detached worktree at the subject commit",
+      "dependencyTransport": "JUNCTION -> C:\\Docker\\aify-project-graph\\node_modules (shared, mutable)",
+      "probe": null,
+      "governedFileSha256": {
+        "mcp/stdio/ingest/external-admission.js": "c32124165f96f5e0d384355edcef6915c7e807f27789b2c3a8ea8cfc2fbabd4d",
+        "mcp/stdio/ingest/resolver.js": "85f606d602edde165f1b3e5a8f756452243c2fc8dfafae0fe2a4b191cfa5d8eb",
+        "mcp/stdio/freshness/unresolved-categorization.js": "595d39aabe1fdff3823aae130322a5dcf34916ff77fbf27663a036469639d1e5",
+        "mcp/stdio/freshness/unresolved-metrics.js": "d84e798dab45f5df6e8a9d2860ff7faca6cb150240ed4dc7a273a24877a7ccde",
+        "scripts/ab-arm-worker.mjs": "4aacecb466698fd962c4bf8386dd2bfc807657d6acc187b19c66c1ce1a4e7147"
+      },
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "disposal": [
+        {
+          "step": "remove-deps-junction",
+          "ok": true
+        },
+        {
+          "step": "remove-registration",
+          "ok": true
+        },
+        {
+          "step": "remove-directory",
+          "ok": true
+        },
+        {
+          "step": "prune",
+          "ok": true
+        }
+      ],
+      "membership": {
+        "retained": false,
+        "nodesFile": null,
+        "nodesSha256": "1ccaedf51619112ce1bdd97409b547bc2710a16678cbfb18199e4e9850b1f857",
+        "nodesCount": 5292,
+        "edgesFile": null,
+        "edgesSha256": "15533a652bb47b4d8acd74847b63070e0f5ad7b5e1b27803ff3a509f94784c4b",
+        "edgesCount": 17563
+      },
+      "counts": {
+        "nodes": 5292,
+        "edges": 17563,
+        "byRelation": {
+          "CALLS": 9103,
+          "CONTAINS": 1080,
+          "DECLARES_BINDING": 1,
+          "DEFINES": 2500,
+          "EXTENDS": 6,
+          "IMPLEMENTS": 1,
+          "IMPORTS": 1459,
+          "LINKS_TO": 602,
+          "MENTIONS": 34,
+          "REFERENCES": 2766,
+          "TESTS": 3,
+          "USES_TYPE": 8
+        },
+        "externalByRelation": {
+          "CALLS": 5905,
+          "EXTENDS": 6,
+          "REFERENCES": 654,
+          "USES_TYPE": 2
+        },
+        "dirtyEdgeCount": 38859,
+        "trustDirtyEdgeCount": 38
+      },
+      "failures": []
+    }
+  ],
+  "comparison": {
+    "retained": true,
+    "sets": {
+      "nodes-only-in-A": {
+        "count": 2885,
+        "file": "nodes-only-in-A.txt",
+        "sha256": "68110d3372577be25bccf7147c76c19ad0717494a05a197ff6dc08eab68b32ed"
+      },
+      "nodes-only-in-B": {
+        "count": 0,
+        "file": "nodes-only-in-B.txt",
+        "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+      },
+      "edges-only-in-A": {
+        "count": 9807,
+        "file": "edges-only-in-A.txt",
+        "sha256": "31f4bacfd6ca06b86c56e9fec852a5bca3012ca48988202683b80dce1f35a80e"
+      },
+      "edges-only-in-B": {
+        "count": 0,
+        "file": "edges-only-in-B.txt",
+        "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+      }
+    }
+  },
+  "verdict": "measured",
+  "published": [
+    {
+      "name": "closure-A-admit-all-references.json",
+      "sha256": "3b5f9f8604076df446b599bcd023d3c7ef1bffe18f983db5d5ef3f05bb1ebe69"
+    },
+    {
+      "name": "closure-B-type-like-only.json",
+      "sha256": "3dec39534a96b95c432695916872d0e6cbc1775f3fa8d19b3ba9b1ce191281d4"
+    },
+    {
+      "name": "edges-only-in-A.txt",
+      "sha256": "31f4bacfd6ca06b86c56e9fec852a5bca3012ca48988202683b80dce1f35a80e"
+    },
+    {
+      "name": "edges-only-in-B.txt",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "name": "nodes-only-in-A.txt",
+      "sha256": "68110d3372577be25bccf7147c76c19ad0717494a05a197ff6dc08eab68b32ed"
+    },
+    {
+      "name": "nodes-only-in-B.txt",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    }
+  ]
+}

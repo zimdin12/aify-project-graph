@@ -2,8 +2,8 @@
   "spec": "scripts/ab-specs/references-admission.json",
   "question": "What does refusing a bare-lowercase REFERENCES terminal do to the graph?",
   "subject": {
-    "commit": "5911d9b41b7f790e11bc8e0b3dd97e0bf13d6af5",
-    "tree": "6e303c3ba4e3cc653e39c32bad96b8b7ee8f655c",
+    "commit": "ccbc599661dabace5db9fd402d0164f8968f9db6",
+    "tree": "e96c38a9e1c345a53f403dd7aec7f0b1c04575f9",
     "cleanAtRun": true,
     "dirtyPathsDisclosed": []
   },
@@ -66,36 +66,36 @@
       "membership": {
         "retained": false,
         "nodesFile": null,
-        "nodesSha256": "2f14783083c592b3741336554f6837ff85612b7c0b77fa56d6fea38e7984e603",
-        "nodesCount": 8167,
+        "nodesSha256": "8273ea715534acc35104a1dcfdeaf75692a9572b46c738eb98dbcc622ac47ebc",
+        "nodesCount": 8177,
         "edgesFile": null,
-        "edgesSha256": "376cfe451b0758f54c5e5b215f72bc61a836b2856820f3b422b44b652b56a362",
-        "edgesCount": 27318
+        "edgesSha256": "900b0213f27a98c57dd2075f9de66e1c1fc38b239ea37c9ca71d3e0c8541d1a9",
+        "edgesCount": 27370
       },
       "counts": {
-        "nodes": 8167,
-        "edges": 27318,
+        "nodes": 8177,
+        "edges": 27370,
         "byRelation": {
-          "CALLS": 9085,
+          "CALLS": 9103,
           "CONTAINS": 1080,
           "DECLARES_BINDING": 1,
-          "DEFINES": 2495,
+          "DEFINES": 2500,
           "EXTENDS": 6,
           "IMPLEMENTS": 1,
-          "IMPORTS": 1458,
+          "IMPORTS": 1459,
           "LINKS_TO": 602,
           "MENTIONS": 34,
-          "REFERENCES": 12545,
+          "REFERENCES": 12573,
           "TESTS": 3,
           "USES_TYPE": 8
         },
         "externalByRelation": {
-          "CALLS": 5891,
+          "CALLS": 5905,
           "EXTENDS": 6,
-          "REFERENCES": 10437,
+          "REFERENCES": 10461,
           "USES_TYPE": 2
         },
-        "dirtyEdgeCount": 10670,
+        "dirtyEdgeCount": 10704,
         "trustDirtyEdgeCount": 38
       },
       "failures": []
@@ -138,36 +138,36 @@
       "membership": {
         "retained": false,
         "nodesFile": null,
-        "nodesSha256": "461ddf934899347a03c9a8e8d2a96f209929258120b72ef65b8189b5c56f2886",
-        "nodesCount": 5289,
+        "nodesSha256": "1ccaedf51619112ce1bdd97409b547bc2710a16678cbfb18199e4e9850b1f857",
+        "nodesCount": 5292,
         "edgesFile": null,
-        "edgesSha256": "cdffdffde8772f783edf7319c4e293c1b931f97310989c654d22f586459aa4e9",
-        "edgesCount": 17535
+        "edgesSha256": "15533a652bb47b4d8acd74847b63070e0f5ad7b5e1b27803ff3a509f94784c4b",
+        "edgesCount": 17563
       },
       "counts": {
-        "nodes": 5289,
-        "edges": 17535,
+        "nodes": 5292,
+        "edges": 17563,
         "byRelation": {
-          "CALLS": 9085,
+          "CALLS": 9103,
           "CONTAINS": 1080,
           "DECLARES_BINDING": 1,
-          "DEFINES": 2495,
+          "DEFINES": 2500,
           "EXTENDS": 6,
           "IMPLEMENTS": 1,
-          "IMPORTS": 1458,
+          "IMPORTS": 1459,
           "LINKS_TO": 602,
           "MENTIONS": 34,
-          "REFERENCES": 2762,
+          "REFERENCES": 2766,
           "TESTS": 3,
           "USES_TYPE": 8
         },
         "externalByRelation": {
-          "CALLS": 5891,
+          "CALLS": 5905,
           "EXTENDS": 6,
           "REFERENCES": 654,
           "USES_TYPE": 2
         },
-        "dirtyEdgeCount": 38757,
+        "dirtyEdgeCount": 38859,
         "trustDirtyEdgeCount": 38
       },
       "failures": []
@@ -177,9 +177,9 @@
     "retained": true,
     "sets": {
       "nodes-only-in-A": {
-        "count": 2878,
+        "count": 2885,
         "file": "nodes-only-in-A.txt",
-        "sha256": "bad04901a9f24f4da9a40bd13030cf3165bd3e2942c6a7779c1e772795248d69"
+        "sha256": "68110d3372577be25bccf7147c76c19ad0717494a05a197ff6dc08eab68b32ed"
       },
       "nodes-only-in-B": {
         "count": 0,
@@ -187,9 +187,9 @@
         "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
       },
       "edges-only-in-A": {
-        "count": 9783,
+        "count": 9807,
         "file": "edges-only-in-A.txt",
-        "sha256": "153af7f9b3b311345bc6d849a23986a759cfee20c291f4b94dd2db9fbf32078f"
+        "sha256": "31f4bacfd6ca06b86c56e9fec852a5bca3012ca48988202683b80dce1f35a80e"
       },
       "edges-only-in-B": {
         "count": 0,
@@ -198,5 +198,70 @@
       }
     }
   },
-  "verdict": "measured"
+  "verdict": "measured",
+  "published": [
+    {
+      "name": "closure-A-admit-all-references.json",
+      "sha256": "3b5f9f8604076df446b599bcd023d3c7ef1bffe18f983db5d5ef3f05bb1ebe69"
+    },
+    {
+      "name": "closure-B-type-like-only.json",
+      "sha256": "3dec39534a96b95c432695916872d0e6cbc1775f3fa8d19b3ba9b1ce191281d4"
+    },
+    {
+      "name": "edges-only-in-A.txt",
+      "sha256": "31f4bacfd6ca06b86c56e9fec852a5bca3012ca48988202683b80dce1f35a80e"
+    },
+    {
+      "name": "edges-only-in-B.txt",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "name": "nodes-only-in-A.txt",
+      "sha256": "68110d3372577be25bccf7147c76c19ad0717494a05a197ff6dc08eab68b32ed"
+    },
+    {
+      "name": "nodes-only-in-B.txt",
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "name": "receipt.json",
+      "sha256": "ef045ccf0cdf5af99c59f39fa3a64afeb2a136aec598b957db78804333b5128c"
+    }
+  ],
+  "publication": {
+    "publishDir": "docs/evidence/ab-references-admission",
+    "replaced": [],
+    "published": [
+      {
+        "name": "closure-A-admit-all-references.json",
+        "sha256": "3b5f9f8604076df446b599bcd023d3c7ef1bffe18f983db5d5ef3f05bb1ebe69"
+      },
+      {
+        "name": "closure-B-type-like-only.json",
+        "sha256": "3dec39534a96b95c432695916872d0e6cbc1775f3fa8d19b3ba9b1ce191281d4"
+      },
+      {
+        "name": "edges-only-in-A.txt",
+        "sha256": "31f4bacfd6ca06b86c56e9fec852a5bca3012ca48988202683b80dce1f35a80e"
+      },
+      {
+        "name": "edges-only-in-B.txt",
+        "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+      },
+      {
+        "name": "nodes-only-in-A.txt",
+        "sha256": "68110d3372577be25bccf7147c76c19ad0717494a05a197ff6dc08eab68b32ed"
+      },
+      {
+        "name": "nodes-only-in-B.txt",
+        "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+      },
+      {
+        "name": "receipt.json",
+        "sha256": "ef045ccf0cdf5af99c59f39fa3a64afeb2a136aec598b957db78804333b5128c"
+      }
+    ],
+    "stagedAt": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\apg-ab-staging-IsFdsU"
+  }
 }
