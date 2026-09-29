@@ -12,7 +12,7 @@ ARM A: rename + importers updated — the ordinary case
   ⛔ PHANTOM file_paths after the run (exact-case, computed independently): NONE
   in rebuild but not incremental: []
   in incremental but not rebuild: []
-  COVERAGE (git-derived, the INVERSE of the phantom walk): population 5 (5, as the fixture defines)
+  COVERAGE of TRACKED files (the INVERSE of the phantom walk): population 5 (5, as the fixture defines)
     files on disk, tracked and indexable, with NO node: NONE
 
   EXPECTED 4 IMPORTS and 0 unresolved, GOT 4 and 0  =>  ARM A PASSES
@@ -30,7 +30,7 @@ ARM B: rename, importers left BROKEN — must be refused loudly, never silently 
   ⛔ PHANTOM file_paths after the run (exact-case, computed independently): NONE
   in rebuild but not incremental: []
   in incremental but not rebuild: []
-  COVERAGE (git-derived, the INVERSE of the phantom walk): population 5 (5, as the fixture defines)
+  COVERAGE of TRACKED files (the INVERSE of the phantom walk): population 5 (5, as the fixture defines)
     files on disk, tracked and indexable, with NO node: NONE
 
   EXPECTED 1 IMPORTS and 6 unresolved, GOT 1 and 6  =>  ARM B PASSES
@@ -48,7 +48,7 @@ ARM C: CASE-ONLY rename middle.js -> Middle.js — the defect this audit was wri
   ⛔ PHANTOM file_paths after the run (exact-case, computed independently): NONE
   in rebuild but not incremental: []
   in incremental but not rebuild: []
-  COVERAGE (git-derived, the INVERSE of the phantom walk): population 5 (5, as the fixture defines)
+  COVERAGE of TRACKED files (the INVERSE of the phantom walk): population 5 (5, as the fixture defines)
     files on disk, tracked and indexable, with NO node: NONE
 
   EXPECTED 4 IMPORTS and 0 unresolved, GOT 4 and 0  =>  ARM C PASSES
@@ -66,7 +66,7 @@ ARM D: rename + rewrite in one commit, which defeats git rename detection
   ⛔ PHANTOM file_paths after the run (exact-case, computed independently): NONE
   in rebuild but not incremental: []
   in incremental but not rebuild: []
-  COVERAGE (git-derived, the INVERSE of the phantom walk): population 5 (5, as the fixture defines)
+  COVERAGE of TRACKED files (the INVERSE of the phantom walk): population 5 (5, as the fixture defines)
     files on disk, tracked and indexable, with NO node: NONE
 
   EXPECTED 4 IMPORTS and 0 unresolved, GOT 4 and 0  =>  ARM D PASSES
@@ -84,7 +84,7 @@ ARM F: CASE-ONLY rename of a PARENT DIRECTORY src/ -> Src/ (graph-dev, executed)
   ⛔ PHANTOM file_paths after the run (exact-case, computed independently): NONE
   in rebuild but not incremental: []
   in incremental but not rebuild: []
-  COVERAGE (git-derived, the INVERSE of the phantom walk): population 5 (5, as the fixture defines)
+  COVERAGE of TRACKED files (the INVERSE of the phantom walk): population 5 (5, as the fixture defines)
     files on disk, tracked and indexable, with NO node: NONE
 
   EXPECTED 4 IMPORTS and 0 unresolved, GOT 4 and 0  =>  ARM F PASSES
@@ -94,7 +94,7 @@ ARM G: same-basename collision — a COUNT and a DIFFERENTIAL are both blind her
 ==============================================================================================
   baseline pairs: ["src/refA.js -> src/a/shared.js","src/refB.js -> src/b/shared.js"]
   POSITIVE  both absolute pairs present at baseline: YES
-  COVERAGE (git-derived, the INVERSE of the phantom walk): population 4 (4, as the fixture defines)
+  COVERAGE of TRACKED files (the INVERSE of the phantom walk): population 4 (4, as the fixture defines)
     files on disk, tracked and indexable, with NO node: NONE
   PLANT     repointed refA's IMPORTS edge at src/b/shared.js: done
   COUNT     2 -> 2: UNCHANGED — a count is structurally blind to this
@@ -116,11 +116,13 @@ ARM H: the coverage limb's own control — and does it see what the phantom walk
 ==============================================================================================
   POSITIVE  clean fixture, coverage population 5, unexplained 0: CLEAN, as it must be
   PLANT     deleted 3 node(s) for src/outerA.js, file left on disk and tracked: done
-  COVERAGE  names the uncovered file: YES — src/outerA.js
+  COVERAGE  names EXACTLY the uncovered file: YES — ["src/outerA.js"]
   PHANTOM   walk over the same graph: SILENT — confirms the direction it structurally cannot see
   DECLARED  the same gap, handed the pass's own skip record: accounted for, not a failure — the two categories are genuinely separate
+  REFUSAL   count(51) > list(1), i.e. a truncated report: REFUSED to classify, and returned no verdict to misread
+  REFUSAL   no numeric count at all: REFUSED — absence is not treated as completeness
 
-  =>  ARM H PASSES — the coverage limb reports a gap the phantom walk is blind to, and declared gaps do not fail it
+  =>  ARM H PASSES — the coverage limb names EXACTLY the gap the phantom walk is blind to, declared gaps do not fail it, and it REFUSES rather than classifying when the skip report may be truncated
 
 ==============================================================================================
 VERDICT
