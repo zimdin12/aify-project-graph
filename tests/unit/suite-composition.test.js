@@ -58,10 +58,12 @@ function classify(filePath) {
   // missed at first, so a genuine conversion (reindex-payload, 2026-08-11) stayed
   // classified as source-contract and the ratchet refused it credit. A measurement that
   // cannot see an improvement will eventually be worked around rather than fixed.
-  const importsImplCode = /from '[^']*\/(mcp|scripts)\//.test(src)
-    || /import\(\s*'[^']*\/(mcp|scripts)\//.test(src);
-  if (readsImplText && !importsImplCode) return 'source_contract';
-  if (readsImplText && importsImplCode) return 'mixed';
+  // A test can also exercise production via a Node child, e.g. listing the actual MCP wire descriptions.
+  const runsImplCode = /from '[^']*\/(mcp|scripts)\//.test(src)
+    || /import\(\s*'[^']*\/(mcp|scripts)\//.test(src)
+    || /\bspawnSync\(process\.execPath,\s*\[['"](?:mcp|scripts)\//u.test(src);
+  if (readsImplText && !runsImplCode) return 'source_contract';
+  if (readsImplText && runsImplCode) return 'mixed';
   return 'behavioural';
 }
 

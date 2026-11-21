@@ -288,7 +288,7 @@ export const TOOLS = [
   {
     name: 'graph_consequences',
     handler: graphConsequences,
-    description: '"What breaks if I touch X?" — cross-layer blast radius for a symbol or file: contracts, features, open tasks, adjacent tests, co-consumer files, recent history, risk flags. Use BEFORE planning a non-trivial change. ★ READ field_provenance BEFORE ACTING: every field is labelled observed (from graph structure — callers, importers, documents_mentioning) or inferred (from the curated feature/task overlay, only as fresh as overlay_age_days). An absent INFERRED entry is NOT evidence of absence. Lists carry {items,total,truncated} — check truncated before treating one as complete. Returns a portable RECEIPT (pins + replay args + a named disconfirming test) so a second agent can validate or refute the claim without re-deriving it; pass receipt:"full" for per-claim provenance.',
+    description: '"What breaks if I touch X?" — cross-layer blast radius for a symbol or file: contracts, features, open tasks, adjacent tests, co-consumer files, recent history, risk flags. Use when you need the blast radius of a proposed change. ★ READ field_provenance BEFORE ACTING: every field is labelled observed (from graph structure — callers, importers, documents_mentioning) or inferred (from the curated feature/task overlay, only as fresh as overlay_age_days). An absent INFERRED entry is NOT evidence of absence. Lists carry {items,total,truncated} — check truncated before treating one as complete. Returns a portable RECEIPT (pins + replay args + a named disconfirming test) so a second agent can validate or refute the claim without re-deriving it; pass receipt:"full" for per-claim provenance.',
     schema: {
       type: 'object',
       properties: {

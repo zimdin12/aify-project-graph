@@ -3,20 +3,19 @@
 //   "before changing a file you did not write"       — dashboard_context
 // No apg skill or instruction may claim either, so an agent is never told two different first moves.
 //
-// The population is DERIVED: every SKILL.md shipped under integrations/ (all four runtime trees, every
-// skill, description and body) plus the instructions block this server injects into every session. A new
-// skill or runtime tree is covered the day it is added, without editing this file.
+// Read all shipped skills and the actual MCP initialization instructions and tools/list descriptions.
+// The matchers catch wordings APG has used, not arbitrary paraphrases of them.
 import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SERVER_INSTRUCTIONS } from '../../../mcp/stdio/server-instructions.js';
 
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const INTEGRATIONS = fileURLToPath(new URL('../../../integrations/', import.meta.url));
 
-// The two claims, in the wordings this repo has actually used for them.
-const START_OF_WORK = /\bat the start of (any|every|a|each) (session|task)|\bfirst action in any session|\bbefore calling any other tool|\b(at|once at) session start|\borient first\b/iu;
-const UNWRITTEN_FILE = /\b(did not|didn['’]t) write\b/iu;
+const START_OF_WORK = /\bat the start of (any|every|a|each) (session|task)|\bfirst (action|call) (in|of) any session|\bbefore calling any other tool|\bat session start|\borient first\b/iu;
+const PRE_CHANGE = /\b(did not|didn['’]t) write\b|\bbefore planning a (?:non-trivial )?change\b/iu;
 
 function shippedSkills() {
   const files = [];
@@ -35,10 +34,33 @@ function shippedSkills() {
 }
 
 function claimsIn(text) {
-  return text.split(/\r?\n/u).flatMap((line, i) => [
-    ...(START_OF_WORK.test(line) ? [`${i + 1}: start-of-work: ${line.trim().slice(0, 120)}`] : []),
-    ...(UNWRITTEN_FILE.test(line) ? [`${i + 1}: file-you-did-not-write: ${line.trim().slice(0, 120)}`] : []),
-  ]);
+  return text.split(/\r?\n/u).flatMap((line, i) => {
+    const start = line.match(START_OF_WORK)?.[0];
+    const change = line.match(PRE_CHANGE)?.[0];
+    return [
+      ...(start ? [`${i + 1}: start-of-work: ${start}`] : []),
+      ...(change ? [`${i + 1}: pre-change: ${change}`] : []),
+    ];
+  });
+}
+
+function readMcpRouting(profile) {
+  const input = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
+    { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
+  ].map((request) => JSON.stringify(request)).join('\n') + '\n';
+  const { status, stdout, stderr, error } = spawnSync(process.execPath,
+    ['mcp/stdio/server.js', `--toolset=${profile}`], {
+      cwd: ROOT, encoding: 'utf8', input, timeout: 10_000,
+      env: { ...process.env, APG_MCP_TOOLS: '' },
+    });
+  if (error) throw error;
+  expect(status, stderr).toBe(0);
+  const responses = stdout.trim().split('\n').map((line) => JSON.parse(line));
+  return {
+    instructions: responses.find(({ id }) => id === 1)?.result?.instructions,
+    tools: responses.find(({ id }) => id === 2)?.result?.tools,
+  };
 }
 
 describe('apg claims neither dashboard entry point (aify-dashboard#16 criterion 1)', () => {
@@ -57,6 +79,9 @@ describe('apg claims neither dashboard entry point (aify-dashboard#16 criterion 
     expect(claimsIn('## FIRST ACTION in any session')).toHaveLength(1);
     expect(claimsIn('- graph_health — run ONCE at session start; nothing else')).toHaveLength(1);
     expect(claimsIn('description: "Use before changing a file, feature or task you did not write"')).toHaveLength(1);
+    expect(claimsIn('FIRST CALL of any session: check graph trust.')).toHaveLength(1);
+    expect(claimsIn('Use before planning a change.')).toHaveLength(1);
+    expect(claimsIn('The verb to call **before planning a non-trivial change**.')).toHaveLength(1);
     expect(claimsIn('Use when you need to know what else is attached to a file, feature or task.')).toHaveLength(0);
   });
 
@@ -65,7 +90,19 @@ describe('apg claims neither dashboard entry point (aify-dashboard#16 criterion 
     expect(found, found.join('\n')).toEqual([]);
   });
 
-  it('the server instructions make neither claim', () => {
-    expect(claimsIn(SERVER_INSTRUCTIONS)).toEqual([]);
+  it.each(['default', 'lean', 'full', 'code-intel'])('MCP %s makes neither claim', (profile) => {
+    const { instructions, tools } = readMcpRouting(profile);
+    expect(instructions).toContain('aify-project-graph');
+    expect(tools?.length, 'tools/list must expose descriptions').toBeGreaterThan(0);
+    if (profile !== 'code-intel') {
+      expect(tools.map(({ name }) => name)).toEqual(expect.arrayContaining(['graph_health', 'graph_consequences']));
+    }
+    const descriptions = tools.map(({ name, description }) => {
+      expect(description?.trim(), `${name} must have a description`).toBeTruthy();
+      return [name, description];
+    });
+    const surfaces = [['initialize.instructions', instructions], ...descriptions];
+    const found = surfaces.flatMap(([name, text]) => claimsIn(text).map((claim) => `${name}:${claim}`));
+    expect(found, `${profile} (${tools.length} listed tools)\n${found.join('\n')}`).toEqual([]);
   });
 });
