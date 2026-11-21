@@ -27,12 +27,12 @@ DISCOVERABILITY: if you see no graph_* / code_intel_* tools, they are NOT missin
 run ToolSearch with query "graph" to load them. Any repo with .aify-graph/ has this
 server; reach for it before falling back to grep.
 
-ORIENT FIRST (cheap, often saves 2-5 shell calls):
+ORIENT (cheap, often saves 2-5 shell calls):
 - graph_packet {target, mode} — first move WHEN STILL ORIENTING ("what is X / how does Y work").
   ★ ALREADY HAVE A PRECISE QUESTION? Use the verb that names it (breaks-if-I-change ->
   graph_consequences; who-calls -> code_intel_references).
 - Read .aify-graph/brief.* (brief.agent.md / brief.onboard.md / brief.plan.md) to orient before grepping.
-- graph_health — run ONCE at session start; nothing else answers "can I trust what I am about to
+- graph_health — run once before you rely on graph answers; nothing else answers "can I trust what I am about to
   be told". Field-rated the highest-value call here: it caught a wrong-toolchain compile DB.
 - graph_onboard / graph_tour walk an unfamiliar repo but MAY NOT BE CALLABLE (see TOOL SURFACE) — graph_packet mode:orient answers the same question.
 

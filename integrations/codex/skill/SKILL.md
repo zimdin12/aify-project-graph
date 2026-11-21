@@ -1,15 +1,15 @@
 ---
 name: aify-project-graph
-description: Use AT THE START of any session in a repo that has `.aify-graph/` — the precomputed briefs are the fastest way to orient and often avoid 2-5 shell calls. Also use when planning changes, tracing execution, or pulling cross-layer context. Prefer static briefs first; use live verbs only for precision queries the brief cannot answer. If `.aify-graph/` is missing, run `/graph-build-all` to create it.
+description: Use for code-structure questions in a repo that has `.aify-graph/` — the precomputed briefs answer orientation questions and often avoid 2-5 shell calls. Also use when planning changes, tracing execution, or pulling cross-layer context. Prefer static briefs first; use live verbs only for precision queries the brief cannot answer. If `.aify-graph/` is missing, run `/graph-build-all` to create it.
 ---
 
 # aify-project-graph
 
 This graph is a **map**, not the source of truth. Use it to narrow the search space, then read the real files before changing code.
 
-## FIRST ACTION in any session
+## Read the brief before exploring the code
 
-Before calling any other tool, check whether this repo has a graph:
+When you need the shape of this code, check whether the repo has a graph before exploring with shell:
 
 ```bash
 ls .aify-graph/brief.agent.md 2>/dev/null
@@ -73,7 +73,7 @@ Ordered N-step orientation walk for a repo you don't know yet: entrypoints → n
 
 A stale **"not found"** is NOT proof a symbol is gone. Re-index before concluding anything was deleted.
 
-**`graph_health.refreshMechanism` says whether anything is keeping this graph current.** Read it once at session start; it is the difference between "the graph is behind" and "the graph will STAY behind":
+**`graph_health.refreshMechanism` says whether anything is keeping this graph current.** Read it before you rely on a graph answer; it is the difference between "the graph is behind" and "the graph will STAY behind":
 
 - `ok` — git hooks refresh on every commit/pull/branch-switch/rebase. Staleness is transient.
 - `unconfigured` — no hooks. Nothing refreshes this repo. NOT a failure, just never set up: `node <apg>/scripts/install-graph-hook.mjs <repoRoot>`, per-clone (`git clone` does not carry hooks).

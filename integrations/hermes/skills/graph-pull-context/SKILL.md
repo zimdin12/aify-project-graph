@@ -1,6 +1,6 @@
 ---
 name: graph-pull-context
-description: "Use before changing a file, feature or task you did not write — when you need to know what ELSE is attached to it: the open task nobody mentioned, the contract it is named in, the feature it belongs to. Answers the question and says plainly when the answer is thin."
+description: "Use when you need to know what ELSE is attached to a file, feature or task: the open task nobody mentioned, the contract it is named in, the feature it belongs to. Answers the question and says plainly when the answer is thin."
 ---
 
 # What else is attached to this?

@@ -77,11 +77,12 @@ afterAll(async () => {
   if (repo) await rm(repo, { recursive: true, force: true });
 });
 
-function runRpc(messages) {
+function runRpc(messages, profile) {
   return new Promise((resolve, reject) => {
-    const child = spawn('node', ['mcp/stdio/server.js'], {
+    const args = ['mcp/stdio/server.js', ...(profile ? [`--toolset=${profile}`] : [])];
+    const child = spawn(process.execPath, args, {
       cwd: process.cwd(),
-      env: { ...process.env },
+      env: profile ? { ...process.env, APG_MCP_TOOLS: 'graph_health' } : { ...process.env },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let stdout = '';
@@ -124,6 +125,14 @@ function proseSurfaces(value, path = [], found = new Set()) {
   }
   return found;
 }
+
+it.each(['default', 'lean'])('the %s health description does not claim session entry', async (profile) => {
+  const lines = await runRpc([{ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }], profile);
+  const health = lines.find((line) => line.id === 2)?.result?.tools?.find((tool) => tool.name === 'graph_health');
+  expect(health?.description).toMatch(/trust level/iu);
+  const claims = health.description.match(/\bfirst call of any session\b/iu) ?? [];
+  expect([...claims], `${profile} tools/list still claims session entry`).toEqual([]);
+});
 
 describe('the surfaces this server injects into every agent prompt', () => {
   let initResult;

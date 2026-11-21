@@ -307,7 +307,7 @@ const SHORT_DESCRIPTIONS = new Map([
   ['graph_search',      'Fuzzy symbol search. Use when the exact name is unknown.'],
   ['graph_file',        'Whole-file digest (symbols + exports). Use when briefs do not cover the file.'],
 
-  ['graph_health',      'FIRST CALL of any session: "can I trust what this graph is about to tell me?" Trust level, staleness, coverage, and up to 3 ranked next actions — EMPTY on a healthy repo, which is what makes a populated list mean something. ★ SCOPE: this verdict constrains GRAPH-backed verbs only; the live code_intel_* verbs query the language server directly. For a delete decision read evidence.exhaustive on code_intel_references, not this summary.'],
+  ['graph_health',      'Check whether an APG graph is usable for your question. Trust level, staleness, coverage, and up to 3 ranked next actions — EMPTY on a healthy repo, which is what makes a populated list mean something. ★ SCOPE: this verdict constrains GRAPH-backed verbs only; the live code_intel_* verbs query the language server directly. For a delete decision read evidence.exhaustive on code_intel_references, not this summary.'],
 
   ['graph_packet',      'ORIENTATION packet for a task/feature/symbol — use when you do NOT yet have a precise question. If you already know the question ("what breaks if I change X" -> graph_consequences; "who calls X" -> code_intel_references), call that verb instead: this is NOT a mandatory first step. Returns ~500-900 tokens of fixed-schema markdown. mode=orient|plan|debug|review|audit|verify; verify is post-edit and takes files[] instead of a target.'],
 
