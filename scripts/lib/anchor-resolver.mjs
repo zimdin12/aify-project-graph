@@ -229,6 +229,14 @@ export function resolveAnchor({ repoRoot, item, deps }) {
   const wholeFile = WHOLE_FILE_KINDS.includes(kind);
   if (!wholeFile && kind !== 'symbol') return unwatched(watchId, 'unsupported_anchor_kind');
 
+  // The sweep can supply a commit reader specifically for content-only whole-file anchors.
+  // Select it before asking whether the working tree contains the file.
+  let config;
+  if (wholeFile && deps.observeContent) {
+    config = codeConfig(deps, relPath);
+    if (config === null && !deps.isDocument(relPath)) return observeContent(item, relPath, deps);
+  }
+
   // ⛔ GONE IS DECIDED FIRST, AND BY THE SOURCE RATHER THAN THE GRAPH. A graph that has not been reindexed still
   // holds nodes for a deleted file. By default the source is the working tree, listed segment by segment; a caller
   // reading a COMMIT injects `isPresent` and `where`, because the tree is then the wrong place to ask.
@@ -257,12 +265,7 @@ export function resolveAnchor({ repoRoot, item, deps }) {
   }
   if (Buffer.byteLength(source, 'utf8') > SIZE_CAP_BYTES) return unwatched(watchId, 'too_large');
 
-  let config = null;
-  try {
-    config = deps.languageOf(relPath);
-  } catch {
-    config = null;
-  }
+  if (config === undefined) config = codeConfig(deps, relPath);
 
   // ── The document path. Asked BEFORE the content fallback, because the code extractor's refusal is not a
   // statement about coverage — AGENTS.md throws there and still has a Document node.
@@ -272,10 +275,7 @@ export function resolveAnchor({ repoRoot, item, deps }) {
     // the file's text is what is watched. CRLF is folded to LF first: the sweep reads a commit and a reconfirm may
     // read a working tree under autocrlf, and the same text must stamp the same from either.
     if (!deps.isDocument(relPath)) {
-      return decide(watchId, stamp, STAMP_VERSIONS.content, hashOf(source.replaceAll('\r\n', '\n')), {
-        evidence: `content of ${relPath}, line endings folded to LF. No parser covers this file type, so every `
-          + 'other edit, including whitespace and comments, is a change',
-      });
+      return stampContent({ watchId, stamp, source, relPath });
     }
     const links = docLinkSet(deps.docReferences(source));
     return decide(watchId, stamp, STAMP_VERSIONS.doc, hashOf(links), {
@@ -365,16 +365,41 @@ export function resolveAnchor({ repoRoot, item, deps }) {
   });
 }
 
-/**
- * Turn a fresh observation into the seam's verdict, given what it had stored.
- *
- * ⛔ NO BASELINE IS `restamp`, NOT `changed`. A null stamp means the service never recorded one, so there is
- * nothing to have changed FROM; reporting `changed` would mark every anchor on the first sweep. Same one step
- * out: a stamp in a format this provider no longer produces cannot be compared, so it re-baselines.
- */
-function decide(watchId, stamp, stampVersion, hash, { evidence, gone = false }) {
+function codeConfig(deps, relPath) {
+  try { return deps.languageOf(relPath); } catch { return null; }
+}
+
+function observeContent({ watchId, stamp }, relPath, deps) {
+  let observation;
+  try { observation = deps.observeContent(relPath); }
+  catch { return unwatched(watchId, 'source_unreadable'); }
+  if (observation === null) {
+    return decide(watchId, stamp, STAMP_VERSIONS.content, null, {
+      gone: true, evidence: `${relPath} is absent from the reserved commit`,
+    });
+  }
+  const { source, commit } = observation ?? {};
+  if (typeof source !== 'string' || typeof commit !== 'string' || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(commit)) {
+    return unwatched(watchId, 'source_unreadable');
+  }
+  if (Buffer.byteLength(source, 'utf8') > SIZE_CAP_BYTES) return unwatched(watchId, 'too_large');
+  return stampContent({ watchId, stamp, source, relPath,
+    stampWitness: { scope: 'whole-file-utf8-lf-v1', source: 'git-blob', commit, complete: true },
+  });
+}
+
+function stampContent({ watchId, stamp, source, relPath, stampWitness }) {
+  return decide(watchId, stamp, STAMP_VERSIONS.content, hashOf(source.replaceAll('\r\n', '\n')), {
+    evidence: `content of ${relPath}, line endings folded to LF. No parser covers this file type, so every `
+      + 'other edit, including whitespace and comments, is a change',
+    stampWitness,
+  });
+}
+
+// Without a comparable baseline, report a restamp rather than a change.
+function decide(watchId, stamp, stampVersion, hash, { evidence, gone = false, stampWitness }) {
   if (gone) return result(watchId, 'gone', { evidence, trust: EXTRACTED_TRUST });
-  const base = { evidence, trust: EXTRACTED_TRUST, stamp: { hash, stampVersion } };
+  const base = { evidence, trust: EXTRACTED_TRUST, stamp: { hash, stampVersion }, ...(stampWitness && { stampWitness }) };
   if (stamp === null || stamp === undefined) {
     return result(watchId, 'restamp', {
       ...base, cause: 'first-baseline', evidence: `first baseline for this anchor — ${evidence}`,

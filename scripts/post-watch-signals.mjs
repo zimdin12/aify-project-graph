@@ -37,7 +37,6 @@ import { makeInstruments, readProviderConfig, headOf, dirtyCountOf, dirtyRefusal
 
 // The repository is the working directory, so pointing this at a scratch repo is `cd` and nothing else.
 const repoRoot = process.cwd();
-const instruments = makeInstruments(repoRoot);
 
 async function main() {
   const args = process.argv.slice(2);
@@ -56,7 +55,7 @@ async function main() {
   //    batch with code it never read. Sweep identity reserves against this head, so it has to be known first.
   const commit = headOf(repoRoot);
   const dirty = dirtyCountOf(repoRoot);
-  // ⛔ The sweep reads the TREE and the batch names the COMMIT; the service cannot see the difference. Refused
+  // Non-content anchors still read the working tree, although the batch names the commit. Refused
   //    unless --allow-dirty. A dry run sends nothing, so it only warns.
   const refusal = dirtyRefusal({ dirty, allowDirty, act: 'sweep' });
   if (refusal !== null && !dryRun) {
@@ -83,7 +82,8 @@ async function main() {
   }
   console.log(`watch set     revision ${set.watchRevision}, ${set.items.length} items`);
 
-  // 2. Resolve every anchor, independently.
+  // 2. Only reserved whole-file content observations read the commit. Other anchors retain their working-tree readers.
+  const instruments = makeInstruments(repoRoot, dryRun ? {} : { contentAt: commit });
   const resolved = set.items.map((item) => resolveAnchor({ repoRoot, item, deps: instruments }));
 
   // 3. Prove the batch covers the set BEFORE sending it. Their `incomplete_batch` refusal is the backstop;

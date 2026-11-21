@@ -14,6 +14,7 @@ import { getLanguageConfig } from '../../mcp/stdio/ingest/languages/index.js';
 import { fileStructuralFingerprint } from '../../mcp/stdio/ingest/fingerprint.js';
 import { scanDocReferences } from '../../mcp/stdio/analysis/doc-links.js';
 import { isDocument } from '../../mcp/stdio/ingest/sweep.js';
+import { repoRelativeProblem } from './provider-paths.mjs';
 
 /**
  * The real instruments, wired to the resolver's injection points, for one repository.
@@ -26,7 +27,7 @@ import { isDocument } from '../../mcp/stdio/ingest/sweep.js';
  * The repository is a parameter rather than `process.cwd()` read here, so a caller decides what it points at
  * and a test can point it at a scratch tree.
  */
-export function makeInstruments(repoRoot, { at } = {}) {
+export function makeInstruments(repoRoot, { at, contentAt } = {}) {
   const shared = {
     languageOf: (relPath) => getLanguageConfig(relPath),
     isDocument: (relPath) => isDocument(relPath),
@@ -36,25 +37,39 @@ export function makeInstruments(repoRoot, { at } = {}) {
   };
   if (at === undefined) {
     // The working tree. Presence is left to the resolver's own segment-by-segment listing.
-    return { ...shared, readSource: (relPath) => readFileSync(join(repoRoot, relPath), 'utf8') };
+    const working = { ...shared, readSource: (relPath) => readFileSync(join(repoRoot, relPath), 'utf8') };
+    if (contentAt === undefined) return working;
+    return { ...working, observeContent: commitSource(repoRoot, contentAt).observeContent };
   }
   return { ...shared, ...commitSource(repoRoot, at) };
 }
 
 function commitSource(repoRoot, at) {
-  const git = (args) => execFileSync('git', ['-C', repoRoot, ...args], {
-    encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
+  const git = (args, encoding = 'utf8') => execFileSync('git', ['-C', repoRoot, ...args], {
+    encoding, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
   });
   const gitPath = (relPath) => String(relPath).replaceAll('\\', '/');
   let pinned;
   const commit = () => (pinned ??= git(['rev-parse', '--verify', '--end-of-options', `${at}^{commit}`]).trim());
+  const lookup = (path, head) => exactTreeEntry(
+    git(['--literal-pathspecs', 'ls-tree', '-z', '--full-tree', head, '--', path]), path,
+  );
   return {
     readSource: (relPath) => git(['cat-file', 'blob', `${commit()}:${gitPath(relPath)}`]),
-    isPresent: (relPath) => {
-      const path = gitPath(relPath);
+    isPresent: (relPath) => lookup(gitPath(relPath), commit())?.type === 'blob',
+    observeContent: (path) => {
+      if (repoRelativeProblem(path) !== null) throw new Error('invalid content path');
       const head = commit();
-      const result = git(['--literal-pathspecs', 'ls-tree', '-z', '--full-tree', head, '--', path]);
-      return exactBlobEntry(result, path);
+      if (head !== at || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(head)) {
+        throw new Error('content observation requires the full reserved commit');
+      }
+      const entry = lookup(path, head);
+      if (entry === null) return null;
+      if (entry.type !== 'blob' || !/^100(?:644|755)$/u.test(entry.mode) || entry.oid.length !== head.length) {
+        throw new Error('not a regular blob with a full object ID');
+      }
+      const bytes = git(['cat-file', 'blob', entry.oid], 'buffer');
+      return { source: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes), commit: head };
     },
     where: `commit ${String(at).slice(0, 12)}`,
   };
@@ -62,14 +77,12 @@ function commitSource(repoRoot, at) {
 
 // Empty output from a successful lookup is absence. A failed Git command or unexpected output
 // cannot establish it. Retain the existing blob-only test, including its symlink policy.
-function exactBlobEntry(output, path) {
-  if (output === '') return false;
+function exactTreeEntry(output, path) {
+  if (output === '') return null;
   // A single record has exactly one NUL, at the end. The requested path must be that record's path.
-  const row = /^[0-7]{6} (blob|tree|commit) [a-f0-9]+\t([^\0]+)\0$/u.exec(output);
-  if (!row || row[2] !== path) {
-    throw new Error('invalid exact Git tree lookup result');
-  }
-  return row[1] === 'blob';
+  const row = /^([0-7]{6}) (blob|tree|commit) ([a-f0-9]+)\t([^\0]+)\0$/u.exec(output);
+  if (!row || row[4] !== path) throw new Error('invalid exact Git tree lookup result');
+  return { mode: row[1], type: row[2], oid: row[3] };
 }
 
 /**
