@@ -79,6 +79,8 @@ export const UNWATCHED_REASONS = Object.freeze({
     + 'from it at all, so it cannot tell a deleted symbol from one it never models (it models functions, '
     + 'including const-assigned arrows; it does not model data constants) — refusing rather than reporting '
     + 'this anchor as gone',
+  symbol_name_unverified: 'the extractor did not resolve this name, and the source spelling check cannot '
+    + 'rule out an unmodeled symbol. No deletion is inferred',
   too_large: 'file exceeds the extraction size cap and is absent from the graph by design',
   unparseable: 'this file did not parse cleanly (a syntax error, or the parser failing outright), so the '
     + 'extraction is partial and anything it missed is absent rather than proven absent',
@@ -118,6 +120,22 @@ const WHOLE_FILE_KINDS = Object.freeze(['module', 'file']);
 // ⚠ Used as a COMPLEMENT rather than listing the symbol types, so a new symbol type counts as a symbol here
 // without an edit — a list you must remember to update is a defect with a delay on it.
 const FILE_LEVEL_TYPES = Object.freeze(['File', 'Module', 'Directory', 'Document', 'Config', 'Repository']);
+
+const IDENTIFIER = /[$_\p{ID_Start}][$‌‍\p{ID_Continue}]*/gu;
+
+// A conservative veto, not an additional symbol extractor. A declaration, reference, or comment
+// with the same spelling is enough to withhold `gone`. APG qnames end with the written symbol name.
+function sourceAllowsSymbolMiss(name, source) {
+  const parts = name.split('.');
+  const leaf = parts.at(-1).normalize('NFKC');
+  if (parts.some((part) => part === '') || !leaf || leaf.match(IDENTIFIER)?.[0] !== leaf) return false;
+  // Escaped identifiers and continued source lines can spell names this lexical check would miss.
+  if (/\\(?:[uU](?:\{|[\da-fA-F])|\r?\n)/u.test(source)) return false;
+  for (const [token] of source.normalize('NFKC').matchAll(IDENTIFIER)) {
+    if (token === leaf) return false;
+  }
+  return true;
+}
 
 /**
  * What APG can honestly claim. `exhaustive` is FALSE, and not as a hedge: the fingerprint covers what the
@@ -322,16 +340,17 @@ export function resolveAnchor({ repoRoot, item, deps }) {
   }
   const match = matches[0];
   if (!match) {
-    // The instrument demonstrably speaks here — it found other symbols in this very file — so an absence is
-    // now evidence rather than silence.
+    if (!sourceAllowsSymbolMiss(name, source)) return unwatched(watchId, 'symbol_name_unverified');
+    // Other extracted symbols do not establish coverage of this name. The source veto is a second check.
+    // A clear spelling check still covers only this file, not aliases or generated symbols.
     // ⚠ THE COUNT AND THE LIST MOVE WHEN UNRELATED FUNCTIONS COME AND GO, so this text is not a stable identity
     // for the finding. Kept deliberately: they are the population beside the verdict, and the dashboard keys a
     // gone finding on status + anchor + baseline, never on this text (agreed 2026-10-01).
     return decide(watchId, stamp, STAMP_VERSIONS.symbol, null, {
       gone: true,
       evidence: `${name} is not among the ${symbols.length} symbols extracted from ${relPath} `
-        + `(${symbols.slice(0, 8).map((n) => n.label).join(', ')}) — the extractor does model symbols in `
-        + 'this file, so its absence here is evidence rather than silence',
+        + `(${symbols.slice(0, 8).map((n) => n.label).join(', ')}) and its identifier spelling was not found `
+        + 'in that file',
     });
   }
   return decide(watchId, stamp, STAMP_VERSIONS.symbol, hashOf([match.structural_fp, match.dependency_fp]), {
