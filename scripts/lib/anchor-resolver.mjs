@@ -126,9 +126,9 @@ const IDENTIFIER = /[$_\p{ID_Start}][$‌‍\p{ID_Continue}]*/gu;
 // A conservative veto, not an additional symbol extractor. A declaration, reference, or comment
 // with the same spelling is enough to withhold `gone`. APG qnames end with the written symbol name.
 function sourceAllowsSymbolMiss(name, source) {
-  const parts = name.split('.');
-  const leaf = parts.at(-1).normalize('NFKC');
-  if (parts.some((part) => part === '') || !leaf || leaf.match(IDENTIFIER)?.[0] !== leaf) return false;
+  // Module names come from paths and can contain repeated dots. Only the final segment is an identifier.
+  const leaf = name.slice(name.lastIndexOf('.') + 1).normalize('NFKC');
+  if (!leaf || leaf.match(IDENTIFIER)?.[0] !== leaf) return false;
   // Escaped identifiers and continued source lines can spell names this lexical check would miss.
   if (/\\(?:[uU](?:\{|[\da-fA-F])|\r?\n)/u.test(source)) return false;
   for (const [token] of source.normalize('NFKC').matchAll(IDENTIFIER)) {

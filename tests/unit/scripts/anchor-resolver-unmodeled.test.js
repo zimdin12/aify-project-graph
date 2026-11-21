@@ -15,9 +15,9 @@ const fixtures = [
 const refusal = 'symbol_name_unverified';
 const head = 'c'.repeat(40);
 
-function withFile(extension, body, check) {
+function withFile(extension, body, check, stem = 'mixed') {
   const repoRoot = mkdtempSync(join(tmpdir(), 'apg-symbol-spelling-'));
-  const path = `mixed.${extension}`;
+  const path = `${stem}.${extension}`;
   const write = (text) => writeFileSync(join(repoRoot, path), `${text}\n`);
   const deps = makeInstruments(repoRoot);
   const anchor = (name) => ({ path, name, kind: 'symbol' });
@@ -48,6 +48,22 @@ it.each(fixtures)('%s: a removed function still reports gone with a surviving pe
     expect(observe('removed', baseline.row.stamp).row.status).toBe('gone');
     expect(observe('removed').row.status).toBe('gone');
   });
+});
+
+it.each([
+  ['ts', 'mixed', 'class Foo { keeper() {} removed() {} }', 'class Foo { keeper() {} }'],
+  ['py', 'mixed', 'class Foo:\n    def keeper(self): pass\n    def removed(self): pass', 'class Foo:\n    def keeper(self): pass'],
+  ['cpp', 'mixed', 'namespace Foo { void keeper() {} void removed() {} }', 'namespace Foo { void keeper() {} }'],
+  ['ts', 'mixed..part', 'class Foo { keeper() {} removed() {} }', 'class Foo { keeper() {} }'],
+])('%s %s: a clean deletion still reports gone by qualified name', (extension, stem, before, after) => {
+  withFile(extension, before, ({ observe, write }) => {
+    const name = `${stem}.Foo.removed`;
+    const baseline = observe(name);
+    expect(baseline.row.stamp?.stampVersion).toBe(STAMP_VERSIONS.symbol);
+    write(after);
+    expect(observe(`${stem}.Foo.keeper`).row.stamp?.stampVersion).toBe(STAMP_VERSIONS.symbol);
+    expect(observe(name, baseline.row.stamp).row.status).toBe('gone');
+  }, stem);
 });
 
 it('uses the qualified name leaf as a veto and carries it through resolve and stamp', () => {
