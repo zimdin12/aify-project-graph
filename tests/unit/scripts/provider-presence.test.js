@@ -145,6 +145,34 @@ it('malformed Git metadata cannot prove absence at a verified commit', () => {
   });
 });
 
+it.each(['.', './', '/'])('working tree: %j names no file and cannot establish deletion', (emptyPath) => {
+  withRepo(({ root }) => {
+    const deps = makeInstruments(root);
+    expect(resolveAnchor({ repoRoot: root, item, deps }).row.status).toBe('restamp');
+    const invalid = { ...item, anchor: { ...anchor, path: emptyPath } };
+    expect(resolveAnchor({ repoRoot: root, item: invalid, deps })).toMatchObject(unreadable);
+  });
+});
+
+it.each([1, 2])('commit: trailing slash cannot turn %i child row(s) into a file match', (count) => {
+  withRepo(({ root, head, git, commit }) => {
+    if (count === 2) {
+      writeFileSync(join(root, 'src', 'second.js'), 'export function b() {}\n');
+      git('add', '--all');
+      head = commit();
+    }
+    const deps = makeInstruments(root, { at: head });
+    expect(resolveAnchor({ repoRoot: root, item, deps }).row.status).toBe('restamp');
+    const path = 'src/';
+    const rows = git('--literal-pathspecs', 'ls-tree', '-z', '--full-tree', head, '--', path);
+    expect(rows.split('\0').filter(Boolean)).toHaveLength(count);
+    const directory = { ...item, anchor: { ...anchor, path } };
+    io.reads = 0;
+    expect(resolveAnchor({ repoRoot: root, item: directory, deps })).toMatchObject(unreadable);
+    expect(io.reads).toBe(0);
+  });
+});
+
 it('presence and content stay pinned to the same commit when the named ref moves', () => {
   withRepo(({ root, remove, git, commit }) => {
     const pinned = makeInstruments(root, { at: 'HEAD' });

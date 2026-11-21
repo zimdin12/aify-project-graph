@@ -47,21 +47,14 @@ function commitSource(repoRoot, at) {
   });
   const gitPath = (relPath) => String(relPath).replaceAll('\\', '/');
   let pinned;
-  const commit = () => {
-    if (pinned === undefined) {
-      const full = git(['rev-parse', '--verify', '--end-of-options', `${at}^{commit}`]).trim();
-      if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(full)) throw new Error('invalid commit lookup result');
-      pinned = full;
-    }
-    return pinned;
-  };
+  const commit = () => (pinned ??= git(['rev-parse', '--verify', '--end-of-options', `${at}^{commit}`]).trim());
   return {
     readSource: (relPath) => git(['cat-file', 'blob', `${commit()}:${gitPath(relPath)}`]),
     isPresent: (relPath) => {
       const path = gitPath(relPath);
       const head = commit();
       const result = git(['--literal-pathspecs', 'ls-tree', '-z', '--full-tree', head, '--', path]);
-      return exactBlobEntry(result, path, head.length);
+      return exactBlobEntry(result, path);
     },
     where: `commit ${String(at).slice(0, 12)}`,
   };
@@ -69,10 +62,11 @@ function commitSource(repoRoot, at) {
 
 // Empty output from a successful lookup is absence. A failed Git command or unexpected output
 // cannot establish it. Retain the existing blob-only test, including its symlink policy.
-function exactBlobEntry(output, path, oidLength) {
+function exactBlobEntry(output, path) {
   if (output === '') return false;
-  const row = /^[0-7]{6} (blob|tree|commit) ([a-f0-9]+)\t([^\0]+)\0$/u.exec(output);
-  if (!row || row[0] !== output || row[2].length !== oidLength || row[3] !== path) {
+  // A single record has exactly one NUL, at the end. The requested path must be that record's path.
+  const row = /^[0-7]{6} (blob|tree|commit) [a-f0-9]+\t([^\0]+)\0$/u.exec(output);
+  if (!row || row[2] !== path) {
     throw new Error('invalid exact Git tree lookup result');
   }
   return row[1] === 'blob';
