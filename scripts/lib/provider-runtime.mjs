@@ -38,22 +38,44 @@ export function makeInstruments(repoRoot, { at } = {}) {
     // The working tree. Presence is left to the resolver's own segment-by-segment listing.
     return { ...shared, readSource: (relPath) => readFileSync(join(repoRoot, relPath), 'utf8') };
   }
-  // ⛔ A COMMIT. Contents come from `git show <at>:<path>` and presence from the object's TYPE at that path, so
-  // uncommitted edits neither change an answer nor make it fail (DESIGN-GRAPHS amendment 2). Git looks a path up
-  // byte for byte, so a wrong-case spelling is absent here even on a case-insensitive filesystem; and only a
-  // `blob` is a file, so a directory is absent too.
-  const spec = (relPath) => `${at}:${String(relPath).replaceAll('\\', '/')}`;
+  return { ...shared, ...commitSource(repoRoot, at) };
+}
+
+function commitSource(repoRoot, at) {
   const git = (args) => execFileSync('git', ['-C', repoRoot, ...args], {
     encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
   });
+  const gitPath = (relPath) => String(relPath).replaceAll('\\', '/');
+  let pinned;
+  const commit = () => {
+    if (pinned === undefined) {
+      const full = git(['rev-parse', '--verify', '--end-of-options', `${at}^{commit}`]).trim();
+      if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(full)) throw new Error('invalid commit lookup result');
+      pinned = full;
+    }
+    return pinned;
+  };
   return {
-    ...shared,
-    readSource: (relPath) => git(['cat-file', 'blob', spec(relPath)]),
+    readSource: (relPath) => git(['cat-file', 'blob', `${commit()}:${gitPath(relPath)}`]),
     isPresent: (relPath) => {
-      try { return git(['cat-file', '-t', spec(relPath)]).trim() === 'blob'; } catch { return false; }
+      const path = gitPath(relPath);
+      const head = commit();
+      const result = git(['--literal-pathspecs', 'ls-tree', '-z', '--full-tree', head, '--', path]);
+      return exactBlobEntry(result, path, head.length);
     },
     where: `commit ${String(at).slice(0, 12)}`,
   };
+}
+
+// Empty output from a successful lookup is absence. A failed Git command or unexpected output
+// cannot establish it. Retain the existing blob-only test, including its symlink policy.
+function exactBlobEntry(output, path, oidLength) {
+  if (output === '') return false;
+  const row = /^[0-7]{6} (blob|tree|commit) ([a-f0-9]+)\t([^\0]+)\0$/u.exec(output);
+  if (!row || row[0] !== output || row[2].length !== oidLength || row[3] !== path) {
+    throw new Error('invalid exact Git tree lookup result');
+  }
+  return row[1] === 'blob';
 }
 
 /**

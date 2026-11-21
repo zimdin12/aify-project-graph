@@ -92,6 +92,7 @@ export const UNWATCHED_REASONS = Object.freeze({
     + 'kind "symbol"; it cannot honestly resolve this anchor kind and has not guessed at what its author '
     + 'meant',
   no_path: 'the anchor carries no usable repo-relative path, so there is nothing to resolve it against',
+  source_unreadable: 'the provider could not complete the source path lookup; it cannot tell whether the file is present',
   unreadable_baseline: 'the stored baseline for this anchor is missing its hash or its version, so it cannot be '
     + 'compared with anything — a damaged baseline is reported, not re-baselined over and not read as a change',
   ambiguous_anchor: 'the anchor names more than one symbol in this file, so stamping any one of them would be a '
@@ -186,14 +187,11 @@ export const EXTRACTED_TRUST = Object.freeze({ provenance: 'EXTRACTED', exhausti
  */
 export function presentWithExactCase(repoRoot, relPath) {
   const segments = String(relPath).split(/[\\/]+/u).filter((s) => s && s !== '.');
-  if (segments.length === 0) return false;
+  if (segments.length === 0) throw new Error('no file path to look up');
   let parent = repoRoot;
   for (const segment of segments) {
-    try {
-      if (!readdirSync(parent).includes(segment)) return false;
-    } catch {
-      return false; // A parent that cannot be listed cannot contain the child. FAIL CLOSED.
-    }
+    // A successful listing can establish a miss. A listing error must reach the resolver.
+    if (!readdirSync(parent).includes(segment)) return false;
     parent = join(parent, segment);
   }
   return true;
@@ -234,7 +232,13 @@ export function resolveAnchor({ repoRoot, item, deps }) {
   // ⛔ GONE IS DECIDED FIRST, AND BY THE SOURCE RATHER THAN THE GRAPH. A graph that has not been reindexed still
   // holds nodes for a deleted file. By default the source is the working tree, listed segment by segment; a caller
   // reading a COMMIT injects `isPresent` and `where`, because the tree is then the wrong place to ask.
-  const present = deps.isPresent ? deps.isPresent(relPath) : presentWithExactCase(repoRoot, relPath);
+  let present;
+  try {
+    present = deps.isPresent === undefined ? presentWithExactCase(repoRoot, relPath) : deps.isPresent(relPath);
+  } catch {
+    return unwatched(watchId, 'source_unreadable');
+  }
+  if (typeof present !== 'boolean') return unwatched(watchId, 'source_unreadable');
   if (!present) {
     return decide(watchId, stamp, STAMP_VERSIONS[kind === 'symbol' ? 'symbol' : 'code'], null, {
       gone: true,
