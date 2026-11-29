@@ -65,7 +65,7 @@ function commitSource(repoRoot, at) {
       }
       const entry = lookup(path, head);
       if (entry === null) return null;
-      if (entry.type !== 'blob' || !/^100(?:644|755)$/u.test(entry.mode) || entry.oid.length !== head.length) {
+      if (entry.type !== 'blob' || !/^100(?:644|755)$/u.test(entry.mode)) {
         throw new Error('not a regular blob with a full object ID');
       }
       const bytes = git(['cat-file', 'blob', entry.oid], 'buffer');
