@@ -21,8 +21,8 @@
   "carrierDerived": {
     "carrier": {
       "path": "docs/evidence/unresolved-refs-migration/dirty-edges.full.frozen.json",
-      "bytes": 11297429,
-      "sha256": "a236bd80921541b28370ad8e52e85290702914976b9c152cf273ceccf4b43724",
+      "bytes": 11297267,
+      "sha256": "138b1bc4cc06ca24621b75b48e1f1e8030a423a6eb60f47c8285368c76d367d5",
       "rowCount": 35906,
       "envelopeShape": {
         "keys": [
