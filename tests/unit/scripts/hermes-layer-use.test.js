@@ -20,7 +20,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..', '..');
 const rows = () => JSON.parse(readFileSync(join(REPO, 'tests', 'fixtures', 'hermes-run', 'rows-20261005_075736_c79110.json'), 'utf8'));
 // The map the import read, from git, so this test adds no tracked copy of the layer (as trial-layer-use.test.js does).
-const IDS = authoredNodeIds(JSON.parse(execFileSync('git', ['-C', REPO, 'show', '550643ef:.aify-graph/functionality.json'], { encoding: 'utf8' })));
+const IDS = authoredNodeIds(JSON.parse(execFileSync('git', ['-C', REPO, 'show', '08df476b:.aify-graph/functionality.json'], { encoding: 'utf8' })));
 const count = (rs, { ids = IDS, readPersisted = () => null } = {}) => countHermesLayerUse({ rows: rs, ids, readPersisted });
 
 const QUERY = 'mcp__aify_dashboard__dashboard_graph_query';

@@ -20,9 +20,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..', '..');
 const FIX = join(REPO, 'tests', 'fixtures', 'claude-session', 'seeded-layer-run');
 const SAVED = 'toolu_01KQxtjStPeAW3BPXkhiEyVv.json';
-// The map the trial's import read: aify-project-graph 550643ef. Read from git rather than copied, so this test adds no
+// The map the trial's import read: aify-project-graph 08df476b. Read from git rather than copied, so this test adds no
 // tracked copy of the layer that an arm's checkout could carry.
-const IDS = authoredNodeIds(JSON.parse(execFileSync('git', ['-C', REPO, 'show', '550643ef:.aify-graph/functionality.json'], { encoding: 'utf8' })));
+const IDS = authoredNodeIds(JSON.parse(execFileSync('git', ['-C', REPO, 'show', '08df476b:.aify-graph/functionality.json'], { encoding: 'utf8' })));
 
 const transcript = () => parseJsonl(readFileSync(join(FIX, 'transcript.jsonl'), 'utf8'), 'transcript').records;
 const readPersisted = (path) => {
