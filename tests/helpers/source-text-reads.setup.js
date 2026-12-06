@@ -6,13 +6,15 @@
 import fs from 'node:fs';
 import { join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
-import { SOURCE_READS_FILE, productSourceRead } from './source-text-reads.js';
+import { SOURCE_READS_FILE, RAN_FILE, productSourceRead, testFileId } from './source-text-reads.js';
 
 const INSTALLED = Symbol.for('apg.productSourceReads');
+const root = process.env.APG_TEST_TMP_ROOT;
+if (!root) throw new Error('APG_TEST_TMP_ROOT is not set, so product-source reads have nowhere to be recorded (vitest.config.js sets it)');
+// Runs for every test file, so the teardown can tell a listed file that read nothing from one that never ran.
+fs.appendFileSync(join(root, RAN_FILE), `${testFileId(globalThis.__vitest_worker__?.filepath)}\n`);
 
 if (!fs[INSTALLED]) {
-  const root = process.env.APG_TEST_TMP_ROOT;
-  if (!root) throw new Error('APG_TEST_TMP_ROOT is not set, so product-source reads have nowhere to be recorded (vitest.config.js sets it)');
   const record = join(root, SOURCE_READS_FILE);
   const note = (path) => {
     const line = productSourceRead(path, () => new Error().stack, globalThis.__vitest_worker__?.filepath);

@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { productSourcePath, readByTestCode, productSourceRead } from '../helpers/source-text-reads.js';
-import { sourceTextVerdict } from '../helpers/temp-root.global.js';
+import { sourceTextVerdict, ranTestFiles } from '../helpers/temp-root.global.js';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
 const at = (rel) => join(REPO, rel);
@@ -62,6 +62,23 @@ describe('the verdict', () => {
     expect(listed.error).toBeNull();
     expect(listed.report).toMatch(/2 test file\(s\) read product source text in apg-vitest-x \(ratchet list: 2\)/u);
     expect(listed.report).toContain('  tests/unit/a.test.js\n  tests/unit/b.test.js\n');
+  });
+
+  it('★★★ a listed file that ran and read nothing fails, so the list can only shrink', () => {
+    const known = new Set(['tests/unit/a.test.js', 'tests/unit/b.test.js', 'tests/unit/c.test.js']);
+    const stale = sourceTextVerdict(records, known, 'x', ['tests/unit/a.test.js', 'tests/unit/b.test.js', 'tests/unit/c.test.js']);
+    expect(stale.error).toMatch(/1 file\(s\) on KNOWN_PRODUCT_SOURCE_READERS ran and read no product source text/u);
+    expect(stale.error).toContain('\n  tests/unit/c.test.js');
+    expect(stale.error).not.toContain('tests/unit/a.test.js');
+    // Not judged: a listed file that did not run, and a run whose test-name filter may have skipped the reading test.
+    expect(sourceTextVerdict(records, known, 'x', ['tests/unit/a.test.js', 'tests/unit/b.test.js']).error).toBeNull();
+    expect(sourceTextVerdict(records, known, 'x', null).error).toBeNull();
+  });
+});
+
+describe('which files ran', () => {
+  it('★★ the setup records this file as run, so the stale check can judge it', () => {
+    expect(ranTestFiles(process.env.APG_TEST_TMP_ROOT)).toContain('tests/unit/source-text-ratchet.test.js');
   });
 });
 

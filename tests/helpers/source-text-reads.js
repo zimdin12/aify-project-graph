@@ -14,6 +14,8 @@ import { resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const SOURCE_READS_FILE = 'product-source-reads.log';
+// Every test file whose setup ran, so a listed file that ran and read nothing can be named.
+export const RAN_FILE = 'source-text-ran.log';
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
 const CODE = /\.[cm]?js$/u;
 // Tests, evidence scripts under docs/, dependencies, and root-level files (vitest.config.js is test tooling).
@@ -46,7 +48,11 @@ export function readByTestCode(stack) {
 export function productSourceRead(path, stackOf, testFile) {
   const source = productSourcePath(path);
   if (!source || !readByTestCode(stackOf())) return null;
-  return `${testFile ? posix(relative(REPO, testFile)) : '(unknown test file)'}\t${source}`;
+  return `${testFileId(testFile)}\t${source}`;
+}
+
+export function testFileId(testFile) {
+  return testFile ? posix(relative(REPO, testFile)) : '(unknown test file)';
 }
 
 /** The test files in `records` that read product source and are not in `known`. */
@@ -55,9 +61,16 @@ export function unlistedReaders(records, known) {
   return [...readers].filter((f) => !known.has(f)).sort();
 }
 
-// THE RATCHET. Every test file below reads product source text in its own code. The list may shrink: convert a file
-// to a behavioural test and remove it. A file not on the list that reads product source fails the run
-// (tests/helpers/temp-root.global.js), in a single-file run as well as a full one. Adding a file here is a decision
+/** Listed test files that ran and recorded no product-source read. Their slot on the list is free for a new reader. */
+export function staleReaders(records, ran, known) {
+  const readers = new Set(records.map((r) => r.split('\t')[0]));
+  return [...new Set(ran)].filter((f) => known.has(f) && !readers.has(f)).sort();
+}
+
+// THE RATCHET. Every test file below reads product source text in its own code. The list may only shrink: convert a
+// file to a behavioural test and remove it. A file not on the list that reads product source fails the run
+// (tests/helpers/temp-root.global.js), in a single-file run as well as a full one. So does a listed file that ran and
+// read nothing, unless a test-name filter may have skipped its reading test. Adding a file here is a decision
 // that its artifact under test is text; say why in its header.
 export const KNOWN_PRODUCT_SOURCE_READERS = new Set([
   // The 57 files observed on 2026-11-08 when this ratchet was introduced (#10). Not argued one by one: they are the
