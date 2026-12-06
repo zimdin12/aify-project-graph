@@ -126,6 +126,9 @@ let repoRoot;
 // no handle under the directory is still open: before that check existed, a retry could wait out a leak until
 // garbage collection closed it, and the leak passed (memory: retries-hide-gc-closed-leaks).
 const RM = { recursive: true, force: true, maxRetries: 10, retryDelay: 200 };
+// For the cases that hold A's close open: longer than any test here may run, so the teardown never gives up on the held
+// close before the test releases it. The test's own timeout still bounds a real hang.
+const HELD_CLOSE_BUDGET_MS = 120_000;
 async function removeFixture(dir) {
   const norm = (p) => String(p).replaceAll('\\', '/').toLowerCase();
   const open = openedHandles.filter((h) => h.raw.open && norm(h.raw.name).startsWith(norm(dir))).length;
@@ -306,7 +309,8 @@ describe('the dashboard is wired to the repo it is inspecting', () => {
     let releaseClose;
     closeDelay = new Promise((r) => { releaseClose = r; });
 
-    const tearing = stopAllDashboards();          // parks inside A's server.close
+    // A budget the test cannot hit: the order comes from releaseClose below, not from B beating a 2000 ms clock.
+    const tearing = stopAllDashboards({ budgetMs: HELD_CLOSE_BUDGET_MS }); // parks inside A's server.close
     // ⚠ The leak check below must not REPLACE a failed assertion: a dashboard that wrongly published also leaves its
     // DB open, and a bare `finally` reported only "LEAK", which hid the real failure in the gate run of 2026-11-08.
     let failure = null;
@@ -397,7 +401,7 @@ describe('the dashboard is wired to the repo it is inspecting', () => {
 
     let releaseClose;
     closeDelay = new Promise((r) => { releaseClose = r; });   // one-shot: holds A's close
-    const tearing = stopAllDashboards();
+    const tearing = stopAllDashboards({ budgetMs: HELD_CLOSE_BUDGET_MS });
 
     let failure = null;
     try {

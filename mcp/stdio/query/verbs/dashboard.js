@@ -130,9 +130,11 @@ export async function graphDashboard({ repoRoot, port }) {
 // now cleared only AFTER the work completes, and a second caller joins the first.
 let shutdownInFlight = null;
 
-export function stopAllDashboards() {
+// `budgetMs` exists for tests that hold a close open on purpose: they order the teardown by releasing that close, and
+// must not race the product's wall-clock budget to do it (#10). Production callers pass nothing.
+export function stopAllDashboards({ budgetMs = SHUTDOWN_BUDGET_MS } = {}) {
   if (shutdownInFlight) return shutdownInFlight;
-  shutdownInFlight = doStopAllDashboards().finally(() => { shutdownInFlight = null; });
+  shutdownInFlight = doStopAllDashboards(budgetMs).finally(() => { shutdownInFlight = null; });
   return shutdownInFlight;
 }
 
@@ -153,14 +155,14 @@ const SHUTDOWN_BUDGET_MS = 2000;
 // happened SINCE I began". That is a monotonic counter, and it cannot be raced.
 let teardownGeneration = 0;
 
-async function doStopAllDashboards() {
+async function doStopAllDashboards(budgetMs) {
   // ⛔ SNAPSHOT BY KEY, AND DELETE ONLY WHAT WAS SNAPSHOTTED. The previous version ended
   // with an unconditional `activeDashboards.clear()`, which DISCARDED any dashboard
   // registered after the snapshot — dev's schedule 2: A closing while B starts meant B's
   // server and DB were dropped from the registry without ever being closed. Erasing a
   // resource is not releasing it, and it looks identical from the outside.
   const snapshot = [...activeDashboards.entries()];
-  const deadline = Date.now() + SHUTDOWN_BUDGET_MS;
+  const deadline = Date.now() + budgetMs;
   let closedCount = 0;
   for (const [key, snapshotted] of snapshot) {
     let entry = snapshotted;
