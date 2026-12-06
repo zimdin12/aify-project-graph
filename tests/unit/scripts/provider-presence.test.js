@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
+import { exec } from '../../helpers/run-async.js';
 import { resolveAnchor, splitBatch } from '../../../scripts/lib/anchor-resolver.mjs';
 import { answerRequest } from '../../../scripts/lib/provider-requests.mjs';
 import { makeInstruments } from '../../../scripts/lib/provider-runtime.mjs';
@@ -56,22 +57,27 @@ const anchor = { kind: 'file', path, name: 'a[1].js' };
 const item = { anchor, watchId: 'one', stamp: null };
 const unreadable = { kind: 'unwatched', row: { reasonCode: 'source_unreadable' } };
 
-function withRepo(check) {
+// The fixture's own git calls are awaited (#10): built synchronously for each of this file's cases, they held a
+// unit-tier worker unresponsive for about 20 s. The checks themselves still drive the synchronous product code.
+async function withRepo(check) {
   const root = mkdtempSync(join(tmpdir(), 'apg-presence-'));
   const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
+  const gitAsync = async (...args) => (await exec('git', ['-C', root, ...args], { encoding: 'utf8' })).trim();
   try {
     io.root = root;
     io.dir = join(root, 'src');
     io.file = join(root, path);
     mkdirSync(io.dir);
     writeFileSync(io.file, 'export function a() { return 1; }\n');
-    git('init', '-q');
-    git('add', '--all');
+    await gitAsync('init', '-q');
+    await gitAsync('add', '--all');
     const commit = () => {
       git('-c', 'user.name=test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'presence fixture');
       return git('rev-parse', 'HEAD');
     };
-    check({ root, commit, git, head: commit(), remove: () => rmSync(io.file) });
+    await gitAsync('-c', 'user.name=test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'presence fixture');
+    const head = await gitAsync('rev-parse', 'HEAD');
+    check({ root, commit, git, head, remove: () => rmSync(io.file) });
   } finally {
     Object.assign(io, { root: null, dir: null, file: null, fault: null, reads: 0, failures: 0 });
     rmSync(root, { recursive: true, force: true });
@@ -83,8 +89,8 @@ const sources = [
   ['commit', ({ root, head }) => makeInstruments(root, { at: head }), 'metadata', 'blob'],
 ];
 
-it.each(sources)('%s: a metadata fault on a known path withholds gone and content reads', (_label, instruments, fault) => {
-  withRepo((fixture) => {
+it.each(sources)('%s: a metadata fault on a known path withholds gone and content reads', async (_label, instruments, fault) => {
+  await withRepo((fixture) => {
     const { root, head } = fixture;
     const deps = instruments(fixture);
     const resolveItem = (x) => resolveAnchor({ repoRoot: root, item: x, deps });
@@ -103,8 +109,8 @@ it.each(sources)('%s: a metadata fault on a known path withholds gone and conten
   });
 });
 
-it.each(sources)('%s: a content read failure after presence still reads unwatched', (_label, instruments, _metadata, fault) => {
-  withRepo((fixture) => {
+it.each(sources)('%s: a content read failure after presence still reads unwatched', async (_label, instruments, _metadata, fault) => {
+  await withRepo((fixture) => {
     const { root } = fixture;
     const deps = instruments(fixture);
     const resolve = () => resolveAnchor({ repoRoot: root, item, deps });
@@ -115,8 +121,8 @@ it.each(sources)('%s: a content read failure after presence still reads unwatche
   });
 });
 
-it('an actual deletion is gone in the working tree and the new commit, not the old commit', () => {
-  withRepo(({ root, head, remove, git, commit }) => {
+it('an actual deletion is gone in the working tree and the new commit, not the old commit', async () => {
+  await withRepo(({ root, head, remove, git, commit }) => {
     const resolve = (at) => resolveAnchor({ repoRoot: root, item, deps: makeInstruments(root, { at }) });
     expect(resolve(head).row.status).toBe('restamp');
     remove();
@@ -128,16 +134,16 @@ it('an actual deletion is gone in the working tree and the new commit, not the o
   });
 });
 
-it('a literal committed path does not fall through to gone on an unknown revision', () => {
-  withRepo(({ root, head }) => {
+it('a literal committed path does not fall through to gone on an unknown revision', async () => {
+  await withRepo(({ root, head }) => {
     const resolve = (at) => resolveAnchor({ repoRoot: root, item, deps: makeInstruments(root, { at }) });
     expect(resolve(head).row.status).toBe('restamp');
     expect(resolve('0'.repeat(head.length))).toMatchObject(unreadable);
   });
 });
 
-it('malformed Git metadata cannot prove absence at a verified commit', () => {
-  withRepo(({ root, head }) => {
+it('malformed Git metadata cannot prove absence at a verified commit', async () => {
+  await withRepo(({ root, head }) => {
     const resolve = () => resolveAnchor({ repoRoot: root, item, deps: makeInstruments(root, { at: head }) });
     expect(resolve().row.status).toBe('restamp');
     io.fault = 'malformed';
@@ -145,8 +151,8 @@ it('malformed Git metadata cannot prove absence at a verified commit', () => {
   });
 });
 
-it.each(['.', './', '/'])('working tree: %j names no file and cannot establish deletion', (emptyPath) => {
-  withRepo(({ root }) => {
+it.each(['.', './', '/'])('working tree: %j names no file and cannot establish deletion', async (emptyPath) => {
+  await withRepo(({ root }) => {
     const deps = makeInstruments(root);
     expect(resolveAnchor({ repoRoot: root, item, deps }).row.status).toBe('restamp');
     const invalid = { ...item, anchor: { ...anchor, path: emptyPath } };
@@ -154,8 +160,8 @@ it.each(['.', './', '/'])('working tree: %j names no file and cannot establish d
   });
 });
 
-it.each([1, 2])('commit: trailing slash cannot turn %i child row(s) into a file match', (count) => {
-  withRepo(({ root, head, git, commit }) => {
+it.each([1, 2])('commit: trailing slash cannot turn %i child row(s) into a file match', async (count) => {
+  await withRepo(({ root, head, git, commit }) => {
     if (count === 2) {
       writeFileSync(join(root, 'src', 'second.js'), 'export function b() {}\n');
       git('add', '--all');
@@ -173,8 +179,8 @@ it.each([1, 2])('commit: trailing slash cannot turn %i child row(s) into a file 
   });
 });
 
-it('presence and content stay pinned to the same commit when the named ref moves', () => {
-  withRepo(({ root, remove, git, commit }) => {
+it('presence and content stay pinned to the same commit when the named ref moves', async () => {
+  await withRepo(({ root, remove, git, commit }) => {
     const pinned = makeInstruments(root, { at: 'HEAD' });
     expect(pinned.isPresent(path)).toBe(true);
     remove();
@@ -185,8 +191,8 @@ it('presence and content stay pinned to the same commit when the named ref moves
   });
 });
 
-it.each([undefined, null, 0, 'absent'])('an invalid presence verdict (%s) cannot establish deletion', (value) => {
-  withRepo(({ root }) => {
+it.each([undefined, null, 0, 'absent'])('an invalid presence verdict (%s) cannot establish deletion', async (value) => {
+  await withRepo(({ root }) => {
     const deps = { ...makeInstruments(root), isPresent: () => value, readSource: vi.fn() };
     expect(resolveAnchor({ repoRoot: root, item, deps })).toMatchObject(unreadable);
     expect(deps.readSource).toHaveBeenCalledTimes(0);

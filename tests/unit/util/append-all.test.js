@@ -15,41 +15,46 @@ import { appendAll } from '../../../mcp/stdio/util/append-all.js';
 
 // Binary-search the real boundary on THIS runtime, at THIS stack depth. Doing it here rather than
 // asserting a literal is the difference between a control and a souvenir.
-function measureSpreadLimit() {
-  const ok = (n) => {
+//
+// ⚠ The search and the checks on its result run through the SAME probe, called from the SAME frame. The limit is what
+// is left of the stack, so a boundary measured in one place and asserted in another is only as tight as the two depths
+// happen to agree. It was measured at module load and asserted inside a test, which held until the suite began turning
+// the event loop before each test (#10): the test then started on a shallower stack, one element past the boundary
+// fit, and the control failed although push(...) is exactly as bounded as before.
+function measureSpreadBoundary() {
+  const attempt = (n) => {
     const src = new Array(n).fill(0);
     const dst = [];
-    try { dst.push(...src); return true; } catch { return false; }
+    try { dst.push(...src); return null; } catch (error) { return error; }
   };
   let lo = 1;
   let hi = 4_000_000;
   while (lo < hi) {
     const mid = Math.floor((lo + hi + 1) / 2);
-    if (ok(mid)) lo = mid; else hi = mid - 1;
+    if (attempt(mid) === null) lo = mid; else hi = mid - 1;
   }
-  return lo;
+  return { limit: lo, atLimit: attempt(lo), pastLimit: attempt(lo + 1) };
 }
 
-const THE_LIMIT = measureSpreadLimit();
+// For the cases below that only need an array well past the limit; appendAll never spreads the whole array.
+const THE_LIMIT = measureSpreadBoundary().limit;
 
 describe('the crash is real, and it is reachable', () => {
   it('★★★⛔ POSITIVE CONTROL ON THE INSTRUMENT: push(...) genuinely throws past the limit', () => {
     // ⛔ Without this, every assertion below is satisfied by a runtime where spread never fails —
     // and "appendAll did not throw" would be evidence of nothing whatsoever. The induction has to
     // be shown to fire before its absence means anything.
-    expect(THE_LIMIT, 'the limit must be a real, finite boundary').toBeGreaterThan(1000);
-    expect(THE_LIMIT).toBeLessThan(4_000_000);
-    const src = new Array(THE_LIMIT + 1).fill(0);
-    expect(() => { const d = []; d.push(...src); },
-      'one element past the measured boundary must fail').toThrow(RangeError);
+    const boundary = measureSpreadBoundary();
+    expect(boundary.limit, 'the limit must be a real, finite boundary').toBeGreaterThan(1000);
+    expect(boundary.limit).toBeLessThan(4_000_000);
+    expect(boundary.atLimit, 'the measured boundary itself must fit').toBeNull();
+    expect(boundary.pastLimit, 'one element past the measured boundary must fail').toBeInstanceOf(RangeError);
   });
 
   it('★★★ and the failure message says STACK, not size — why it reads as runaway recursion', () => {
     // Worth pinning: this is the reason the defect was misdiagnosable. commitPending has no
     // recursion in it, so the message points away from the actual cause.
-    let caught;
-    try { const d = []; d.push(...new Array(THE_LIMIT + 1).fill(0)); } catch (e) { caught = e; }
-    expect(String(caught.message)).toMatch(/call stack/i);
+    expect(String(measureSpreadBoundary().pastLimit?.message)).toMatch(/call stack/i);
   });
 });
 

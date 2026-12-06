@@ -15,6 +15,7 @@
 // ⇒ Staleness now yields ORPHAN_CANDIDATE, which no amount of waiting turns into a delete.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { execFileSync, spawn } from 'node:child_process';
+import { exec } from '../../helpers/run-async.js';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,20 +36,23 @@ const STALE_AT = () => Date.now() + HEARTBEAT_STALE_MS + 5_000;
 
 let repo;
 const git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim();
+// The per-test fixture runs these awaited (#10): about 210 synchronous git calls across this file's 30 tests held one
+// unit-tier worker unresponsive for 25-36 s. Same commands, same order.
+const gitAsync = async (...a) => (await exec('git', ['-C', repo, ...a], { encoding: 'utf8' })).trim();
 
-beforeEach(() => {
+beforeEach(async () => {
   repo = mkdtempSync(join(tmpdir(), 'arm-iso-'));
-  git('init', '-q', '-b', 'main');
-  git('config', 'user.email', 't@t.t');
-  git('config', 'user.name', 'T');
+  await gitAsync('init', '-q', '-b', 'main');
+  await gitAsync('config', 'user.email', 't@t.t');
+  await gitAsync('config', 'user.name', 'T');
   mkdirSync(join(repo, 'src'), { recursive: true });
   writeFileSync(join(repo, TARGET), ORIGINAL);
-  git('add', '-A');
-  git('commit', '-qm', 'base');
+  await gitAsync('add', '-A');
+  await gitAsync('commit', '-qm', 'base');
 });
 
-afterEach(() => {
-  try { git('worktree', 'prune'); } catch { /* the repo may already be gone */ }
+afterEach(async () => {
+  try { await gitAsync('worktree', 'prune'); } catch { /* the repo may already be gone */ }
   rmSync(repo, { recursive: true, force: true, maxRetries: 3 });
 });
 
