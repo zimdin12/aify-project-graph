@@ -2,14 +2,21 @@
 // from another platform (Windows vs WSL), the preflight rebuilds better-sqlite3
 // once before Vitest boots.
 import '../mcp/stdio/preflight-native.js';
-import { startVitest } from 'vitest/node';
+import { pathToFileURL } from 'node:url';
+import { parseCLI, startVitest } from 'vitest/node';
 
-const args = process.argv.slice(2);
-const watchIndex = args.indexOf('--watch');
-const mode = watchIndex >= 0 ? 'watch' : 'test';
-const filters = watchIndex >= 0
-  ? args.slice(0, watchIndex).concat(args.slice(watchIndex + 1))
-  : args;
+/**
+ * What `npm test -- <argv>` asks vitest for: the mode, the file filters, and the options.
+ *
+ * Parsed by vitest's own CLI parser, so an argument means here what it means to `vitest`. This runner used to pass
+ * every argument as a file filter, and `npm test -- --project unit` then ran the files whose path contains "unit" in
+ * both tiers instead of the unit project (#10).
+ */
+export function vitestRequest(argv) {
+  const { filter, options } = parseCLI(['vitest', ...argv]);
+  const watch = options.watch === true;
+  return { mode: watch ? 'watch' : 'test', filters: filter, options: { ...options, run: !watch, watch } };
+}
 
 // ⛔ THIS RUNNER USED TO PASS `config: false` AND `pool: 'threads'`, WHICH DISCARDED
 // vitest.config.js ENTIRELY — the file `npm test` is supposed to be configured by.
@@ -31,28 +38,31 @@ const filters = watchIndex >= 0
 // ⚠ In run mode startVitest closes the run itself, and the global teardown can fail it there: a parallel unit-tier
 // test that started a language server (tests/helpers/temp-root.global.js). That rejection used to end the process
 // with exit 1 and no reason printed; the vitest CLI prints it, so this runner must too.
-let ctx;
-try {
-  ctx = await startVitest(mode, filters, {
-    run: mode !== 'watch',
-    watch: mode === 'watch',
-  });
-} catch (error) {
-  console.error(error?.message ?? error);
-  process.exit(1);
+async function main() {
+  const { mode, filters, options } = vitestRequest(process.argv.slice(2));
+  let ctx;
+  try {
+    ctx = await startVitest(mode, filters, options);
+  } catch (error) {
+    console.error(error?.message ?? error);
+    process.exit(1);
+  }
+
+  if (!ctx) {
+    process.exit(1);
+  }
+
+  if (mode === 'watch') {
+    await new Promise(() => {});
+  }
+
+  const failed = ctx.state.getCountOfFailedTests?.() ?? 0;
+  const errors = ctx.state.getCountOfErrors?.() ?? 0;
+
+  await ctx.close();
+
+  process.exit(failed || errors ? 1 : 0);
 }
 
-if (!ctx) {
-  process.exit(1);
-}
-
-if (mode === 'watch') {
-  await new Promise(() => {});
-}
-
-const failed = ctx.state.getCountOfFailedTests?.() ?? 0;
-const errors = ctx.state.getCountOfErrors?.() ?? 0;
-
-await ctx.close();
-
-process.exit(failed || errors ? 1 : 0);
+// Run only as the npm test entry point; the request is imported by its test.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
