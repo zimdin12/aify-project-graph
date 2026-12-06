@@ -60,8 +60,14 @@ function citations(plan) {
   )];
 }
 
+// Directories of build, VCS and generated output. Not repo content, so not something a fresh checkout can resolve.
+const NOT_REPO_CONTENT = new Set(['node_modules', '.git', '.aify-graph', 'dist', 'coverage']);
+
+// A citation inside generated output (`.aify-graph/structural-fp.json`) names a runtime artifact, not a repo file: it
+// resolved only in a checkout whose graph had been built, and failed in every fresh worktree.
 function allCitations() {
-  return activePlans().flatMap((p) => citations(p).map((c) => ({ plan: p, c })));
+  return activePlans().flatMap((p) => citations(p).map((c) => ({ plan: p, c })))
+    .filter(({ c }) => !NOT_REPO_CONTENT.has(c.split('/')[0]));
 }
 
 // Every file in the repo with this basename, ignoring build/vcs noise. Used to tell an
@@ -69,7 +75,7 @@ function allCitations() {
 function candidatesFor(name) {
   const target = basename(name);
   const hits = [];
-  const skip = new Set(['node_modules', '.git', '.aify-graph', 'dist', 'coverage']);
+  const skip = NOT_REPO_CONTENT;
   const walk = (dir) => {
     let entries = [];
     try { entries = readdirSync(dir); } catch { return; }
