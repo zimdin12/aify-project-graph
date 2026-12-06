@@ -14,17 +14,33 @@
 // ⇒ So the excluded line gets its own check HERE, on content rather than shape. The guard pins
 // the line's shape and its presence; this pins what it actually says. Between them the exclusion
 // costs nothing. Delete this file and the guard silently stops covering snapshot rendering.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { expectAbsentWithLiveMatcher } from '../../helpers/live-matcher.js';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { graphPacket } from '../../../mcp/stdio/query/verbs/packet.js';
+import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
 // The producer itself, so the STALE invariant is checked against what the code emits rather than
 // against whatever state this repo's graph happens to be in.
 import { snapshotLine } from '../../../mcp/stdio/query/verbs/packet-input.js';
 
-const REPO = process.cwd();
+// ⛔ A FIXTURE REPOSITORY, NOT THE CHECKOUT (#10). This file ran graphPacket on process.cwd(), so it passed only where
+// the checkout's own graph had been built. In a fresh clone it failed 3/5 and left a partial graph.sqlite behind.
+// The fixture is indexed by the real indexer in its own temp directory, so the unit tier stays hermetic.
+let REPO;
+beforeAll(async () => {
+  REPO = mkdtempSync(join(tmpdir(), 'apg-snapshot-line-'));
+  const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { encoding: 'utf8' });
+  writeFileSync(join(REPO, 'a.js'), 'export function graphPacket() { return 1; }\n');
+  writeFileSync(join(REPO, '.gitignore'), '.aify-graph/\n');
+  git('init', '-q');
+  git('add', '-A');
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'fixture');
+  await ensureFresh({ repoRoot: REPO });
+}, 60_000);
+afterAll(() => rmSync(REPO, { recursive: true, force: true }));
 const snapshotOf = (text) => text.split('\n').find((l) => l.startsWith('SNAPSHOT:')) || '';
 
 describe('the packet SNAPSHOT line', () => {
@@ -122,19 +138,15 @@ describe('the packet SNAPSHOT line', () => {
     // ⚠ Named scope limit, so it is visible rather than discovered: a NEW UNTRACKED source file
     // is absent from this count, and it is also absent from the graph. That gap is real and is
     // out of scope for this test.
-    const tracked = execFileSync('git', ['-C', REPO, 'diff', '--name-only'], { encoding: 'utf8' })
-      .split('\n').filter(Boolean).length;
-    const staged = execFileSync('git', ['-C', REPO, 'diff', '--cached', '--name-only'], { encoding: 'utf8' })
-      .split('\n').filter(Boolean).length;
-    const out = await graphPacket({ repoRoot: REPO, target: 'graphPacket', mode: 'orient' });
     // ⚠ Reads \d+ deliberately: this case runs against a REAL repository, where the git query
     // succeeds, so a `?` here would mean the query failed and the assertion below should not
     // quietly absorb it. The unknown state has its own file, dirty-unknown-contract.test.js.
-    const shown = Number(/dirty=(\d+)/.exec(snapshotOf(out))?.[1]);
-    if (tracked + staged === 0) {
-      expect(shown, 'no tracked change means the count must be zero, not merely small').toBe(0);
-    } else {
-      expect(shown, 'a tracked-dirty tree must not render as clean').toBeGreaterThan(0);
-    }
+    // Both worlds are constructed in the fixture, so neither depends on the state of the checkout running the suite.
+    const dirty = async () => /dirty=(\d+)/.exec(snapshotOf(
+      await graphPacket({ repoRoot: REPO, target: 'graphPacket', mode: 'orient' })))?.[1];
+    expect(await dirty(), 'no tracked change means the count must be zero, not merely small').toBe('0');
+    writeFileSync(join(REPO, 'a.js'), 'export function graphPacket() { return 2; }\n');
+    writeFileSync(join(REPO, 'untracked.js'), 'export const x = 1;\n');
+    expect(await dirty(), 'one tracked edit counts once; the untracked file does not').toBe('1');
   }, 20_000);
 });
