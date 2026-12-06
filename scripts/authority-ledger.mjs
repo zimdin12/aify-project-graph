@@ -50,7 +50,7 @@ export const AUTHORITIES = {
   },
   'packet:snapshot': {
     why: 'renders the trust/freshness header; its inputs are git and the manifest, not the graph',
-    declarations: ['safeGitHead', 'safeDirtyCount', 'trustTier', 'snapshotLine', 'shortSha'],
+    declarations: ['trustTier', 'snapshotLine', 'shortSha'],
   },
   'packet:budget': {
     why: 'decides how much output is allowed and which mode shape applies',

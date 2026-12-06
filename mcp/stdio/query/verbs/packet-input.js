@@ -11,9 +11,7 @@
 // three failures I would cause; packet-authority-boundaries.test.js fails if it appears.
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { computeTrustLevel } from './health.js';
-import { getTrackedDirtyFilesSync } from '../../freshness/git.js';
 import { getUnresolvedCounts } from '../../freshness/unresolved-metrics.js';
 import { getPacketTokenBudget, CHAR_PER_TOKEN_EST } from '../response-budget.js';
 import { openExistingDb } from '../../storage/db.js';
@@ -120,13 +118,6 @@ export function hasCodeIntelCollection(repoRoot) {
   } catch { return false; }
 }
 
-function safeGitHead(repoRoot) {
-  try {
-    return execFileSync('git', ['-C', repoRoot, 'rev-parse', 'HEAD'],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim();
-  } catch { return null; }
-}
-
 // SNAPSHOT `dirty=` is a TRUST number: it tells the agent whether the indexed
 // source can still be believed. It therefore counts tracked modifications only,
 // via the same shared helper the read-verb warning uses.
@@ -149,11 +140,10 @@ function safeGitHead(repoRoot) {
 //
 // ⇒ null is UNKNOWN. The renderer owns the presentation, so a "count" never has to return a string.
 // Contract preregistered at docs/2026-08-21-prereg-safedirtycount.md before this edit.
-function safeDirtyCount(repoRoot) {
-  try {
-    return getTrackedDirtyFilesSync(repoRoot).length;
-  } catch { return null; }
-}
+//
+// Both fields come from the packet's one WorktreeState (#10): HEAD and dirty state are read once per packet call and
+// shared with the freshness check, instead of each asking git again. WorktreeState keeps the contract above: an
+// unobserved head or dirty set is null, never a guess.
 
 export function trustTier(unresolvedEdges) {
   // Reuse the shared computeTrustLevel from health.js so packet's SNAPSHOT
@@ -163,10 +153,10 @@ export function trustTier(unresolvedEdges) {
   return computeTrustLevel(unresolvedEdges);
 }
 
-export function snapshotLine(brief, manifest, repoRoot) {
+export function snapshotLine(brief, manifest, observed) {
   const indexed = manifest?.commit ?? brief?.graph_commit ?? '?';
-  const head = safeGitHead(repoRoot) ?? '?';
-  const dirty = safeDirtyCount(repoRoot);
+  const head = (observed?.headKnown && observed.head) || '?';
+  const dirty = observed?.trackedDirty?.length ?? null;
   // Use the SAME getUnresolvedCounts() health.js uses, which prefers
   // trust-relevant count (manifest.trustDirtyEdgeCount) over the raw
   // total. Without this, packet's SNAPSHOT trust line disagreed with

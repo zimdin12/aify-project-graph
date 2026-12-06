@@ -23,6 +23,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { snapshotLine } from '../../../mcp/stdio/query/verbs/packet-input.js';
+import { WorktreeState } from '../../../mcp/stdio/freshness/worktree-state.js';
 import { getTrackedDirtyFilesSync } from '../../../mcp/stdio/freshness/git.js';
 
 const dirtyField = (line) => /dirty=(\S+)/.exec(line)?.[1];
@@ -59,57 +60,57 @@ describe('C1 — a failed git query renders UNKNOWN, never zero', () => {
       'a non-repository must make the git query THROW, or C1 proves nothing').toThrow();
   });
 
-  it('★★★⛔ and the field renders ? rather than 0', () => {
-    const line = snapshotLine({ graph_commit: 'a'.repeat(40) }, { commit: 'a'.repeat(40) }, repo);
+  it('★★★⛔ and the field renders ? rather than 0', async () => {
+    const line = snapshotLine({ graph_commit: 'a'.repeat(40) }, { commit: 'a'.repeat(40) }, await WorktreeState.observe(repo));
     expect(dirtyField(line), 'a count the tool could not take must not read as zero').toBe('?');
   });
 });
 
 describe('C2 — an honest clean tree still renders numeric zero', () => {
-  it('★★★ POSITIVE CONTROL: clean means 0, not ?', () => {
+  it('★★★ POSITIVE CONTROL: clean means 0, not ?', async () => {
     // ⛔ Without this, C1 is satisfied by a function that returns `?` unconditionally — which would
     // destroy the field while passing the control that motivated the change. This is the assertion
     // that keeps the fix from being a lobotomy.
     initRepo();
     const head = git('rev-parse', 'HEAD');
-    expect(dirtyField(snapshotLine({ graph_commit: head }, { commit: head }, repo))).toBe('0');
+    expect(dirtyField(snapshotLine({ graph_commit: head }, { commit: head }, await WorktreeState.observe(repo)))).toBe('0');
   });
 });
 
 describe('C3 — a genuinely dirty tree still renders a number', () => {
-  it('★★★ a TRACKED modification renders as a count, and only the failure path changed', () => {
+  it('★★★ a TRACKED modification renders as a count, and only the failure path changed', async () => {
     initRepo();
     writeFileSync(join(repo, 'src', 'a.js'), 'export const x = 2;\n');
     const head = git('rev-parse', 'HEAD');
-    const shown = dirtyField(snapshotLine({ graph_commit: head }, { commit: head }, repo));
+    const shown = dirtyField(snapshotLine({ graph_commit: head }, { commit: head }, await WorktreeState.observe(repo)));
     expect(Number(shown), 'a tracked-dirty tree must not render as clean or unknown').toBe(1);
   });
 
-  it('★★★ UNTRACKED files are still excluded — the original field-report contract holds', () => {
+  it('★★★ UNTRACKED files are still excluded — the original field-report contract holds', async () => {
     // ⚠ The scope this field already had, re-pinned so the unknown-marker change cannot quietly
     // widen it. A field report once showed dirty=592 from untracked noise while the read-verb
     // warning correctly said nothing; tracked-only is what makes the two agree.
     initRepo();
     writeFileSync(join(repo, 'untracked.js'), 'noise\n');
     const head = git('rev-parse', 'HEAD');
-    expect(dirtyField(snapshotLine({ graph_commit: head }, { commit: head }, repo))).toBe('0');
+    expect(dirtyField(snapshotLine({ graph_commit: head }, { commit: head }, await WorktreeState.observe(repo)))).toBe('0');
   });
 });
 
 describe('the three states are mutually distinguishable', () => {
-  it('★★★⛔ 0, N and ? are three different answers', () => {
+  it('★★★⛔ 0, N and ? are three different answers', async () => {
     // ⛔ THE WHOLE POINT. Before the fix, "clean" and "could not look" were the same token, so a
     // reader could not tell them apart and neither could a test. Asserting they differ is what
     // makes the field evidence rather than decoration.
     initRepo();
     const head = git('rev-parse', 'HEAD');
-    const clean = dirtyField(snapshotLine({ graph_commit: head }, { commit: head }, repo));
+    const clean = dirtyField(snapshotLine({ graph_commit: head }, { commit: head }, await WorktreeState.observe(repo)));
 
     writeFileSync(join(repo, 'src', 'a.js'), 'export const x = 3;\n');
-    const modified = dirtyField(snapshotLine({ graph_commit: head }, { commit: head }, repo));
+    const modified = dirtyField(snapshotLine({ graph_commit: head }, { commit: head }, await WorktreeState.observe(repo)));
 
     const broken = mkdtempSync(join(tmpdir(), 'not-a-repo-'));
-    const unknown = dirtyField(snapshotLine({ graph_commit: head }, { commit: head }, broken));
+    const unknown = dirtyField(snapshotLine({ graph_commit: head }, { commit: head }, await WorktreeState.observe(broken)));
     rmSync(broken, { recursive: true, force: true });
 
     expect(new Set([clean, modified, unknown]).size, `got ${clean} / ${modified} / ${unknown}`).toBe(3);

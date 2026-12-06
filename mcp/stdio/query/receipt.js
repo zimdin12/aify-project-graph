@@ -652,3 +652,15 @@ export function hashWorktreeDirty(trackedDirtyPaths = null) {
   if (trackedDirtyPaths.length === 0) return 'clean';
   return createHash('sha256').update([...trackedDirtyPaths].sort().join('\n')).digest('hex').slice(0, 16);
 }
+
+/**
+ * The repo_commit and worktree_dirty_hash pins, taken from the observation the verb already made (a WorktreeState),
+ * never from a second git query. Every verb that pins them goes through here, so two verbs' receipts of one tree
+ * carry equal pins. repo_commit is the full HEAD: an abbreviation's length depends on the repository, not the commit.
+ */
+export function worktreePins(worktree) {
+  return {
+    repoCommit: worktree?.headKnown && worktree.head ? worktree.head : null,
+    worktreeDirtyHash: hashWorktreeDirty(worktree?.trackedDirty ?? null),
+  };
+}

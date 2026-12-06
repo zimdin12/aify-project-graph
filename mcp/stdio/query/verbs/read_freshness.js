@@ -370,7 +370,9 @@ function freshnessResult(fields) {
   };
 }
 
-export async function inspectReadFreshness({ repoRoot, verbName }) {
+// `observed` is the caller's WorktreeState when it already took one (graph_packet does, for its SNAPSHOT line), so one
+// read answers HEAD and dirty state once. Without it the check observes for itself.
+export async function inspectReadFreshness({ repoRoot, verbName, observed = null }) {
   const graphDir = join(repoRoot, '.aify-graph');
   const dbPath = join(graphDir, 'graph.sqlite');
 
@@ -541,7 +543,7 @@ export async function inspectReadFreshness({ repoRoot, verbName }) {
   // (not honest — indistinguishable from a clean tree). A failed `git status` therefore silenced
   // the tracked-modification warning eleven lines below, whose own comment calls it the only thing
   // standing between a user and a stale answer.
-  const worktree = await WorktreeState.observe(repoRoot);
+  const worktree = observed ?? await WorktreeState.observe(repoRoot);
   const head = worktree.head;
   const dirtyFiles = worktree.allDirty ?? [];
   // ⛔ TRI-STATE. `null` means staleness was never determined — NOT that the snapshot is current.

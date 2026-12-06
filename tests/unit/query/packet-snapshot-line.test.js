@@ -25,6 +25,7 @@ import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
 // The producer itself, so the STALE invariant is checked against what the code emits rather than
 // against whatever state this repo's graph happens to be in.
 import { snapshotLine } from '../../../mcp/stdio/query/verbs/packet-input.js';
+import { WorktreeState } from '../../../mcp/stdio/freshness/worktree-state.js';
 
 // ⛔ A FIXTURE REPOSITORY, NOT THE CHECKOUT (#10). This file ran graphPacket on process.cwd(), so it passed only where
 // the checkout's own graph had been built. In a fresh clone it failed 3/5 and left a partial graph.sqlite behind.
@@ -58,7 +59,7 @@ describe('the packet SNAPSHOT line', () => {
       .toMatch(/^SNAPSHOT: indexed=\S+ head=\S+ dirty=(?:\d+|\?) trust=\S+( STALE)?$/);
   }, 20_000);
 
-  it('★★★ STALE is present exactly when indexed differs from head — the case the shape check hid', () => {
+  it('★★★ STALE is present exactly when indexed differs from head — the case the shape check hid', async () => {
     // ⛔ THE BLIND SPOT, NOW COVERED. Nothing asserted the STALE marker at all: the shape check
     // silently excluded it and no other case mentioned it. So the field that tells an agent its
     // map is out of date was, itself, unwitnessed.
@@ -75,8 +76,8 @@ describe('the packet SNAPSHOT line', () => {
     // ⇒ Both worlds are now CONSTRUCTED and each is checked. Staleness is decided against the real
     // HEAD, so "fresh" means the manifest commit IS that HEAD — not a sha I picked.
     const head = execFileSync('git', ['-C', REPO, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-    const fresh = snapshotLine({ graph_commit: head }, { commit: head }, REPO);
-    const stale = snapshotLine({ graph_commit: head }, { commit: 'b'.repeat(40) }, REPO);
+    const fresh = snapshotLine({ graph_commit: head }, { commit: head }, await WorktreeState.observe(REPO));
+    const stale = snapshotLine({ graph_commit: head }, { commit: 'b'.repeat(40) }, await WorktreeState.observe(REPO));
 
     expect(stale, 'a differing indexed commit MUST be marked').toMatch(/ STALE$/);
     expectAbsentWithLiveMatcher(
@@ -90,7 +91,7 @@ describe('the packet SNAPSHOT line', () => {
     expect(/indexed=(\S+)/.exec(fresh)?.[1]).not.toBe(/indexed=(\S+)/.exec(stale)?.[1]);
   });
 
-  it('★★★ its `indexed` really is the manifest commit, abbreviated', () => {
+  it('★★★ its `indexed` really is the manifest commit, abbreviated', async () => {
     // This is the assertion the guard structurally cannot make. A shortSha that returned a
     // constant would pass every shape check and every byte comparison, and be wrong here.
     //
@@ -106,7 +107,7 @@ describe('the packet SNAPSHOT line', () => {
     // Driven from a synthetic manifest instead: hermetic, runs in any checkout, and a constant
     // shortSha still fails it — which is the whole point of the assertion.
     const commit = '0123456789abcdef0123456789abcdef01234567';
-    const line = snapshotLine({ graph_commit: commit }, { commit }, REPO);
+    const line = snapshotLine({ graph_commit: commit }, { commit }, await WorktreeState.observe(REPO));
     const indexed = /indexed=(\S+)/.exec(line)?.[1];
     expect(indexed, 'the abbreviation must be a real prefix of the recorded commit')
       .toBe(commit.slice(0, indexed.length));
@@ -116,7 +117,7 @@ describe('the packet SNAPSHOT line', () => {
     // NEGATIVE CONTROL: a DIFFERENT manifest commit must move the field. Without this, a
     // constant-returning shortSha whose constant happened to prefix-match would still pass.
     const other = 'fedcba9876543210fedcba9876543210fedcba98';
-    const otherIndexed = /indexed=(\S+)/.exec(snapshotLine({ graph_commit: other }, { commit: other }, REPO))?.[1];
+    const otherIndexed = /indexed=(\S+)/.exec(snapshotLine({ graph_commit: other }, { commit: other }, await WorktreeState.observe(REPO)))?.[1];
     expect(otherIndexed).not.toBe(indexed);
     expect(otherIndexed).toBe(other.slice(0, otherIndexed.length));
   });

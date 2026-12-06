@@ -47,6 +47,7 @@ import { countByLanguage, resolveFeatureForSymbolCheap, resolvePopulation } from
 // `LIVE_BUDGET_MS` for the BUDGETED SYMBOL LOOKUP on the static path — a different caller from
 // enrichLive, which is why both cross the boundary rather than staying island-private.
 import { LIVE_BUDGET_MS, withTimeout, enrichLive } from './packet-live.js';
+import { WorktreeState } from '../../freshness/worktree-state.js';
 // Slice 4: the LEGACY TEXT clamp moved to its own compatibility module.
 //
 // ⚠ A BARE RE-EXPORT IS CORRECT *HERE*, and that is a measured difference from slice 2 rather
@@ -502,7 +503,10 @@ async function graphPacketInner({ repoRoot, target, mode = 'orient', budget = nu
   const tasksArtifact = readTasks(repoRoot);
   const brief = readBrief(repoRoot);
   const manifest = readManifest(repoRoot);
-  const snapshot = snapshotLine(brief, manifest, repoRoot);
+  // One observation of HEAD and dirty state for the whole packet call: the SNAPSHOT line, and the freshness check and
+  // receipt pins of the symbol lookup below, all read this one (#10).
+  const observed = await WorktreeState.observe(repoRoot);
+  const snapshot = snapshotLine(brief, manifest, observed);
 
   // Repo-size-aware budget (manifest.nodes is free here — already read above).
   // Precedence: explicit arg > APG_PACKET_BUDGET env > tier default.
@@ -568,7 +572,7 @@ async function graphPacketInner({ repoRoot, target, mode = 'orient', budget = nu
     let mapped;
     try {
       const raw = await withTimeout(
-        graphConsequences({ repoRoot, target: parsed.value }),
+        graphConsequences({ repoRoot, target: parsed.value, observed }),
         LIVE_BUDGET_MS,
       );
       if (raw && raw.__timeout) {

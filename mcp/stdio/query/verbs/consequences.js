@@ -20,7 +20,8 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { openExistingDb } from '../../storage/db.js';
 import { loadManifest } from '../../freshness/manifest.js';
-import { buildReceipt, receiptFor, currentPins, hashOverlayContent, hashWorktreeDirty } from '../receipt.js';
+import { buildReceipt, receiptFor, currentPins, hashOverlayContent, worktreePins } from '../receipt.js';
+import { WorktreeState } from '../../freshness/worktree-state.js';
 import { getUnresolvedCounts } from '../../freshness/unresolved-metrics.js';
 import { loadFunctionality, hasOverlay } from '../../overlay/loader.js';
 import { isTaskOpen } from '../../overlay/task-status.js';
@@ -277,7 +278,9 @@ async function loadTrustContext(repoRoot) {
   };
 }
 
-export async function graphConsequences({ repoRoot, target, symbol, receipt: receiptMode }) {
+// `observed`: the caller's WorktreeState, if it already took one (graph_packet). HEAD and dirty state are then read once
+// for the packet's SNAPSHOT line, this verb's freshness check and its receipt pins.
+export async function graphConsequences({ repoRoot, target, symbol, receipt: receiptMode, observed = null }) {
   const input = target ?? symbol;
   if (!input) return 'ERROR: target (symbol or file path) is required';
   const trust = await loadTrustContext(repoRoot);
@@ -299,7 +302,8 @@ export async function graphConsequences({ repoRoot, target, symbol, receipt: rec
     };
   }
 
-  const freshness = await inspectReadFreshness({ repoRoot, verbName: 'graph_consequences' });
+  const worktree = observed ?? await WorktreeState.observe(repoRoot);
+  const freshness = await inspectReadFreshness({ repoRoot, verbName: 'graph_consequences', observed: worktree });
   if (freshness.blocker) return freshness.blocker;
   const db = openExistingDb(join(repoRoot, '.aify-graph', 'graph.sqlite'));
   try {
@@ -410,15 +414,9 @@ export async function graphConsequences({ repoRoot, target, symbol, receipt: rec
     // is how a receipt ends up pinning the wrong run's commit.
     const { manifest: pinManifest } = await loadManifest(join(repoRoot, '.aify-graph')).catch(() => ({ manifest: null }));
     // The single most load-bearing pin: without it a receipt cannot prove the
-    // tree it described is the tree you are looking at. Cheap, so there is no
-    // excuse for leaving it null and warning about it instead.
-    const pinRepoCommit = (() => {
-      try {
-        return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
-          cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
-        }).trim() || null;
-      } catch { return null; }
-    })();
+    // tree it described is the tree you are looking at. Taken from the observation the freshness check used, so the
+    // receipt pins the tree this answer was computed against rather than a second read of it.
+    const { repoCommit: pinRepoCommit, worktreeDirtyHash: pinWorktreeDirty } = worktreePins(worktree);
     const overlayAgeDays = (() => {
       let newest = null;
       for (const f of ['functionality.json', 'tasks.json']) {
@@ -1323,14 +1321,7 @@ export async function graphConsequences({ repoRoot, target, symbol, receipt: rec
           manifest: pinManifest,
           // Identity, not age — an age cannot be an invalidation condition.
           overlayContentHash: hashOverlayContent(readFileSync, ['functionality.json', 'tasks.json'].map((f) => join(repoRoot, '.aify-graph', f))),
-          worktreeDirtyHash: (() => {
-            try {
-              const out = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], {
-                cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
-              });
-              return hashWorktreeDirty(out.split(/\r?\n/).map((l) => l.slice(3).trim()).filter(Boolean));
-            } catch { return null; }
-          })(),
+          worktreeDirtyHash: pinWorktreeDirty,
           indexReady: freshness?.ready ?? null,
         }),
         // Still reported — it drives the 30-day warning — but it can never validate.

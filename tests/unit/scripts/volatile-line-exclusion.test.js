@@ -18,6 +18,7 @@ import { execFileSync } from 'node:child_process';
 import { expectAbsentWithLiveMatcher } from '../../helpers/live-matcher.js';
 import { splitVolatile, volatileShapeOk } from '../../../scripts/refactor-guard.mjs';
 import { snapshotLine } from '../../../mcp/stdio/query/verbs/packet-input.js';
+import { WorktreeState } from '../../../mcp/stdio/freshness/worktree-state.js';
 
 const FRESH = 'SNAPSHOT: indexed=abc1234 head=abc1234 dirty=0 trust=high';
 const STALE = 'SNAPSHOT: indexed=abc1234 head=def5678 dirty=3 trust=high STALE';
@@ -37,7 +38,7 @@ describe('the volatile SNAPSHOT line is excluded in every state it can occur in'
     expect(r.stable, 'its per-machine SHA must never reach the compared set').toBe('nodes: 12');
   });
 
-  it('★★★⛔ THE PRODUCER AND THE GUARD AGREE — bound to real output, not to my spelling of it', () => {
+  it('★★★⛔ THE PRODUCER AND THE GUARD AGREE — bound to real output, not to my spelling of it', async () => {
     // ⛔ Two regexes written from the same mental model agree with each other and can both be
     // wrong; that is how the original defect shipped. This drives the REAL producer and feeds its
     // REAL bytes to the guard, so the assertion breaks if either side moves.
@@ -46,8 +47,9 @@ describe('the volatile SNAPSHOT line is excluded in every state it can occur in'
     // decided against the actual repository, never against the fixture's intent. The test caught
     // my error rather than my spelling, which is the whole reason it drives the real producer.
     const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-    const fresh = snapshotLine({ graph_commit: head }, { commit: head }, process.cwd());
-    const stale = snapshotLine({ graph_commit: head }, { commit: 'b'.repeat(40) }, process.cwd());
+    const observed = await WorktreeState.observe(process.cwd());
+    const fresh = snapshotLine({ graph_commit: head }, { commit: head }, observed);
+    const stale = snapshotLine({ graph_commit: head }, { commit: 'b'.repeat(40) }, observed);
     expect(stale, 'the stale fixture must actually be stale, or this proves nothing').toMatch(/ STALE$/);
     // ⚠ NOT a bare `not.toMatch`. The ratchet caught me adding one here, for the fifth time, and
     // it is right: a negative assertion passes both when the subject is clean AND when the matcher

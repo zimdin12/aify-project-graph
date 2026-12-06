@@ -15,19 +15,12 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { openExistingDb } from '../../storage/db.js';
-import { buildReceipt, receiptFor, currentPins, hashOverlayContent, hashWorktreeDirty } from '../receipt.js';
+import { buildReceipt, receiptFor, currentPins, hashOverlayContent, worktreePins } from '../receipt.js';
+import { WorktreeState } from '../../freshness/worktree-state.js';
 
 // Pin sources. Each returns null rather than a guess when unavailable — an
 // unpinned input that LOOKS pinned converts a known gap into an invisible one,
 // which is strictly worse than the gap.
-function pinRepoCommit(repoRoot) {
-  try {
-    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
-      cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
-    }).trim() || null;
-  } catch { return null; }
-}
-
 function pinManifest(repoRoot) {
   try {
     return JSON.parse(readFileSync(join(repoRoot, '.aify-graph', 'manifest.json'), 'utf8'));
@@ -38,17 +31,6 @@ function pinManifest(repoRoot) {
 // as an invalidation condition.
 function pinOverlayHash(repoRoot) {
   return hashOverlayContent(readFileSync, ['functionality.json', 'tasks.json'].map((f) => join(repoRoot, '.aify-graph', f)));
-}
-
-// Tracked modifications only. Untracked snapshot noise would drift this pin
-// constantly for reasons that cannot change an answer.
-function pinWorktreeDirty(repoRoot) {
-  try {
-    const out = execFileSync('git', ['status', '--porcelain', '--untracked-files=no'], {
-      cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
-    });
-    return hashWorktreeDirty(out.split(/\r?\n/).map((l) => l.slice(3).trim()).filter(Boolean));
-  } catch { return null; }
 }
 
 function pinOverlayAge(repoRoot) {
@@ -928,7 +910,7 @@ function transitiveForFeature(db, feature, features, opts = {}) {
   return out;
 }
 
-function pullFile({ db, filePath, features, allTasks, repoRoot, layers, receiptMode }) {
+function pullFile({ db, filePath, features, allTasks, repoRoot, layers, receiptMode, worktree }) {
   const out = { node: { kind: 'file', path: filePath }, layers: {} };
 
   if (layers.has('code')) {
@@ -1152,10 +1134,10 @@ function pullFile({ db, filePath, features, allTasks, repoRoot, layers, receiptM
     verb: 'graph_pull',
     args: { node: filePath, layers: [...layers] },
     pins: currentPins({
-      repoCommit: pinRepoCommit(repoRoot),
+      repoCommit: worktreePins(worktree).repoCommit,
       manifest: pinManifest(repoRoot),
       overlayContentHash: pinOverlayHash(repoRoot),
-      worktreeDirtyHash: pinWorktreeDirty(repoRoot),
+      worktreeDirtyHash: worktreePins(worktree).worktreeDirtyHash,
     }),
     reported_context: { overlay_age_days: pinOverlayAge(repoRoot) },
     claims: pullClaims,
@@ -1482,7 +1464,9 @@ export async function graphPull({ repoRoot, node, layers, direction, receipt: re
   // read it. It is repo-level state, so it belongs in graph_health ONCE — not on
   // every node query. Opt in with overlayQuality:true.
   if (!node) return 'ERROR: node parameter is required (file path, feature id, symbol name, or task id)';
-  const freshness = await inspectReadFreshness({ repoRoot, verbName: 'graph_pull' });
+  // One observation for the freshness check and the receipt pins.
+  const worktree = await WorktreeState.observe(repoRoot);
+  const freshness = await inspectReadFreshness({ repoRoot, verbName: 'graph_pull', observed: worktree });
   if (freshness.blocker) return freshness.blocker;
 
   const db = openExistingDb(join(repoRoot, '.aify-graph', 'graph.sqlite'));
@@ -1591,7 +1575,7 @@ export async function graphPull({ repoRoot, node, layers, direction, receipt: re
     const detected = detectNodeKind(db, node);
     if (detected.kind === 'file') {
       const result = attachReadWarnings({
-        ...pullFile({ db, filePath: detected.value, features, allTasks, repoRoot, layers: layerSet, receiptMode }),
+        ...pullFile({ db, filePath: detected.value, features, allTasks, repoRoot, layers: layerSet, receiptMode, worktree }),
         ...(wantOverlayQuality ? { overlay_quality: overlayQuality } : {}),
         dirty_overlap: summarizeDirtyOverlapForNode({
           kind: 'file',
