@@ -43,6 +43,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { HIDDEN_FULL_TOOL_NAMES } from '../../mcp/stdio/hidden-tools.js';
 
 let repo;
@@ -62,10 +63,15 @@ afterAll(async () => {
   if (repo) { try { await rm(repo, { recursive: true, force: true }); } catch { /* windows lock */ } }
 });
 
+// The server runs in the fixture, not the checkout (#10). Started in the checkout, it built a graph of the whole
+// checkout into the checkout's own .aify-graph/, which made the run slow enough to time out under load and left a
+// graph.sqlite behind that later tests read.
+const SERVER = fileURLToPath(new URL('../../mcp/stdio/server.js', import.meta.url));
+
 function runRpc(messages, args = []) {
   return new Promise((resolve, reject) => {
-    const child = spawn('node', ['mcp/stdio/server.js', ...args], {
-      cwd: process.cwd(),
+    const child = spawn(process.execPath, [SERVER, ...args], {
+      cwd: repo,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let stdout = ''; let stderr = '';
