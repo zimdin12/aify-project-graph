@@ -17,11 +17,10 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { expectAbsentWithLiveMatcher } from '../../helpers/live-matcher.js';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { graphPacket } from '../../../mcp/stdio/query/verbs/packet.js';
-import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
+import { indexedFixtureRepo } from '../../helpers/indexed-fixture-repo.js';
 // The producer itself, so the STALE invariant is checked against what the code emits rather than
 // against whatever state this repo's graph happens to be in.
 import { snapshotLine } from '../../../mcp/stdio/query/verbs/packet-input.js';
@@ -31,17 +30,9 @@ import { WorktreeState } from '../../../mcp/stdio/freshness/worktree-state.js';
 // the checkout's own graph had been built. In a fresh clone it failed 3/5 and left a partial graph.sqlite behind.
 // The fixture is indexed by the real indexer in its own temp directory, so the unit tier stays hermetic.
 let REPO;
-beforeAll(async () => {
-  REPO = mkdtempSync(join(tmpdir(), 'apg-snapshot-line-'));
-  const git = (...args) => execFileSync('git', ['-C', REPO, ...args], { encoding: 'utf8' });
-  writeFileSync(join(REPO, 'a.js'), 'export function graphPacket() { return 1; }\n');
-  writeFileSync(join(REPO, '.gitignore'), '.aify-graph/\n');
-  git('init', '-q');
-  git('add', '-A');
-  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'fixture');
-  await ensureFresh({ repoRoot: REPO });
-}, 60_000);
-afterAll(() => rmSync(REPO, { recursive: true, force: true }));
+let cleanup;
+beforeAll(async () => { ({ root: REPO, cleanup } = await indexedFixtureRepo('apg-snapshot-line-')); }, 60_000);
+afterAll(() => cleanup?.());
 const snapshotOf = (text) => text.split('\n').find((l) => l.startsWith('SNAPSHOT:')) || '';
 
 describe('the packet SNAPSHOT line', () => {

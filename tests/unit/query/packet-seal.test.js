@@ -25,16 +25,24 @@
 //
 // ⚠ SCOPE: this enforces that nothing hand-assembled is serialized or returned. It does not
 // prove no bad route exists unexecuted, and it never claimed to.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { graphPacket, clampToBudget } from '../../../mcp/stdio/query/verbs/packet.js';
 import * as L from '../../../mcp/stdio/query/verbs/packet-lists.js';
+import { indexedFixtureRepo } from '../../helpers/indexed-fixture-repo.js';
 
 const SRC = join(import.meta.dirname, '..', '..', '..', 'mcp', 'stdio', 'query', 'verbs', 'packet.js');
 // The legacy TEXT clamp moved out in slice 4; the guard below inspects where it lives now.
 const CLAMP_SRC = join(import.meta.dirname, '..', '..', '..', 'mcp', 'stdio', 'query', 'verbs', 'packet-text-budget.js');
 const strict = process.env.APG_PACKET_SEAL_STRICT === '1';  // whole suite, via vitest.config.js
+// Real packets come from an indexed fixture, not the checkout (#10). graphPacket on process.cwd() started an index of
+// the whole checkout when it had no graph; the lookup's budget abandoned the wait but not the work, which then wrote
+// .aify-graph/graph.sqlite into the checkout during full runs (named by a lock trace, 2026-12-06).
+let FIXTURE;
+let cleanup;
+beforeAll(async () => { ({ root: FIXTURE, cleanup } = await indexedFixtureRepo('apg-packet-seal-')); }, 60_000);
+afterAll(() => cleanup?.());
 
 async function expectRefused(fn, why) {
   const { out, scope } = await L.withSealScope(fn);
@@ -104,7 +112,7 @@ describe('governed list emission', () => {
     const [bad, good] = await Promise.all([
       L.withSealScope(async () => { await tick(); return 'CANDIDATES:\n- src/hidden.cpp:1'; }),
       L.withSealScope(async () => {
-        const t = await graphPacket({ repoRoot: process.cwd(), target: 'graphPacket', mode: 'orient' });
+        const t = await graphPacket({ repoRoot: FIXTURE, target: 'graphPacket', mode: 'orient' });
         await tick();
         return t;
       }),
@@ -180,7 +188,7 @@ describe('governed list emission', () => {
     expect(wrapper[1]).toMatch(/sealPacketOutput\(/);
     expect(wrapper[1]).toMatch(/withSealScope\(/);
 
-    const out = await graphPacket({ repoRoot: process.cwd(), target: 'graphPacket', mode: 'orient' });
+    const out = await graphPacket({ repoRoot: FIXTURE, target: 'graphPacket', mode: 'orient' });
     expect(typeof out).toBe('string');
     expect(out, 'a real packet must not be accused').not.toContain('[packet seal]');
   }, 60000);
