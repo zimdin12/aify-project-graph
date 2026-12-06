@@ -64,7 +64,7 @@ That's the entire install. The agent clones the repo to a pinned path (`~/.claud
 
 After restart, in any repo you want to navigate, say **"generate project graphs"**. The `/graph-build-all` skill first checks repo hygiene (`.gitignore` / `.aifyignore`), then builds the code graph, all briefs, and a proposed functionality map. You review the diff, accept, and every future session auto-reads the brief — see headline metrics at top of this README for runtime-specific numbers.
 
-Important runtime behavior: **read verbs are snapshot-first**. The first query in a repo with no graph yet may bootstrap the initial snapshot. After that, reads should use the last completed graph snapshot and should not silently rebuild or mutate it during normal analysis. If the graph is incomplete or stale, the right move is an explicit `graph_index(force=true)` or relying on the static briefs until the rebuild is done.
+Important runtime behavior: **read verbs are snapshot-first**. The first query in a repo with no graph yet may bootstrap the initial snapshot, except `graph_packet`, which never indexes: on a repo with no graph it answers "not indexed" and names `graph_index`. After that, reads should use the last completed graph snapshot and should not silently rebuild or mutate it during normal analysis. If the graph is incomplete or stale, the right move is an explicit `graph_index(force=true)` or relying on the static briefs until the rebuild is done.
 
 **Narrower skills for specific jobs:**
 - `/graph-build-briefs` — refresh just the briefs (~2-3s, after hand-editing `functionality.json`/`tasks.json`)

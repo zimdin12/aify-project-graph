@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { LIVE_BUDGET_MS, DEFAULT_LIVE_BUDGET_MS, withTimeout, enrichLive } from '../../../mcp/stdio/query/verbs/packet-live.js';
+import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
 
 describe('withTimeout', () => {
   it('★★★ returns the value when the promise wins', async () => {
@@ -109,7 +110,7 @@ describe('enrichLive', () => {
   it('★★★ a per-call budget is HONOURED, and the timeout names the budget it exceeded', async () => {
     // Replaces a test that grepped this module's source for the message template. That proved the
     // text existed, not that it was produced, and it could not see whether a per-call budget reached
-    // the race. 1ms cannot hold an index of a fresh repository, so the timeout branch must fire, and
+    // the race. 1ms cannot hold a graph_consequences lookup, so the timeout branch must fire, and
     // its message must name 1ms rather than the module-wide budget.
     repo = await mappedRepo();
     const out = await enrichLive({ repoRoot: repo, target: 'shared', kind: 'symbol', value: 'shared', opts: {}, budgetMs: 1 });
@@ -133,6 +134,8 @@ describe('enrichLive', () => {
     git('init', '-q');
     git('add', 'src');
     git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '-m', 'init');
+    // Indexed explicitly: enrichLive no longer bootstraps an index on a repository with no graph (#24).
+    await ensureFresh({ repoRoot: dir });
     return dir;
   }
 

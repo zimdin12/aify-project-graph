@@ -88,7 +88,9 @@ export const AUTHORITIES = {
     // became configuration. They belong here rather than in a new authority: the budget IS what
     // makes this enrichment time-bounded, so its default and its resolver are the same concern as
     // the constant they produce. Splitting them out would put one budget under two owners.
-    declarations: ['DEFAULT_LIVE_BUDGET_MS', 'resolveLiveBudget', 'LIVE_BUDGET_MS', 'withTimeout', 'enrichLive'],
+    // `graphIndexed` joined it with #24: whether a lookup may call graph_consequences at all, so that nothing a
+    // budgeted lookup starts can build an index that outlives its answer.
+    declarations: ['DEFAULT_LIVE_BUDGET_MS', 'resolveLiveBudget', 'LIVE_BUDGET_MS', 'withTimeout', 'enrichLive', 'graphIndexed'],
   },
   'packet:symbol-route': {
     why: 'the symbol-route DATA helpers — population attestation and the cheap symbol->feature '

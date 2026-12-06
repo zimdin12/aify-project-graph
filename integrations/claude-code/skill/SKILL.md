@@ -50,8 +50,8 @@ nodes=6452 edges=19147 · trust=weak (5227 unresolved) · fresh · overlay=clean
 
 If the summary includes `rebuild-incomplete: status=indexing`, do **not** keep hammering live read verbs. Run `graph_index(force=true)` out of band, or fall back to briefs + source reads until the rebuild finishes.
 
-Read verbs are **snapshot-first**. The one exception is first use in a repo with no graph yet: that initial query may bootstrap the graph. After that, reads should not silently rebuild or mutate the graph under you. If the snapshot is incomplete or stale, treat that as an explicit routing signal:
-- missing on first use → let the initial bootstrap happen, then switch to snapshot discipline
+Read verbs are **snapshot-first**. The one exception is first use in a repo with no graph yet: that initial query may bootstrap the graph. `graph_packet` never does: on a repo with no graph it answers "not indexed" and names `graph_index`, which builds the graph explicitly. After that, reads should not silently rebuild or mutate the graph under you. If the snapshot is incomplete or stale, treat that as an explicit routing signal:
+- missing on first use → let the initial bootstrap happen (or run `graph_index` when graph_packet says "not indexed"), then switch to snapshot discipline
 - stale / dirty working tree → use the current snapshot for orientation, then verify in source
 
 `graph_health()` and the briefs now also surface two map-quality signals you should actually use:

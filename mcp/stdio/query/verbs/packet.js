@@ -46,7 +46,7 @@ import { countByLanguage, resolveFeatureForSymbolCheap, resolvePopulation } from
 // Slice 3: live enrichment moved to its own authority. The facade still uses `withTimeout` and
 // `LIVE_BUDGET_MS` for the BUDGETED SYMBOL LOOKUP on the static path — a different caller from
 // enrichLive, which is why both cross the boundary rather than staying island-private.
-import { LIVE_BUDGET_MS, withTimeout, enrichLive } from './packet-live.js';
+import { LIVE_BUDGET_MS, withTimeout, enrichLive, graphIndexed } from './packet-live.js';
 import { WorktreeState } from '../../freshness/worktree-state.js';
 // Slice 4: the LEGACY TEXT clamp moved to its own compatibility module.
 //
@@ -565,6 +565,17 @@ async function graphPacketInner({ repoRoot, target, mode = 'orient', budget = nu
         label: parsed.value, type: l.type, file: l.file, line: l.line,
       })), symbols_total: cheap.locationsTotal, symbols_by_language: cheap.locationsByLanguage, symbols_census_exact: cheap.locationsCensusExact, files: [] } };
     }
+  }
+
+  // Not indexed is its own answer: the lookup below would bootstrap an index that outlives this call (#24).
+  if (!parsed.kind && !resolvedFeature && !resolvedTask && !symbolConsequences && !graphIndexed(repoRoot)) {
+    return renderPacketLines([
+      `SYMBOL: ${parsed.value}`,
+      'STATUS: not indexed — this repository has no graph, so the symbol cannot be looked up',
+      snapshot,
+      '  graph_packet does not build a graph on its own. NOTHING here says the symbol is absent.',
+      'NEXT: graph_index() — build the graph explicitly, then ask again',
+    ]);
   }
 
   if (!parsed.kind && !resolvedFeature && !resolvedTask && !symbolConsequences) {

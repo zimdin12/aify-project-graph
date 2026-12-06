@@ -39,7 +39,18 @@
 // because a value that varies by environment belongs in configuration rather than in a constant.
 // A non-numeric or non-positive value falls back to the default rather than disabling the budget —
 // an unbounded lookup is the defect this budget exists to prevent, and a typo must not create one.
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
 export const DEFAULT_LIVE_BUDGET_MS = 2000;
+
+// ⛔ graph_packet NEVER INDEXES (#24). Its lookups call graph_consequences, whose freshness check bootstraps an index
+// when the repository has no graph. Raced against a budget, that index outlived the answer: the budget stopped the wait
+// but not the work, which went on to write .aify-graph/ after the caller had moved on. Both packet paths into
+// graph_consequences ask this first and say "not indexed" instead. Building a graph is graph_index's job, done in view.
+export function graphIndexed(repoRoot) {
+  return existsSync(join(repoRoot, '.aify-graph', 'graph.sqlite'));
+}
 
 /**
  * Resolve the budget from a raw environment value. PURE — inputs in, value out — so it is testable
@@ -76,6 +87,10 @@ export async function enrichLive({ repoRoot, target, kind, value, opts, budgetMs
   // graph_consequences accepts symbol OR file path; for feature/task targets
   // we synthesize a representative file path from anchors when possible.
   // If we can't, skip enrichment with an explicit reason.
+  if (!graphIndexed(repoRoot)) {
+    return { status: 'unavailable', detail: 'not indexed: this repository has no graph; run graph_index to build it', elapsed_ms: Date.now() - t0 };
+  }
+
   let consequenceTarget = target;
   if (kind === 'feature' || kind === 'task') {
     // No bare-symbol path available without going through overlay anchors;

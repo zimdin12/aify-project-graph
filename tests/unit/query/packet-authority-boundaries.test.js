@@ -373,7 +373,7 @@ describe('packet authority boundaries', () => {
       // is the pure resolver (inputs in, value out) and `DEFAULT_LIVE_BUDGET_MS` is the shipped
       // default the product still uses. Both are read by tests that pin the default and prove the
       // environment is actually consulted.
-      'packet-live.js': ['DEFAULT_LIVE_BUDGET_MS', 'LIVE_BUDGET_MS', 'enrichLive', 'resolveLiveBudget', 'withTimeout'],
+      'packet-live.js': ['DEFAULT_LIVE_BUDGET_MS', 'LIVE_BUDGET_MS', 'enrichLive', 'graphIndexed', 'resolveLiveBudget', 'withTimeout'],
       // ⭐ SLICE 4, PRE-REGISTERED BEFORE THE FILE EXISTED.
       //
       // ⚠ ONLY `clampToBudget` CROSSES. dev: "clampToBudget(text, ...) is an exported
