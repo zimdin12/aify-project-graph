@@ -49,6 +49,13 @@ process.env.APG_TEST_TMP_ROOT = RUN_TMP;
 // Where the unit-tier guard records each refusal; the run-root teardown reads it and fails the run on any.
 process.env.APG_LANGUAGE_SERVER_REFUSALS = join(RUN_TMP, REFUSALS_FILE);
 
+// ⛔ TESTS NEVER INHERIT THE INVOKING GIT'S CONTEXT. A hook in a linked worktree runs with an absolute GIT_DIR and
+// GIT_INDEX_FILE. On 2026-12-06 the pre-commit hook passed them to the tests, and every fixture's `git init`, `commit`
+// and `config` then acted on the real repository: fixture commits on the branch, its index replaced, and core.bare set
+// to true in the shared config, which made the main checkout refuse to run as a work tree. Every GIT_ variable goes,
+// not a list of the dangerous ones, because each also carries an author, a date or a -c setting into fixture commits.
+for (const name of Object.keys(process.env)) if (name.startsWith('GIT_')) delete process.env[name];
+
 export default defineConfig({
   test: {
     // Deletes RUN_TMP after the run, and prunes roots abandoned by a crashed one.
