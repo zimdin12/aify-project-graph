@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn as nodeSpawn } from 'node:child_process';
 import { toRepoRelative } from '../../ingest/code-intel/paths.js';
-import { inferLanguage, normalizeLanguage } from '../../code-intel/backends.js';
+import { inferLanguage, normalizeLanguage, unmappedFileMessage } from '../../code-intel/backends.js';
 import { codeIntelDiagnostics } from './code_intel_live.js';
 import { prepareCompileDb } from '../../code-intel/compile-db.js';
 
@@ -16,6 +16,7 @@ const HINTS = {
   compile_entry_missing: 'file is not present in compile_commands.json; pass a file built by the project or regenerate compile_commands.json',
   analyzer_missing: 'install clang-tidy or ensure it is on PATH',
   unsupported_mode: 'supported modes: clang-tidy, compile',
+  language_unsupported: 'pass files in a language with a backend (C/C++, TypeScript/JavaScript, Python), or an explicit language',
   timeout: 'increase timeoutMs or reduce files[]',
   internal_error: 'see message'
 };
@@ -277,6 +278,10 @@ export async function codeIntelAnalyze({
   // backends) instead of erroring. Pick the backend from explicit language or by
   // inferring from the first file.
   const rawFiles = normalizeFiles(files);
+  // A file no language server handles (a .rs, say) is refused for that reason, as the live verbs do (#22). `cpp` is the
+  // default value, so it does not count as a choice here.
+  const unmapped = rawFiles.length > 0 && rawFiles.every((f) => !inferLanguage(f));
+  if (unmapped && (!language || language === 'cpp')) return errorResponse('language_unsupported', unmappedFileMessage(rawFiles[0]));
   const inferred = rawFiles.length ? inferLanguage(rawFiles[0]) : null;
   const effLang = (language && language !== 'cpp') ? normalizeLanguage(language) : (inferred || 'cpp');
   if (effLang === 'typescript' || effLang === 'javascript' || effLang === 'python') {

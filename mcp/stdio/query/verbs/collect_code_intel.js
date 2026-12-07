@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import { zeroFilesProcessedReason, ZERO_FILES_REASON_SCHEMA } from '../../code-intel/zero-files-reason.js';
 import { existsSync, mkdirSync } from 'node:fs';
 import { runCollection } from '../../code-intel/runner.js';
+import { unmappedFileMessage } from '../../code-intel/backends.js';
 import { registerProvider, getProvider } from '../../code-intel/providers/index.js';
 import { createCppClangdProvider } from '../../code-intel/providers/cpp-clangd.js';
 import { createTsLangServerProvider } from '../../code-intel/providers/ts-langserver.js';
@@ -287,7 +288,8 @@ export function coveredFileCount(db, { exts, repoRoot }) {
   }
 }
 
-export async function graphCollectCodeIntel({ repoRoot, language, scope = 'changed', files, since, operations, budgetMs }) {
+/** `deps.collect` replaces the collector, the one step here that starts a language server; tests only. */
+export async function graphCollectCodeIntel({ repoRoot, language, scope = 'changed', files, since, operations, budgetMs }, { collect = runCollection } = {}) {
   if (!repoRoot) return { schema_version: '0.2', status: 'error', errors: [{ code: 'invalid_request', message: 'repoRoot is required' }], records: [] };
 
   // FIX 2: language defaults instead of hard-failing. Explicit wins; otherwise
@@ -296,7 +298,14 @@ export async function graphCollectCodeIntel({ repoRoot, language, scope = 'chang
   if (!language) {
     // Explicit wins; else infer from files[] extensions; else detect from repo
     // markers (so scope=all works without files[]); else default cpp.
-    language = inferLanguageFromFiles(files) || detectRepoLanguage(repoRoot) || 'cpp';
+    //
+    // Files that map to no language (a .rs, say) are refused before any collector starts (#22). The cpp default is for
+    // a call that names no files; it used to send a Rust file into a clangd collection.
+    const inferred = inferLanguageFromFiles(files);
+    if (!inferred && Array.isArray(files) && files.length > 0) {
+      return { schema_version: '0.2', status: 'error', errors: [{ code: 'language_unsupported', message: unmappedFileMessage(files[0]) }], records: [] };
+    }
+    language = inferred || detectRepoLanguage(repoRoot) || 'cpp';
   }
 
   ensureBuiltinProviders();
@@ -309,7 +318,7 @@ export async function graphCollectCodeIntel({ repoRoot, language, scope = 'chang
   // import, which used to run outside every bound (see splitCollectBudget).
   const { collectBudgetMs, importReserveMs } = splitCollectBudget(budgetMs);
   const collectStartedAt = Date.now();
-  const result = await runCollection({
+  const result = await collect({
     language,
     projectRoot: repoRoot,
     scope,
