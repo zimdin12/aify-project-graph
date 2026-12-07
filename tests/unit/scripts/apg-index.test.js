@@ -10,9 +10,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { runIndexCmd, enableSteps } from '../../../scripts/lib/apg-index.mjs';
+import { runIndexCmd, enableSteps, codeIntelStep } from '../../../scripts/lib/apg-index.mjs';
 import { answerRequest } from '../../../scripts/lib/provider-requests.mjs';
 import { readSubgraph } from '../../../scripts/lib/provider-subgraph.mjs';
+import { expectAbsentWithLiveMatcher } from '../../helpers/live-matcher.js';
 
 let base;
 const git = (dir, ...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -97,5 +98,45 @@ describe('a subgraph read on a project with no graph names the enable steps', ()
     const schema = JSON.parse(readFileSync(new URL('../../../docs/schemas/provider-answer.v1.schema.json', import.meta.url), 'utf8'));
     const validate = new Ajv2020({ strict: false }).compile(schema);
     expect(validate(answer), JSON.stringify(validate.errors)).toBe(true);
+  });
+});
+
+// #19: on a C++ repository the enable answer names the one-step compiler collection beside the two enable steps. It is
+// not a third step: it is optional, can take minutes, and `enable` is exactly the steps that make a graph exist.
+describe('a C++ repository is offered the compiler collection', () => {
+  const noIndexAnswer = (root) => answerRequest({
+    request: { call: 'subgraph', args: { path: 'src/a.js' } },
+    resolveItem: () => { throw new Error('not used'); },
+    readSubgraph: (parsed) => readSubgraph({ repoRoot: root, request: parsed, head: 'h'.repeat(40) }),
+    head: 'h'.repeat(40),
+  });
+
+  it('★★★ with a compile_commands.json in a build directory, the no_index answer and `apg index` name collect --import', async () => {
+    const root = repo();
+    mkdirSync(join(root, 'build'));
+    writeFileSync(join(root, 'build', 'compile_commands.json'), '[]');
+    const step = codeIntelStep(root);
+    expect(step).toMatch(/bin\/apg\.js" code-intel collect cpp --scope all --import --project-root "/u);
+    expect(step).toContain(root.replaceAll('\\', '/'));
+    const answer = noIndexAnswer(root);
+    expect(answer.problem).toContain(step);
+    expect(answer.value.enable, 'the enable steps stay the two that make a graph exist').toEqual(enableSteps(root));
+    const out = quiet();
+    expect(await runIndexCmd([root], { ...out, build: async () => {} })).toBe(0);
+    expect(out.lines.at(-1)).toContain(step);
+  });
+
+  it('★★ CONTROL: a repository with no compile DB is offered nothing', async () => {
+    const root = repo();
+    expect(codeIntelStep(root)).toBeNull();
+    const matcher = /code-intel collect/u;
+    const canaries = {
+      forbidden: 'node "apg/bin/apg.js" code-intel collect cpp --scope all --import',
+      allowed: 'node "apg/bin/apg.js" index "repo"',
+    };
+    expectAbsentWithLiveMatcher(matcher, canaries, noIndexAnswer(root).problem, 'no collection command in the refusal');
+    const out = quiet();
+    expect(await runIndexCmd([root], { ...out, build: async () => {} })).toBe(0);
+    expectAbsentWithLiveMatcher(matcher, canaries, out.lines.join('\n'), 'no collection command after indexing');
   });
 });

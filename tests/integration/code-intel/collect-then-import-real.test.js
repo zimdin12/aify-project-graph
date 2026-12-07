@@ -57,6 +57,29 @@ describe.skipIf(!clangdAvailable)('collect → import through the CLI (real clan
     expect(stats.recordsImported).toBe(envelope.records.length);
     expect(lspVerifiedEdges(repo), 'the graph now holds compiler-verified edges').toBeGreaterThan(0);
   }, 240_000);
+
+  it('★★★ `collect --import` does the same in one command', () => {
+    const repo = join(base, 'cpp-one-step');
+    mkdirSync(join(repo, 'src'), { recursive: true });
+    writeFileSync(join(repo, 'src', 'foo.cpp'), 'namespace ns { void foo(int); }\nvoid main_call() { ns::foo(7); }\n');
+    writeFileSync(join(repo, 'src', 'bar.cpp'), 'namespace ns { void foo(int x) {} }\n');
+    const dir = repo.replaceAll('\\', '/');
+    writeFileSync(join(repo, 'compile_commands.json'), JSON.stringify(['foo', 'bar'].map((f) => ({
+      directory: dir, command: `clang++ -std=c++17 -c src/${f}.cpp -o ${f}.o`, file: `src/${f}.cpp`,
+    }))));
+    writeFileSync(join(repo, '.gitignore'), '.aify-graph/\n');
+    const git = (...a) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { stdio: 'ignore' });
+    git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'fixture');
+
+    expect(node(join(APG, 'bin', 'apg.js'), 'index', repo).status, 'apg index').toBe(0);
+    expect(lspVerifiedEdges(repo), 'control: indexing alone writes no compiler-verified edge').toBe(0);
+    const run = node(join(APG, 'bin', 'apg.js'), 'code-intel', 'collect', 'cpp', '--project-root', repo, '--scope', 'all', '--import');
+    expect(run.status, run.stderr).toBe(0);
+    const stats = JSON.parse(run.stdout.slice(run.stdout.indexOf('{')));
+    expect(stats.schemaVersion).toBe('0.2');
+    expect(stats.recordsImported).toBeGreaterThan(0);
+    expect(lspVerifiedEdges(repo), 'the graph now holds compiler-verified edges').toBeGreaterThan(0);
+  }, 240_000);
 });
 
 describe('import-code-intel.mjs keeps its validated v0.1 path (controls)', () => {

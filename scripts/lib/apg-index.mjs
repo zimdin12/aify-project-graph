@@ -7,6 +7,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { discoverCompileDbCandidates } from '../../mcp/stdio/code-intel/compile-db.js';
 
 const APG = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..').replaceAll('\\', '/');
 
@@ -14,6 +15,23 @@ const APG = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..').replace
 export function enableSteps(repoRoot) {
   const repo = String(repoRoot).replaceAll('\\', '/');
   return [`node "${APG}/bin/apg.js" index "${repo}"`, `node "${APG}/scripts/install-graph-hook.mjs" "${repo}"`];
+}
+
+// The C++ collection is named beside the two enable steps, not as a third (#19). It is optional and can take minutes on
+// a large repository, and the provider answer's `enable` is exactly the two steps that make a graph exist
+// (docs/schemas/provider-answer.v1.schema.json). It is offered where clangd collection can run: a repository with a
+// compile_commands.json, found the way the collector finds one.
+/** The optional command that adds compiler-checked C++ edges to `repoRoot`'s graph, or null where it cannot run. */
+export function codeIntelStep(repoRoot) {
+  if (discoverCompileDbCandidates(repoRoot).length === 0) return null;
+  const repo = String(repoRoot).replaceAll('\\', '/');
+  return `node "${APG}/bin/apg.js" code-intel collect cpp --scope all --import --project-root "${repo}"`;
+}
+
+/** The sentence that offers `codeIntelStep`, or '' where there is none. */
+export function codeIntelOffer(repoRoot) {
+  const step = codeIntelStep(repoRoot);
+  return step === null ? '' : `optional, for compiler-checked C++ callers once the graph exists (can take minutes on a large repository): ${step}`;
 }
 
 /** @returns {Promise<number>} the exit code */
@@ -32,6 +50,8 @@ export async function runIndexCmd(argv, { print = console.log, build = buildGrap
   }
   print(`apg index: built ${top}/.aify-graph`);
   print(`keep it current on every commit, pull and checkout: ${enableSteps(top)[1]}`);
+  const offer = codeIntelOffer(top);
+  if (offer !== '') print(offer);
   return 0;
 }
 

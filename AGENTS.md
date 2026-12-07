@@ -125,9 +125,8 @@ A/B vs collect-cycle: ~0.65× time, ~0.12× bytes for atomic questions. See `doc
 **Batch collection + graph integration (whole-repo snapshots).** Used when ranking/blast-radius needs ranked compiler-backed facts in the graph:
 
 ```bash
-# Modern path (v0.2 schema, validated, imports automatically):
-node <plugin-path>/bin/apg.js code-intel collect cpp --project-root <target-repo> --json > /tmp/cl.json
-node <plugin-path>/scripts/import-code-intel.mjs <target-repo> /tmp/cl.json
+# Modern path (v0.2 schema, validated): collect the whole project and import it in one step (needs the graph first):
+node <plugin-path>/bin/apg.js code-intel collect cpp --scope all --import --project-root <target-repo>
 
 # Legacy v0.1 path (still works for source-scan-only fallback):
 node <plugin-path>/tools/code-intel/cpp-clangd/extract.mjs <target-repo>

@@ -360,7 +360,10 @@ APG remains the graph/packet brain. The 2026-05-09 superplan promotes code-intel
 **Wrapper CLI** (added `bin/apg.js`, `bin/aify-code-intel.js` shim):
 
 ```bash
-# Run a real clangd-backed collection against a C++ repo with compile_commands.json
+# Run a real clangd-backed collection against an indexed C++ repo with compile_commands.json, and import it
+node ./bin/apg.js code-intel collect cpp --scope all --import --project-root /path/to/cpp/repo
+
+# Or keep the collection envelope, and import it later with scripts/import-code-intel.mjs
 node ./bin/apg.js code-intel collect cpp --project-root /path/to/cpp/repo --json > collection.json
 
 # Or use the doctor subcommand to see prerequisite status with fix hints

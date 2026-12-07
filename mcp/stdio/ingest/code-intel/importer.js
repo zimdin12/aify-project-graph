@@ -1377,6 +1377,15 @@ function importV01Jsonl(raw, db) {
   };
 }
 
+// Both CLI paths validate through this entry before the collection can reach the graph.
+export function importCodeIntelEnvelope(envelope, db) {
+  const validation = validateAny(envelope);
+  if (!validation.valid || detectSchemaVersion(envelope) !== '0.2') {
+    throw new Error(`code-intel v0.2 validation failed: ${validation.errors?.join('; ') || 'expected a v0.2 envelope'}`);
+  }
+  return importV02Collection(envelope, db);
+}
+
 export function importCodeIntel(filepath, db, _options = {}) {
   const raw = readFileSync(filepath, 'utf8').trim();
   if (raw.length === 0) {
@@ -1391,11 +1400,7 @@ export function importCodeIntel(filepath, db, _options = {}) {
   }
 
   if (parsedHead && detectSchemaVersion(parsedHead) === '0.2') {
-    const validation = validateAny(parsedHead);
-    if (!validation.valid) {
-      throw new Error(`code-intel v0.2 validation failed: ${validation.errors.join('; ')}`);
-    }
-    return importV02Collection(parsedHead, db);
+    return importCodeIntelEnvelope(parsedHead, db);
   }
 
   return importV01Jsonl(raw, db);

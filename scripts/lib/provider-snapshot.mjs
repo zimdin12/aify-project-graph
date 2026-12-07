@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { captureExistingSnapshot } from '../../mcp/stdio/storage/db.js';
 import { ATTESTATION, classifyAttestation, readGraphPublication } from '../../mcp/stdio/storage/publication-schema.js';
-import { enableSteps } from './apg-index.mjs';
+import { codeIntelOffer, enableSteps } from './apg-index.mjs';
 
 function readManifest(repoRoot) {
   try { return JSON.parse(readFileSync(join(repoRoot, '.aify-graph', 'manifest.json'), 'utf8')); }
@@ -24,7 +24,8 @@ export function readAttestedSnapshot({ repoRoot, head, capture }) {
   const dbPath = join(repoRoot, '.aify-graph', 'graph.sqlite');
   if (!existsSync(dbPath)) {
     const enable = enableSteps(repoRoot);
-    return { ok: false, problem: `no graph index at ${dbPath}. Enable it with: ${enable[0]} ; keep it current with: ${enable[1]}`, reasonCode: 'no_index', enable };
+    const offer = codeIntelOffer(repoRoot);
+    return { ok: false, problem: `no graph index at ${dbPath}. Enable it with: ${enable[0]} ; keep it current with: ${enable[1]}${offer === '' ? '' : ` ; ${offer}`}`, reasonCode: 'no_index', enable };
   }
   if (typeof capture !== 'function' || capture.constructor.name === 'AsyncFunction') {
     throw new Error('provider snapshot capture must be a synchronous function');

@@ -1,4 +1,8 @@
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { runCollection } from '../runner.js';
+import { importCodeIntelEnvelope } from '../../ingest/code-intel/importer.js';
+import { openExistingDb } from '../../storage/db.js';
 import { runDoctor } from './doctor.js';
 import { codeIntelAnalyze } from '../../query/verbs/code_intel_analyze.js';
 import { registerProvider, getProvider } from '../providers/index.js';
@@ -33,6 +37,7 @@ function parseFlags(args) {
     else if (a === '--mode') out.mode = args[++i];
     else if (a === '--timeout-ms') out.timeoutMs = parseInt(args[++i], 10) || undefined;
     else if (a === '--json') out.json = true;
+    else if (a === '--import') out.import = true;
     else if (a === '--verbose') process.env.APG_VERBOSE_CODE_INTEL = '1';
     else out._.push(a);
   }
@@ -62,12 +67,43 @@ async function cmdAnalyze(args) {
   return result.status === 'error' ? 2 : 0;
 }
 
-async function cmdCollect(args) {
+// Use the file importer's validated envelope path without serializing the collection. Large collections can exceed
+// V8's string limit even when they fit in memory (see collect_code_intel.js).
+function importCollected(result, dbPath, importEnvelope) {
+  if (result.status === 'error') {
+    process.stderr.write('apg code-intel collect: the collection failed, so nothing was imported\n');
+    return 2;
+  }
+  try {
+    const db = openExistingDb(dbPath, { readonly: false });
+    try {
+      process.stdout.write(`${JSON.stringify({ ok: true, ...importEnvelope(result, db) }, null, 2)}\n`);
+      return 0;
+    } finally {
+      db.close();
+    }
+  } catch (error) {
+    process.stderr.write(`apg code-intel collect: import failed: ${error.message}\n`);
+    return 2;
+  }
+}
+
+async function cmdCollect(args, { collect = runCollection, importEnvelope = importCodeIntelEnvelope } = {}) {
   ensureBuiltinProviders();
   const flags = parseFlags(args);
   const language = flags._[0];
   if (!language) {
     process.stderr.write('apg code-intel collect: <language> required\n');
+    return 2;
+  }
+  if (flags.import && flags.json) {
+    process.stderr.write('apg code-intel collect: --json prints the collection and --import imports it; pass one\n');
+    return 2;
+  }
+  const projectRoot = resolve(flags.projectRoot);
+  const dbPath = join(projectRoot, '.aify-graph', 'graph.sqlite');
+  if (flags.import && !existsSync(dbPath)) {
+    process.stderr.write(`apg code-intel collect: ${projectRoot} has no graph to import into; run apg index first\n`);
     return 2;
   }
   const req = {
@@ -80,27 +116,29 @@ async function cmdCollect(args) {
     skipBuildDepFilter: flags.skipBuildDepFilter,
     operations: flags.operations || ['definitions', 'references', 'diagnostics']
   };
-  const result = await runCollection(req);
+  const result = await collect(req);
   if (flags.json) process.stdout.write(JSON.stringify(result));
   else {
     process.stdout.write(`status=${result.status} provider=${result.provider} records=${result.records.length}\n`);
     if (result.errors) for (const e of result.errors) process.stdout.write(`  error[${e.code}]: ${e.message}\n    hint: ${e.hint || '(none)'}\n`);
   }
+  if (flags.import) return importCollected(result, dbPath, importEnvelope);
   return result.status === 'error' ? 2 : 0;
 }
 
-export async function runCodeIntelCmd(args) {
+/** `deps` replaces the collector and the importer in tests; bin/apg.js passes none. */
+export async function runCodeIntelCmd(args, deps = {}) {
   const sub = args[0];
   if (!sub || sub === '--help' || sub === '-h') {
     process.stdout.write('Usage: apg code-intel <subcommand>\n');
     process.stdout.write('Subcommands:\n');
-    process.stdout.write('  collect <language> [--scope changed|files|all] [--files ...] [--project-root <dir>] [--since <ref>] [--operations a,b,c] [--json]\n');
+    process.stdout.write('  collect <language> [--scope changed|files|all] [--files ...] [--project-root <dir>] [--since <ref>] [--operations a,b,c] [--json | --import]\n');
     process.stdout.write('  analyze <language> --files <files...> [--mode clang-tidy|compile] [--project-root <dir>] [--timeout-ms <ms>] [--json]\n');
     process.stdout.write('  doctor [<language>]\n');
     process.stdout.write('  serve-lsp <language>   thin LSP relay — spawns the language server (e.g. clangd) and pipes stdio. For host integrations (Claude .lsp.json, Pi .pi-lsp.json).\n');
     return 0;
   }
-  if (sub === 'collect') return cmdCollect(args.slice(1));
+  if (sub === 'collect') return cmdCollect(args.slice(1), deps);
   if (sub === 'analyze') return cmdAnalyze(args.slice(1));
   if (sub === 'doctor') return runDoctor(args.slice(1));
   if (sub === 'serve-lsp') {

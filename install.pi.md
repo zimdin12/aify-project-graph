@@ -95,9 +95,8 @@ Two surfaces, both optional, both require `clangd` on PATH:
 
 ```bash
 test -f compile_commands.json || test -f build/compile_commands.json
-# Modern v0.2 (validated, imports automatically):
-node "$PLUGIN_ROOT/bin/apg.js" code-intel collect cpp --project-root "$PWD" --json > /tmp/cl.json
-node "$PLUGIN_ROOT/scripts/import-code-intel.mjs" "$PWD" /tmp/cl.json
+# Modern v0.2 (validated): collect the whole project and import it in one step:
+node "$PLUGIN_ROOT/bin/apg.js" code-intel collect cpp --scope all --import --project-root "$PWD"
 # Or legacy v0.1 source-scan:
 node "$PLUGIN_ROOT/tools/code-intel/cpp-clangd/extract.mjs" "$PWD"
 node "$PLUGIN_ROOT/scripts/import-code-intel.mjs" "$PWD" "$PWD/.aify-graph/code-intel/cpp-clangd.jsonl"

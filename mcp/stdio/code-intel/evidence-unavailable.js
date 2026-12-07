@@ -29,7 +29,7 @@ export const UNAVAILABLE_REMEDIES = new Map([
   ['no_graph',
     'no graph has been built for this repo yet — run graph_index'],
   ['no_collection',
-    'a graph exists but no code-intel collection has been taken — run graph_collect_code_intel'],
+    'a graph exists but no code-intel collection has been taken — run graph_collect_code_intel, or from a shell: apg code-intel collect <language> --scope all --import'],
   ['provider_missing',
     'no language server is available for this repo — install clangd, or pass --no-code-intel to silence this line'],
   ['graph_unreadable',

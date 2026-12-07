@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+import { newCollectionId } from '../../../mcp/stdio/code-intel/lsp-records.js';
 
 const HINTS = {
   compile_db_missing:
@@ -11,11 +11,6 @@ const HINTS = {
   internal_error: 'see provider logs',
 };
 
-function newCollectionId() {
-  const ts = new Date().toISOString().replace(/[:.]/g, '-');
-  const tail = crypto.randomBytes(4).toString('hex');
-  return `ci-${ts}-${tail}`;
-}
 
 export async function runFixtureProvider(req) {
   const collectionId = newCollectionId();
