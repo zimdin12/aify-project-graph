@@ -22,6 +22,8 @@ public:
     void rotate();
     void tilt(int a);
     void tilt(double a);
+    void pan(double dx);
+    void setup(const WindowConfig& config);
 };
 class Logger {
 public:

@@ -53,6 +53,25 @@ describe('normalizedParamList — parameter identity, not parameter text', () =>
     expect(normalizedParamList('f(char* name)')).toBe('(char*)');
   });
 
+  it('★ a top-level const on a by-value parameter is not identity; const on what a reference or pointer refers to is', () => {
+    // [dcl.fct]: the declaration `pan_by(double dx)` and the definition `Camera::pan_by(const double dx)` are one function.
+    expect(normalizedParamList('Camera::pan_by(const double dx, const double dy)')).toBe(normalizedParamList('pan_by(double dx, double dy)'));
+    expect(normalizedParamList('f(const int)')).toBe('(int)');
+    // unnamed, ending in `>`: the same rule, so it matches the named form
+    expect(normalizedParamList('f(const std::vector<int>)')).toBe(normalizedParamList('f(std::vector<int> v)'));
+    expect(normalizedParamList('f(const int& a)')).toBe('(const int&)');
+    expect(normalizedParamList('f(const int& a)') === normalizedParamList('f(int& a)')).toBe(false);
+    expect(normalizedParamList('f(const char* s)') === normalizedParamList('f(char* s)')).toBe(false);
+    // control: the overload pair still separates
+    expect(normalizedParamList('f(const int a)') === normalizedParamList('f(const double a)')).toBe(false);
+  });
+
+  it('★ a comment in the list is not identity, and its parentheses and commas are not the list', () => {
+    expect(normalizedParamList('Mode::on_setup(const Config& /*config*/)')).toBe(normalizedParamList('on_setup(const Config& config)'));
+    expect(normalizedParamList('f(int a, // count (of items), see below\n double b)')).toBe('(int,double)');
+    expect(normalizedParamList('f(int a /* (unused, x) */)')).toBe('(int)');
+  });
+
   it('⛔ NO SIGNATURE YIELDS null — absence must contribute nothing to a key', () => {
     // If absence produced a value, every unsignatured symbol would form its own group and the
     // change would fork far more than it fixes.

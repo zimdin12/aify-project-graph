@@ -13,4 +13,6 @@ public:
     void noDefinition() { m_logger->rotate(); }
     void tiltInt() { m_panel->tilt(3); }
     void tiltDouble() { m_panel->tilt(2.5); }
+    void viaConstParam() { m_panel->pan(1.0); }
+    void viaCommentedName() { m_panel->setup(WindowConfig{}); }
 };

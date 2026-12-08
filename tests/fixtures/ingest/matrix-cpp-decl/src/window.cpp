@@ -9,3 +9,5 @@ void Panel::dock() {}
 void Panel::scale(int f) { (void)f; }
 void Panel::present() {}
 void Panel::tilt(int a) { (void)a; }
+void Panel::pan(const double dx) { (void)dx; }
+void Panel::setup(const WindowConfig& /*config*/) {}

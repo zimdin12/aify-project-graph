@@ -354,10 +354,10 @@ describe('C++ declarations and out-of-class definitions (final edges of tests/fi
     }
     expect(rowsPerCaller(await graphImpact({ repoRoot: repo, symbol: 'resize' }), ['viaPointer', 'viaObject']))
       .toEqual({ viaPointer: 1, viaObject: 1 });
-    // Eight calling functions, one call each: viaPointer, viaObject, viaInline, and the unresolved twoClasses,
-    // viaOtherClass, noDefinition, tiltInt and tiltDouble.
+    // Ten calling functions, one call each: viaPointer, viaObject, viaInline, viaConstParam, viaCommentedName, and the
+    // unresolved twoClasses, viaOtherClass, noDefinition, tiltInt and tiltDouble.
     const census = await graphCensus({ repoRoot: repo });
-    expect(census.edges_by_relation.find((r) => r.key === 'CALLS').count).toBe(8);
+    expect(census.edges_by_relation.find((r) => r.key === 'CALLS').count).toBe(10);
   });
 
   it('★★★ expected (#26): a caller with edges to both nodes is still one caller, keeping the verified edge', async () => {
@@ -408,6 +408,13 @@ describe('C++ declarations and out-of-class definitions (final edges of tests/fi
     // and defined here. One definition and two declarations, but Logger's declaration is not Panel's method.
     expect(decl('viaOtherClass', 'CALLS', 'present', 'Method')).toEqual([]);
     expect(decl('viaOtherClass', 'CALLS', 'present')).toHaveLength(1); // control: the call is recorded, unresolved
+  });
+
+  it('★★★ expected (#26): a definition that adds a by-value const or comments out a name is still the declared method', () => {
+    // `void pan(double dx);` / `void Panel::pan(const double dx)`, and `setup(const WindowConfig& config);` /
+    // `Panel::setup(const WindowConfig& /*config*/)`: neither difference is part of the function's type.
+    expect(decl('viaConstParam', 'CALLS', 'pan', 'Method').map((e) => e.to_file)).toEqual(['src/window.cpp']);
+    expect(decl('viaCommentedName', 'CALLS', 'setup', 'Method').map((e) => e.to_file)).toEqual(['src/window.cpp']);
   });
 
   it('★★★ forbidden: a call to an overloaded method binds to no overload, not to the only one defined here', () => {

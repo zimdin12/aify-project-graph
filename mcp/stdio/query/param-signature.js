@@ -59,15 +59,30 @@ function parameterType(part) {
   if (collapsed === '') return '';
 
   const match = collapsed.match(TRAILING_IDENTIFIER_RE);
-  if (!match) return collapsed; // ends in `&`, `*`, `>` … nothing name-shaped to remove
+  if (!match) return withoutTopLevelConst(collapsed); // ends in `&`, `*`, `>` … nothing name-shaped to remove
 
   const name = match[0];
   const remainder = collapsed.slice(0, collapsed.length - name.length).trim();
   // Guards, both fail-closed (keep the text) rather than risking a wrong strip:
   //   - nothing would be left  -> the word IS the type (`int`)
   //   - the word is a builtin  -> it is the tail of an unnamed type (`unsigned int`)
-  if (remainder === '' || BUILTIN_TYPE_WORDS.has(name)) return collapsed;
-  return remainder;
+  if (remainder === '' || BUILTIN_TYPE_WORDS.has(name)) return withoutTopLevelConst(collapsed);
+  return withoutTopLevelConst(remainder);
+}
+
+// ⛔ A `const` ON A BY-VALUE PARAMETER IS NOT PART OF THE FUNCTION'S TYPE ([dcl.fct]), so `f(const double dx)` and
+// `f(double dx)` are one function. Code often writes it in the definition only: on one real C++ graph this and comments
+// in the list (below) were why 154 of 367 declaration/definition pairs failed to match. Only a LEADING `const` on a type
+// with no `&` or `*` is dropped: in `const T&` and `const T*` it qualifies what is referred to, and changes the type.
+function withoutTopLevelConst(type) {
+  if (/[&*]/.test(type)) return type;
+  return type.replace(/^(?:const|volatile)\s+/, '');
+}
+
+// Comments are not part of a parameter list: a definition that comments out a name (`const Config& /*config*/`) is the
+// same function as its declaration, and a comment's own parentheses or commas would otherwise be read as the list's.
+function withoutComments(signature) {
+  return signature.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
 }
 
 /**
@@ -77,8 +92,9 @@ function parameterType(part) {
  * grouping exactly as it does today; if absence became a key component, every unsignatured symbol
  * would form its own group and the change would fork far more than it fixes.
  */
-export function normalizedParamList(signature) {
-  if (typeof signature !== 'string') return null;
+export function normalizedParamList(raw) {
+  if (typeof raw !== 'string') return null;
+  const signature = withoutComments(raw);
   const open = signature.indexOf('(');
   const close = signature.lastIndexOf(')');
   if (open < 0 || close <= open) return null;
