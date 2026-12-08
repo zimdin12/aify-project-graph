@@ -62,6 +62,8 @@ describe('normalizedParamList — parameter identity, not parameter text', () =>
     expect(normalizedParamList('f(const int& a)')).toBe('(const int&)');
     expect(normalizedParamList('f(const int& a)') === normalizedParamList('f(int& a)')).toBe(false);
     expect(normalizedParamList('f(const char* s)') === normalizedParamList('f(char* s)')).toBe(false);
+    // an array parameter decays to a pointer, so its const is the element's: two overloads
+    expect(normalizedParamList('f(const int a[])') === normalizedParamList('f(int a[])')).toBe(false);
     // control: the overload pair still separates
     expect(normalizedParamList('f(const int a)') === normalizedParamList('f(const double a)')).toBe(false);
   });

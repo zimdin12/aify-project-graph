@@ -73,9 +73,10 @@ function parameterType(part) {
 // ⛔ A `const` ON A BY-VALUE PARAMETER IS NOT PART OF THE FUNCTION'S TYPE ([dcl.fct]), so `f(const double dx)` and
 // `f(double dx)` are one function. Code often writes it in the definition only: on one real C++ graph this and comments
 // in the list (below) were why 154 of 367 declaration/definition pairs failed to match. Only a LEADING `const` on a type
-// with no `&` or `*` is dropped: in `const T&` and `const T*` it qualifies what is referred to, and changes the type.
+// with no `&`, `*` or `[` is dropped: in `const T&`, `const T*` and `const T a[]` (which decays to `const T*`) it
+// qualifies what is referred to, and changes the type.
 function withoutTopLevelConst(type) {
-  if (/[&*]/.test(type)) return type;
+  if (/[&*[]/.test(type)) return type;
   return type.replace(/^(?:const|volatile)\s+/, '');
 }
 
