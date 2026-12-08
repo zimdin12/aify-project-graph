@@ -113,7 +113,11 @@ import { writeDocLinkMissSidecar } from './doc-link-miss-sidecar.js';
 // module-level callbacks) are CALLS from the File node in every language, not only C/C++. Before,
 // they were dropped, and graph_callers answered 0 for `main` in bin/apg.js. Unchanged files keep the
 // old, incomplete edges until re-extracted, so this must force the rebuild.
-export const EXTRACTOR_VERSION = '0.6.0';
+// 0.7.0 — Rust (#22): an `impl` block is no longer a type node, a trait's required method is a node, `impl Trait for
+// Type` is IMPLEMENTS, `Type::f()` keeps its type, a `use` line imports its items and `mod` its file, and a `mod.rs`
+// module is named for its directory. Rust node ids change; C++ and PHP ids are pinned unchanged
+// (tests/unit/ingest/non-rust-node-ids-unchanged.test.js). Unchanged Rust files must re-extract, so this forces the rebuild.
+export const EXTRACTOR_VERSION = '0.7.0';
 export const PARSER_BUNDLE_VERSION = '2026.04.16';
 // Plugin-emitted node types that the per-file extraction loop must NOT reap.
 // They're attributed to non-source files (a Route to routes/web.php, a

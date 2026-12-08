@@ -235,7 +235,8 @@ describe('the extractor output shape and EXTRACTOR_VERSION move together', () =>
       // asymmetry, and updating the pin here is the guard working, not being worked around.
       // 0.6.0 — module-level calls become CALLS from the File node in every language. Document
       // shape unchanged again; the version moved so unchanged code files re-extract.
-      .toEqual({ shape: 'headings,summary,title', version: '0.6.0' });
+      // 0.7.0 — Rust extraction (#22). Document shape unchanged; Rust files must re-extract.
+      .toEqual({ shape: 'headings,summary,title', version: '0.7.0' });
   });
 
   it('★★★ POSITIVE CONTROL: the shape really does move when a field appears', async () => {

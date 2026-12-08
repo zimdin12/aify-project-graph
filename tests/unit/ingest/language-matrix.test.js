@@ -105,12 +105,17 @@ function indexFixture(name) {
   execFileSync(process.execPath, [join(process.cwd(), 'bin', 'apg.js'), 'index', repo], { stdio: 'ignore' });
   const db = openExistingDb(join(repo, '.aify-graph', 'graph.sqlite'));
   try {
-    indexed.set(name, { repo, edges: db.all(`SELECT f.label AS from_label, f.type AS from_type, f.file_path AS from_file,
-      e.relation, t.label AS to_label, t.type AS to_type, t.file_path AS to_file
-      FROM edges e JOIN nodes f ON f.id = e.from_id JOIN nodes t ON t.id = e.to_id`) });
+    indexed.set(name, {
+      repo,
+      edges: db.all(`SELECT f.label AS from_label, f.type AS from_type, f.file_path AS from_file,
+        e.relation, t.label AS to_label, t.type AS to_type, t.file_path AS to_file, json_extract(t.extra, '$.qname') AS to_qname,
+        t.start_line AS to_line
+        FROM edges e JOIN nodes f ON f.id = e.from_id JOIN nodes t ON t.id = e.to_id`),
+      nodes: db.all('SELECT type, label, file_path FROM nodes'),
+    });
   } finally { db.close(); }
 }
-beforeAll(() => { indexFixture('matrix-php'); indexFixture('matrix-cpp'); }, 180_000);
+beforeAll(() => { indexFixture('matrix-php'); indexFixture('matrix-cpp'); indexFixture('matrix-rust'); }, 180_000);
 afterAll(() => {
   for (const { repo } of indexed.values()) { try { rmSync(join(repo, '..'), { recursive: true, force: true }); } catch { /* win lock */ } }
 });
@@ -204,5 +209,92 @@ describe('C++ constructs (final edges of tests/fixtures/ingest/matrix-cpp)', () 
     // `shape.area()` on a `const geo::Shape&`: Shape::area and Square::area both exist; only the type system can say.
     expect(cpp('report', 'CALLS', 'area', 'Method')).toEqual([]);
     expect(cpp('report', 'CALLS', 'area')).toHaveLength(1); // control: the call is recorded, unresolved
+  });
+});
+
+// ── Rust constructs, on the final edges of tests/fixtures/ingest/matrix-rust (#22), tree-sitter only ────────────────
+//
+// README rated Rust "Tier 2 (70-85%)" and then "unmeasured". A probe for #22 found trait implementations missing, a
+// trait's required method missing, every `impl` block minted as another node for its type, and `Type::new()` reduced
+// to a bare `new` that nothing could resolve. These are the constructs README now names for Rust, in this fixture.
+describe('Rust constructs (final edges of tests/fixtures/ingest/matrix-rust)', () => {
+  const rs = edgeIn('matrix-rust');
+  const typeNodes = (label) => indexed.get('matrix-rust').nodes.filter((n) => n.label === label && n.type === 'Class');
+  const callTargets = (from, to) => rs(from, 'CALLS', to, 'Method').map((e) => e.to_qname).sort();
+
+  it('★★★ expected: one node per type; an `impl` block adds its methods to that node instead of minting another', () => {
+    for (const type of ['Shape', 'Circle', 'Wrapper', 'Renderer']) {
+      expect(typeNodes(type).map((n) => n.file_path), type).toEqual(['src/shapes.rs']);
+    }
+    for (const [owner, method] of [['Circle', 'new'], ['Circle', 'unit'], ['Circle', 'area'], ['Wrapper', 'area'],
+      ['Renderer', 'new'], ['Renderer', 'draw']]) {
+      expect(rs(owner, 'CONTAINS', method, 'Method'), `${owner}::${method}`).toHaveLength(1);
+    }
+  });
+
+  it('★★★ expected: a trait owns its required method and its default method', () => {
+    // By line, because an `impl` block once posed as a second `Shape` and owned an `area` of its own (line 33).
+    expect(rs('Shape', 'CONTAINS', 'area', 'Method').map((e) => e.to_line)).toEqual([2]);
+    expect(rs('Shape', 'CONTAINS', 'describe', 'Method').map((e) => e.to_line)).toEqual([3]);
+  });
+
+  it('★★★ expected: `impl Trait for Type` is IMPLEMENTS, for a plain and a generic type', () => {
+    expect(rs('Circle', 'IMPLEMENTS', 'Shape', 'Class')).toHaveLength(1);
+    expect(rs('Wrapper', 'IMPLEMENTS', 'Shape', 'Class')).toHaveLength(1);
+  });
+
+  it('★★★ expected: a qualified call keeps its type: `Type::f`, through a `use … as` alias, `Self::f` and a module path', () => {
+    expect(callTargets('draw_all', 'new')).toEqual(['src.shapes.Circle.new', 'src.shapes.Renderer.new']);
+    expect(callTargets('unit', 'new')).toEqual(['src.shapes.Circle.new']);
+    expect(callTargets('unit_area', 'unit')).toEqual(['src.shapes.Circle.unit']);
+  });
+
+  it('★★★ expected: `use` imports the items it names, and `mod name;` imports the module file', () => {
+    for (const item of ['Circle', 'Shape', 'Renderer']) expect(rs('lib.rs', 'IMPORTS', item, 'Class'), item).toHaveLength(1);
+    expect(rs('lib.rs', 'IMPORTS', 'src.shapes', 'Module').map((e) => e.to_file)).toEqual(['src/shapes.rs']);
+  });
+
+  it('★★★ expected: a module laid out as `name/mod.rs` is reached exactly like `name.rs`', () => {
+    expect(rs('lib.rs', 'IMPORTS', 'src.render', 'Module').map((e) => e.to_file)).toEqual(['src/render/mod.rs']);
+    expect(rs('lib.rs', 'IMPORTS', 'Canvas', 'Class').map((e) => e.to_file)).toEqual(['src/render/mod.rs']);
+    expect(callTargets('paint', 'new')).toEqual(['src.render.Canvas.new', 'src.shapes.Renderer.new']);
+  });
+
+  it('★★★ expected (unchanged): a free function called through a module path still binds by its name', () => {
+    // `util::total_of(...)`, where util.rs only re-exports it (`pub use crate::shapes::total_of`). The module path is
+    // not where the function is declared, so only the TYPE in a path is kept and this stays the bare `total_of`.
+    expect(rs('paint', 'CALLS', 'total_of', 'Function').map((e) => e.to_file)).toEqual(['src/shapes.rs']);
+  });
+
+  it('★★★ forbidden: a `use` line emits one import per item, not one per identifier in its path', async () => {
+    const source = await readFile(join(FIXTURE_ROOT, 'matrix-rust', 'src', 'lib.rs'), 'utf8');
+    const { refs } = extractFile({ filePath: 'src/lib.rs', source, config: getLanguageConfig('src/lib.rs') });
+    expect(refs.filter((r) => r.relation === 'IMPORTS').map((r) => r.target).sort())
+      .toEqual(['render.Canvas', 'shapes.Circle', 'shapes.Renderer', 'shapes.Shape', 'src.extra', 'src.render', 'src.shapes',
+        'src.util']);
+  });
+
+  it('★★★ expected: an `impl` in another file still adds its methods to the type; only its IMPLEMENTS is not modelled', () => {
+    // extra.rs holds `impl Renderer { fn clear }` and `impl Shape for Renderer`. The method's CONTAINS binds by the type's
+    // NAME (the resolver's out-of-line owner lookup), so the file does not matter; its qname carries extra.rs's module.
+    expect(rs('Renderer', 'CONTAINS', 'clear', 'Method').map((e) => e.to_file)).toEqual(['src/extra.rs']);
+    expect(callTargets('paint', 'clear')).toEqual(['src.extra.Renderer.clear']);
+    // README "not modelled": IMPLEMENTS starts from the type's node, which only the type's own file can name.
+    expect(rs('Renderer', 'IMPLEMENTS', 'Shape')).toEqual([]);
+  });
+
+  it('★★★ not modelled, pinned: a blanket `impl<T: Shape> Describe for T` gives its method no owner named `T`', () => {
+    // The impl's type is its own type parameter, so no type owns `label`: it stays a function of the file, not a
+    // Method of a made-up `T` (which would also give it the qname `src.shapes.T.label`).
+    const blanket = rs('shapes.rs', 'DEFINES', 'label').filter((e) => e.to_line === 59);
+    expect(blanket.map((e) => e.to_type)).toEqual(['Function']);
+    expect(edgesOf('matrix-rust').filter((e) => e.from_label === 'T' || e.to_label === 'T')).toEqual([]);
+    expect(rs('Describe', 'CONTAINS', 'label', 'Method').map((e) => e.to_line)).toEqual([55]); // control: the trait's own
+  });
+
+  it('★★★ forbidden: a method call that three impls could answer binds to none of them', () => {
+    // `c.area()` and `s.area()`: Shape::area, Circle::area and Wrapper::area all exist; only the type checker can say.
+    expect(rs('draw_all', 'CALLS', 'area', 'Method')).toEqual([]);
+    expect(rs('draw_all', 'CALLS', 'area')).toHaveLength(1); // control: the call is recorded, unresolved
   });
 });

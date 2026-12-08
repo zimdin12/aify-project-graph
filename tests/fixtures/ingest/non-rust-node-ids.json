@@ -1,0 +1,303 @@
+{
+  "capturedAt": "3ab0c67f95440676ec72b2bf56e04392e631ad3d",
+  "fixtures": {
+    "matrix-cpp": [
+      {
+        "file": "src/main.cpp",
+        "type": "Function",
+        "label": "report",
+        "id": "3f999ad2afd81ec7a98662c350d3a9c9a23f993a"
+      },
+      {
+        "file": "src/main.cpp",
+        "type": "Module",
+        "label": "src.main",
+        "id": "4b2642ea0aefc3ac51659e3954991466d0d25ca0"
+      },
+      {
+        "file": "src/main.cpp",
+        "type": "File",
+        "label": "main.cpp",
+        "id": "9e4a40b5059b00c48103d68c49441e9b2c4b79d5"
+      },
+      {
+        "file": "src/main.cpp",
+        "type": "Function",
+        "label": "main",
+        "id": "b1c352f7938a677a54e1d9c3c30228090edcea42"
+      },
+      {
+        "file": "src/shape.cpp",
+        "type": "Method",
+        "label": "Shape",
+        "id": "3950c58a9f11ecd744318cc68cdfa29243971626"
+      },
+      {
+        "file": "src/shape.cpp",
+        "type": "File",
+        "label": "shape.cpp",
+        "id": "6f816c4bf012c80555299b3503157098c08f2fcd"
+      },
+      {
+        "file": "src/shape.cpp",
+        "type": "Method",
+        "label": "unit",
+        "id": "825ba0e90355b47c905034c8273b2319f2390b82"
+      },
+      {
+        "file": "src/shape.cpp",
+        "type": "Method",
+        "label": "Square",
+        "id": "acb28c5ee7e6e05faf53f3c0c6079afc4471b579"
+      },
+      {
+        "file": "src/shape.cpp",
+        "type": "Module",
+        "label": "geo",
+        "id": "d5b293ce4b8946157791161cacc5ad559ebe278f"
+      },
+      {
+        "file": "src/shape.cpp",
+        "type": "Method",
+        "label": "area",
+        "id": "d8ab197fed926439b2da8cdfcc25cef360580e0a"
+      },
+      {
+        "file": "src/shape.cpp",
+        "type": "Method",
+        "label": "sides",
+        "id": "f3d099ab37f8535e01cf8249bec77f2c163c17dc"
+      },
+      {
+        "file": "src/shape.cpp",
+        "type": "Module",
+        "label": "src.shape",
+        "id": "ff22e40ec8d451bfad82bd6c84362476e1eb3445"
+      },
+      {
+        "file": "src/shape.h",
+        "type": "Module",
+        "label": "geo",
+        "id": "2c4a56c591dbbba7223282a02cb8d45fa9bfed73"
+      },
+      {
+        "file": "src/shape.h",
+        "type": "Method",
+        "label": "sides",
+        "id": "2f3260c63e0663fd77694461dcccf00d6a21c473"
+      },
+      {
+        "file": "src/shape.h",
+        "type": "Class",
+        "label": "Shape",
+        "id": "314ed8e46f57ef69f4ce91c2f5f537e38df58101"
+      },
+      {
+        "file": "src/shape.h",
+        "type": "Class",
+        "label": "Square",
+        "id": "61c374aec8365bb96abb3426ae3ad3b63a81af3b"
+      },
+      {
+        "file": "src/shape.h",
+        "type": "Method",
+        "label": "~Shape",
+        "id": "87f9ec978ec42889a29789b6377a7d9bf003079e"
+      },
+      {
+        "file": "src/shape.h",
+        "type": "Method",
+        "label": "area",
+        "id": "9ef6162a6358f9230e28460a5c657dfd5d536b4d"
+      },
+      {
+        "file": "src/shape.h",
+        "type": "Module",
+        "label": "src.shape",
+        "id": "a2aa20e0cb963bde85700d87bc18ef9a7508a3b7"
+      },
+      {
+        "file": "src/shape.h",
+        "type": "Method",
+        "label": "area",
+        "id": "bbf08c1180e60b29bf87748b8e944eb53bc32336"
+      },
+      {
+        "file": "src/shape.h",
+        "type": "File",
+        "label": "shape.h",
+        "id": "ecaede2e4271e499a86939437103f599b48324d9"
+      },
+      {
+        "file": "src/shape.h",
+        "type": "Function",
+        "label": "twice",
+        "id": "eeb3c0f6925971143b8411b9e1eb8701d34afcf0"
+      }
+    ],
+    "matrix-php": [
+      {
+        "file": "routes/web.php",
+        "type": "File",
+        "label": "web.php",
+        "id": "120a21ffeb9f7f56f96f06b6e6b685ccbcfdf079"
+      },
+      {
+        "file": "routes/web.php",
+        "type": "Module",
+        "label": "routes.web",
+        "id": "e46f7b0de6d08d285d3ad1db793a352c4b986c4f"
+      },
+      {
+        "file": "src/Billing/CreditNote.php",
+        "type": "Module",
+        "label": "App.Billing.CreditNote",
+        "id": "2f2a23a8c64eaa6d3989cdb9b2c1c8629c33d037"
+      },
+      {
+        "file": "src/Billing/CreditNote.php",
+        "type": "File",
+        "label": "CreditNote.php",
+        "id": "42ee9e4f0caa28e6b2ca24841ad4ed7782ebb4f1"
+      },
+      {
+        "file": "src/Billing/CreditNote.php",
+        "type": "Class",
+        "label": "CreditNote",
+        "id": "e70b24b4641f9bcab6bb979973480360d232a537"
+      },
+      {
+        "file": "src/Billing/Document.php",
+        "type": "File",
+        "label": "Document.php",
+        "id": "48753307b36359331dba7fa59f2df63aef105e65"
+      },
+      {
+        "file": "src/Billing/Document.php",
+        "type": "Module",
+        "label": "App.Billing.Document",
+        "id": "4a15484555417cecee4a4e7630c9a3a190673773"
+      },
+      {
+        "file": "src/Billing/Document.php",
+        "type": "Class",
+        "label": "Document",
+        "id": "fb13f1ee6745d897427e6596a2ea5802be575fac"
+      },
+      {
+        "file": "src/Billing/Invoice.php",
+        "type": "Function",
+        "label": "issue",
+        "id": "0543eca6139d85d271589d1a7717b75dcf044f82"
+      },
+      {
+        "file": "src/Billing/Invoice.php",
+        "type": "Method",
+        "label": "total",
+        "id": "232b223bdd5ec16e46691ddf8b59d45df97ab528"
+      },
+      {
+        "file": "src/Billing/Invoice.php",
+        "type": "Method",
+        "label": "stamp",
+        "id": "3052c6bb390b2d0208ba166f0104cb7143e958ce"
+      },
+      {
+        "file": "src/Billing/Invoice.php",
+        "type": "Method",
+        "label": "__construct",
+        "id": "35ca0e999277da6c259d5fa463b29085308239c4"
+      },
+      {
+        "file": "src/Billing/Invoice.php",
+        "type": "Class",
+        "label": "Invoice",
+        "id": "3ae82ef750f97b41945df4b0e71b520d68dfe642"
+      },
+      {
+        "file": "src/Billing/Invoice.php",
+        "type": "Method",
+        "label": "fee",
+        "id": "5c751946cb13b00dc55ecdbefc325bea5a8ce5e0"
+      },
+      {
+        "file": "src/Billing/Invoice.php",
+        "type": "File",
+        "label": "Invoice.php",
+        "id": "90fe03c922e5ea871039c3c474b603ed955f34d1"
+      },
+      {
+        "file": "src/Billing/Invoice.php",
+        "type": "Method",
+        "label": "label",
+        "id": "a058cbce94db749baa7085fe438f91991c6df57c"
+      },
+      {
+        "file": "src/Billing/Invoice.php",
+        "type": "Class",
+        "label": "Totals",
+        "id": "aec3d428f4704a6cec3ca1899fe2ad0cfe716438"
+      },
+      {
+        "file": "src/Billing/Invoice.php",
+        "type": "Method",
+        "label": "total",
+        "id": "c0e2b8e9327ae15e3525aa64dcb068c3f6a1cdb4"
+      },
+      {
+        "file": "src/Billing/Invoice.php",
+        "type": "Class",
+        "label": "Stamps",
+        "id": "cbb1e8b3972529883d1301a0510fe7ebc7800d27"
+      },
+      {
+        "file": "src/Billing/Invoice.php",
+        "type": "Module",
+        "label": "App.Billing.Invoice",
+        "id": "ce9e0abd36eaf3936ff23553de5da12346decbaa"
+      },
+      {
+        "file": "src/Support/Money.php",
+        "type": "Method",
+        "label": "__construct",
+        "id": "010599d605581932ca8b802234a542a787090280"
+      },
+      {
+        "file": "src/Support/Money.php",
+        "type": "File",
+        "label": "Money.php",
+        "id": "4323716b42120e3e7a4b6eeb6bd269673aaa5445"
+      },
+      {
+        "file": "src/Support/Money.php",
+        "type": "Method",
+        "label": "zero",
+        "id": "4ce16c510d05d6c9ce43651c0ece76edbc5bccd2"
+      },
+      {
+        "file": "src/Support/Money.php",
+        "type": "Method",
+        "label": "currency",
+        "id": "4f82894a5f023fcb0aea549c7f81fc2dfccc1f4e"
+      },
+      {
+        "file": "src/Support/Money.php",
+        "type": "Class",
+        "label": "Money",
+        "id": "71e86cb751bfdc50605225924709f085408c5543"
+      },
+      {
+        "file": "src/Support/Money.php",
+        "type": "Method",
+        "label": "cents",
+        "id": "e39bb94ec734141463a2406c61bed8fc415d7b33"
+      },
+      {
+        "file": "src/Support/Money.php",
+        "type": "Module",
+        "label": "App.Support.Money",
+        "id": "e3b2764e350c4b160950b7cda9f1d3935ff6ac05"
+      }
+    ]
+  }
+}

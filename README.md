@@ -498,10 +498,11 @@ never measured.
 |---|---|---|
 | PHP | classes, interfaces and traits; methods contained by their owner; `extends`, plain and through an aliased `use`; `implements`; `static::` calls, static calls through an aliased class, instance calls on a typed property; a qualified or aliased class name binds to the class; a call two methods could answer binds to neither; a `$variable` or a property read is not a reference to a same-named method; a `Route::get` outside a Laravel repository makes no route | `new X()` as a call to the constructor; a trait `use` is recorded as IMPLEMENTS |
 | C++ (tree-sitter alone; clangd adds compiler-verified edges, see Code-Intel) | out-of-class definitions contained by their class; inheritance; virtual overrides; qualified static calls; free and template function calls; `#include` | constructor calls and `new`; base-class initializers; template specialisations (`Foo<int>::bar`); a call through a base reference stays unresolved rather than guessed |
+| Rust (tree-sitter alone; no language server, see #22) | one node per struct, enum and trait; methods in an `impl` contained by their type, also when the `impl` is in another file (bound by the type's name); a trait's required and default methods contained by the trait; `impl Trait for Type`, plain and generic, as IMPLEMENTS; `Type::f()` calls, also through a `use … as` alias, `Self::` and a module path; a free function called through a re-exporting module; `use` items and `mod` files, as `name.rs` or `name/mod.rs`; a method call that several impls could answer binds to none | calls inside macros (`println!`, `vec!`); IMPLEMENTS for an `impl` in a different file from its type (its methods still bind); a blanket `impl<T> Trait for T`, whose methods stay functions of their file with no owner; `extern` function declarations |
 | Python, TypeScript, C | one function, one call to a helper, one import, per tiny fixture | everything else is unmeasured |
-| JavaScript, Go, Ruby, Java, Rust, GLSL, CSS | unmeasured | a probe for #15 found Go method receivers, Java constructors, `new` and records, and Ruby modules, `def self.` and superclasses not extracted |
+| JavaScript, Go, Ruby, Java, GLSL, CSS | unmeasured | a probe for #15 found Go method receivers, Java constructors, `new` and records, and Ruby modules, `def self.` and superclasses not extracted |
 
-Adding a language means writing its config (29 lines for Java, 391 for PHP, 622 for C++), its rows in the language
+Adding a language means writing its config (30 lines for Java, 252 for Rust, 402 for PHP, 620 for C++), its rows in the language
 registry, and a fixture in the matrix.
 
 ### Not supported yet

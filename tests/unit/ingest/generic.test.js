@@ -398,7 +398,7 @@ describe('generic extractor', () => {
     expect(findRef(result.refs, 'CALLS', 'main.rb', 'foo')).toBeTruthy();
   });
 
-  it('supports Rust impl blocks as class containers for methods', () => {
+  it('a Rust impl block adds its methods to the type, without a second type node (#22)', () => {
     const source = [
       'struct Greeter;',
       'impl Greeter {',
@@ -413,13 +413,14 @@ describe('generic extractor', () => {
       config: rust,
     });
 
-    expect(findNode(result.nodes, 'Class', 'Greeter')).toBeTruthy();
-    expect(findNode(result.nodes, 'Method', 'run')).toBeTruthy();
-    expect(result.edges).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ relation: 'CONTAINS', from_label: 'Greeter', to_label: 'run' }),
-      ]),
-    );
+    // The impl block used to be a second Class named Greeter that owned `run`. Now the struct is the only Greeter,
+    // and `run` names it as its parent; the resolver binds the CONTAINS (asserted on final edges in language-matrix).
+    expect(result.nodes.filter((n) => n.type === 'Class' && n.label === 'Greeter')).toHaveLength(1);
+    const run = findNode(result.nodes, 'Method', 'run');
+    expect(run?.extra).toMatchObject({ parent_class: 'Greeter', qname: 'src.greeter.Greeter.run' });
+    expect(result.refs).toEqual(expect.arrayContaining([
+      expect.objectContaining({ relation: 'CONTAINS', from_target: 'Greeter', to_id: run.id }),
+    ]));
   });
 
   it('extracts out-of-class C++ method definitions as Method with parent class metadata', () => {

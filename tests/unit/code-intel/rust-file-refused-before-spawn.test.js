@@ -86,6 +86,13 @@ describe('graph_collect_code_intel given a .rs file', () => {
     expect(calls.map((r) => r.language)).toEqual(['cpp']);
   });
 
+  it('★★ CONTROL: a mixed list (a .rs file and a .cpp file) still reaches the collector as cpp', async () => {
+    // The refusal is for a list in which NO file maps to a language; one that does keeps the earlier behaviour.
+    const { collect, calls } = countingCollect();
+    await graphCollectCodeIntel({ repoRoot: repo(), scope: 'files', files: ['src/lib.rs', 'src/a.cpp'] }, { collect });
+    expect(calls.map((r) => r.language)).toEqual(['cpp']);
+  });
+
   it('★★ CONTROL: with no files, the repo-marker default still selects cpp', async () => {
     const { collect, calls } = countingCollect();
     await graphCollectCodeIntel({ repoRoot: repo(), scope: 'all' }, { collect });

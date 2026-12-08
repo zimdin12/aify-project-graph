@@ -60,7 +60,7 @@ function buildImportTargets(node, source, rule, filePath) {
 // Splitting on `::`/`->`/`.` first takes `bar` from `new Foo(1).bar`, and the trailing-token pass
 // then strips any qualifier left on that final segment. The whitespace strip dates to the extractor's
 // first commit with no test pinning it and no defect naming it.
-function normalizeCallTarget(text) {
+export function normalizeCallTarget(text) {
   const raw = text.trim();
   const parts = raw.split(/::|->|\./u);
   const leaf = (parts[parts.length - 1] ?? raw).trim();
@@ -121,9 +121,11 @@ function extractNameFromRule(node, source, rule) {
   return extractTextFromRule(node, source, rule);
 }
 
-function extractSymbolInfo(node, source, rule) {
+// `filePath` and `moduleLabel` let a language name a parent by its full qname (Rust's `impl Circle` owns methods of the
+// `Circle` declared in this module). Hooks that do not read them are unaffected.
+function extractSymbolInfo(node, source, rule, context = {}) {
   if (typeof rule.extractSymbolInfo === 'function') {
-    return rule.extractSymbolInfo({ node, source }) ?? null;
+    return rule.extractSymbolInfo({ node, source, ...context }) ?? null;
   }
 
   const name = extractNameFromRule(node, source, rule).trim();
@@ -399,7 +401,7 @@ export function extractFile({ filePath, source, config }) {
     }
 
     if (symbolRule) {
-      const symbolInfo = extractSymbolInfo(node, source, symbolRule);
+      const symbolInfo = extractSymbolInfo(node, source, symbolRule, { filePath, moduleLabel });
       const name = symbolInfo?.name?.trim() ?? '';
       if (name) {
         const parentClassLabel = symbolInfo?.parentClass ?? parentClass?.label ?? '';
