@@ -8,3 +8,4 @@ void Window::dock() {}
 void Panel::dock() {}
 void Panel::scale(int f) { (void)f; }
 void Panel::present() {}
+void Panel::tilt(int a) { (void)a; }

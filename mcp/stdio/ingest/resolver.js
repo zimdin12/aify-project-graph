@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { resolveImportSpecifier, probeWithExtensions } from './import-resolution.js';
 import { COMMON_NAMES } from './denylist.js';
+// The parameter-list normaliser the query layer uses to split overloads, so binding and lookup agree on one method.
+import { normalizedParamList } from '../query/param-signature.js';
 import { admitExternalEdge, refusalRecord, ADMIT } from './external-admission.js';
 
 // Re-exported so existing importers keep one source of truth for the shape predicate.
@@ -767,7 +769,8 @@ function resolveTarget(ref, resolvers, importContext = null) {
 // `class Input { void setMouseCaptured(bool); }` in Input.h and `void Input::setMouseCaptured(bool) {}` in Input.cpp are
 // two Method nodes. A call by bare name, `m_input->setMouseCaptured(false)`, saw both, bound to neither, and callers of
 // the method answered 0. They are collapsed only when they are provably one method: every candidate is a Method of the
-// same class, exactly one is a definition, the rest are declarations whose qname ends with the definition's. A call
+// same class, exactly one is a definition, the rest are declarations whose qname ends with the definition's, and all
+// of them state the same parameter list. A call
 // that two classes' methods could answer still binds to neither.
 //
 // The call binds to the DEFINITION only: one call, one edge. Binding the declaration too doubled every such call in
@@ -788,6 +791,12 @@ function cppDeclarationAndDefinition(matches, ref) {
   const oneSymbol = declarations.every((r) => r.extra.site_kind === 'declaration'
     && (r.extra.qname === qname || String(r.extra.qname ?? '').endsWith(`.${qname}`)));
   if (!oneSymbol) return null;
+  // ⛔ ONE NAME CAN BE SEVERAL OVERLOADS. `resize(int)` defined here and `resize(double)` declared but defined outside
+  // the repository share the name and the qname, so without this a call `p->resize(2.5)` bound to `resize(int)`. Only
+  // the argument types could choose, and this resolver does not see them: every candidate must state the same parameter
+  // list, and a missing list refuses as well. An unbound call is better than a wrongly bound one.
+  const lists = rows.map((r) => normalizedParamList(r.extra.signature));
+  if (lists.some((list) => list == null) || new Set(lists).size !== 1) return null;
   return { node: definition.node, provenance: 'INFERRED' };
 }
 

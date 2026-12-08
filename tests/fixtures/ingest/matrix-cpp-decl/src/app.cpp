@@ -11,4 +11,6 @@ public:
     Logger* m_logger;
     void viaOtherClass() { m_logger->present(); }
     void noDefinition() { m_logger->rotate(); }
+    void tiltInt() { m_panel->tilt(3); }
+    void tiltDouble() { m_panel->tilt(2.5); }
 };

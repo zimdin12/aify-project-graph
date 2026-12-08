@@ -92,12 +92,13 @@ export function collapseCallerEdges(edges, rolledUpSymbol) {
   return [...grouped.values()];
 }
 
-// ⛔ ONE IDENTITY CAN BE SEVERAL NODES, AND A CALL BINDS TO EACH OF THEM (#26).
+// ⛔ ONE IDENTITY CAN BE SEVERAL NODES, AND ONE CALLER CAN HAVE AN EDGE TO MORE THAN ONE OF THEM (#26).
 //
-// A C++ method declared in its class and defined out of it is two nodes, and the resolver gives one call an edge to
-// each, so a reader anchored at either node finds the caller. Asked about the identity (both nodes as targets), those
-// are two rows for one call: `graph_callers resize` listed viaPointer twice. One calling function is one caller here,
-// keeping its strongest row (a compiler-verified edge, then the highest confidence). Only rows INTO the identity
+// A C++ method declared in its class and defined out of it is two nodes. The resolver binds a call to the definition
+// only, one edge per call, but clangd can verify the same call against the declaration: an [lsp✓] edge to the
+// declaration then sits beside the name-based edge to the definition. Asked about the identity (both nodes as targets),
+// those are two rows for one caller. One calling function is one caller here, keeping its strongest row (a
+// compiler-verified edge, then the highest confidence). Only rows INTO the identity
 // collapse: a function two hops out that calls two different callers is two rows of a walk, not one caller twice.
 export function oneRowPerCaller(edges, identityIds) {
   const into = new Set(identityIds);

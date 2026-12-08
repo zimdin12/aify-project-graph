@@ -20,6 +20,8 @@ public:
     void scale(double f);
     void present();
     void rotate();
+    void tilt(int a);
+    void tilt(double a);
 };
 class Logger {
 public:
