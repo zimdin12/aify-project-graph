@@ -1,5 +1,8 @@
 {
   "capturedAt": "3ab0c67f95440676ec72b2bf56e04392e631ad3d",
+  "changes": [
+    "#25: the constructor declarations at matrix-cpp/src/shape.h lines 7 and 19 became nodes (2 ids added, none changed or removed)"
+  ],
   "fixtures": {
     "matrix-cpp": [
       {
@@ -94,6 +97,12 @@
       },
       {
         "file": "src/shape.h",
+        "type": "Method",
+        "label": "Square",
+        "id": "4a586ab1d624812accb99541f4e8901705eab5df"
+      },
+      {
+        "file": "src/shape.h",
         "type": "Class",
         "label": "Square",
         "id": "61c374aec8365bb96abb3426ae3ad3b63a81af3b"
@@ -103,6 +112,12 @@
         "type": "Method",
         "label": "~Shape",
         "id": "87f9ec978ec42889a29789b6377a7d9bf003079e"
+      },
+      {
+        "file": "src/shape.h",
+        "type": "Method",
+        "label": "Shape",
+        "id": "972a68509d8f8d58a089c1ca8ef6deda0959e4f5"
       },
       {
         "file": "src/shape.h",

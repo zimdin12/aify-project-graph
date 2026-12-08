@@ -117,7 +117,10 @@ import { writeDocLinkMissSidecar } from './doc-link-miss-sidecar.js';
 // Type` is IMPLEMENTS, `Type::f()` keeps its type, a `use` line imports its items and `mod` its file, and a `mod.rs`
 // module is named for its directory. Rust node ids change; C++ and PHP ids are pinned unchanged
 // (tests/unit/ingest/non-rust-node-ids-unchanged.test.js). Unchanged Rust files must re-extract, so this forces the rebuild.
-export const EXTRACTOR_VERSION = '0.7.0';
+// 0.8.0 — C++ (#25, #26): an in-class constructor or destructor declaration is a node, and a call to a method declared
+// in its class and defined out of it binds to the definition instead of External. C++ ids are added, none changed
+// (tests/fixtures/ingest/non-rust-node-ids.json `changes`). Unchanged C++ files must re-extract, so this forces the rebuild.
+export const EXTRACTOR_VERSION = '0.8.0';
 export const PARSER_BUNDLE_VERSION = '2026.04.16';
 // Plugin-emitted node types that the per-file extraction loop must NOT reap.
 // They're attributed to non-source files (a Route to routes/web.php, a

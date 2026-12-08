@@ -1,0 +1,14 @@
+#include "window.h"
+class App {
+public:
+    Window* m_window;
+    Window m_value;
+    Panel* m_panel;
+    void viaPointer() { m_window->resize(3); }
+    void viaObject() { m_value.resize(4); }
+    void viaInline() { m_window->inlineOnly(5); }
+    void twoClasses() { m_panel->dock(); }
+    Logger* m_logger;
+    void viaOtherClass() { m_logger->present(); }
+    void noDefinition() { m_logger->rotate(); }
+};

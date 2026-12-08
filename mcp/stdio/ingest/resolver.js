@@ -55,7 +55,7 @@ const LANGUAGE_FAMILY = new Map([
   ['java', 'java'],
 ]);
 
-function languageFamily(lang) {
+export function languageFamily(lang) {
   if (!lang) return 'unknown';
   return LANGUAGE_FAMILY.get(lang) ?? lang;
 }
@@ -735,12 +735,15 @@ function resolveTarget(ref, resolvers, importContext = null) {
   }
 
   const labelRaw = resolvers.findByLabel(ref.target);
-  const labelMatches = filterByLanguageFamily(labelRaw, ref);
+  const labelMatches = cppTypePosition(filterByLanguageFamily(labelRaw, ref), ref);
   if (COMMON_NAMES.has(ref.target)) {
     const sameFile = labelMatches.filter((m) => m.file_path === ref.source_file);
     if (sameFile.length === 1) return { node: sameFile[0], provenance: 'INFERRED' };
     return null;
   }
+
+  const declaredAndDefined = cppDeclarationAndDefinition(labelMatches, ref);
+  if (declaredAndDefined) return declaredAndDefined;
 
   // Audit 2026-06-12 W3 (#6): consult the file's IMPORTS before a repo-wide
   // label/proximity guess. If the importer imports `foo` from `./b`, the call is
@@ -757,6 +760,56 @@ function resolveTarget(ref, resolvers, importContext = null) {
   if (labelMatch) return { node: labelMatch, provenance: pickProvenance(labelMatches, 'EXTRACTED') };
 
   return resolveViaInheritance(ref, resolvers);
+}
+
+// ⛔ A C++ METHOD DECLARED IN ITS CLASS AND DEFINED OUT OF IT IS ONE SYMBOL, NOT TWO CANDIDATES (#26).
+//
+// `class Input { void setMouseCaptured(bool); }` in Input.h and `void Input::setMouseCaptured(bool) {}` in Input.cpp are
+// two Method nodes. A call by bare name, `m_input->setMouseCaptured(false)`, saw both, bound to neither, and callers of
+// the method answered 0. They are collapsed only when they are provably one method: every candidate is a Method of the
+// same class, exactly one is a definition, the rest are declarations whose qname ends with the definition's. A call
+// that two classes' methods could answer still binds to neither.
+//
+// The call binds to the DEFINITION only: one call, one edge. Binding the declaration too doubled every such call in
+// the CALLS totals, and clangd verifies one (from, to) pair, so the second edge could never become [lsp✓] and held the
+// C++ coverage ratio down. A reader anchored at the declaration widens to the identity's nodes instead
+// (`identityNodeIds` in symbol_lookup.js, used by the provider's callers lookup).
+function cppDeclarationAndDefinition(matches, ref) {
+  if (!INHERITED_MEMBER_RELATIONS.has(ref.relation) || refLanguageFamily(ref) !== 'c_cpp') return null;
+  if (!matches || matches.length < 2 || !matches.every((m) => m.type === 'Method')) return null;
+  const rows = matches.map((node) => ({ node, extra: extraObject(node) }));
+  const definitions = rows.filter((r) => r.extra.site_kind === 'definition');
+  if (definitions.length !== 1) return null;
+  const [definition] = definitions;
+  // The qname carries the class (`Window.resize`), so a declaration in another class fails the suffix.
+  const qname = String(definition.extra.qname ?? '');
+  if (!qname) return null;
+  const declarations = rows.filter((r) => r !== definition);
+  const oneSymbol = declarations.every((r) => r.extra.site_kind === 'declaration'
+    && (r.extra.qname === qname || String(r.extra.qname ?? '').endsWith(`.${qname}`)));
+  if (!oneSymbol) return null;
+  return { node: definition.node, provenance: 'INFERRED' };
+}
+
+// ⛔ IN C++ A CONSTRUCTOR CARRIES ITS CLASS'S NAME, SO A TYPE NAME HAS SEVERAL LABEL MATCHES (#25).
+//
+// `class Panel : public Window` names the class `Window`, but the label `Window` also matches every constructor node of
+// Window. With six candidates no proximity rule picks one and the base class became External. A name in a type
+// position (EXTENDS, IMPLEMENTS, USES_TYPE) can only mean a type, so when any candidate is class-like only those stay.
+// C++ alone: JS/TS/PHP constructors have their own names, and a JS class may extend a plain function.
+const TYPE_POSITION_RELATIONS = new Set(['EXTENDS', 'IMPLEMENTS', 'USES_TYPE']);
+function cppTypePosition(matches, ref) {
+  if (!TYPE_POSITION_RELATIONS.has(ref.relation) || refLanguageFamily(ref) !== 'c_cpp') return matches;
+  const types = matches.filter((m) => CLASSLIKE_TYPES.has(m.type));
+  return types.length > 0 ? types : matches;
+}
+
+// Node rows from SQLite carry `extra` as a JSON string; in-memory extractor nodes carry the object.
+function extraObject(node) {
+  const raw = node?.extra;
+  if (!raw) return {};
+  if (typeof raw !== 'string') return raw;
+  try { return JSON.parse(raw); } catch { return {}; }
 }
 
 function normalizeExternalTarget(target) {

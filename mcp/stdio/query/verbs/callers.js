@@ -3,7 +3,7 @@ import { openExistingDb } from '../../storage/db.js';
 import { renderCompact } from '../renderer.js';
 import { rankCallers } from '../rank.js';
 import { enforceBudget } from '../budget.js';
-import { collapseCallerEdges, expandClassRollupTargets } from './target_rollup.js';
+import { collapseCallerEdges, expandClassRollupTargets, oneRowPerCaller } from './target_rollup.js';
 import { inspectReadFreshness, prefixReadWarnings, staleNotFoundCaveat } from './read_freshness.js';
 import { loadManifest } from '../../freshness/manifest.js';
 import { computeTrustLevel } from './health.js';
@@ -186,7 +186,8 @@ export async function graphCallers({ repoRoot, symbol, depth = 1, top_k = 10, fi
     // "candidate edge rows fetched" — precise wording over the wrong number. Captured before the
     // collapse so each number can be reported as what it is.
     const fetchedRowCount = mapped.length;
-    if (rolledUp) mapped = collapseCallerEdges(mapped, symbol);
+    // A class rollup groups by caller already; otherwise the targets are one identity, possibly several nodes (#26).
+    mapped = rolledUp ? collapseCallerEdges(mapped, symbol) : oneRowPerCaller(mapped, targetIds);
     // File scope filter: only show callers from a specific directory
     if (file) mapped = mapped.filter(e => e.source_file && e.source_file.startsWith(file));
     if (mapped.length === 0) return absence(noCallers());

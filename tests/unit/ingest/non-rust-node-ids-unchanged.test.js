@@ -3,7 +3,8 @@
 //
 // The baseline (tests/fixtures/ingest/non-rust-node-ids.json) was captured with tests/helpers/fixture-node-ids.js at
 // 3ab0c67f, before any Rust change. If a later change alters these ids on purpose, regenerate it with the same helper
-// and say so in that change: the diff of this file is then the list of ids it changed.
+// and say so in that change and in the file's `changes` list: the diff of this file is then the list of ids it changed.
+// #25 did: two C++ constructor declarations became nodes, added ids only.
 import { describe, it, expect, afterEach } from 'vitest';
 import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,7 +17,7 @@ const baseline = JSON.parse(readFileSync(join(FIXTURES, 'non-rust-node-ids.json'
 const scratch = [];
 afterEach(() => { for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-describe('C++ and PHP node ids are unchanged by the Rust extraction change', () => {
+describe('C++ and PHP node ids change only where a change says so', () => {
   for (const fixture of ['matrix-cpp', 'matrix-php']) {
     it(`★★★ ${fixture}: every node id matches the baseline captured before the change`, () => {
       expect(baseline.fixtures[fixture].length, 'the baseline holds nodes').toBeGreaterThan(0);

@@ -1,5 +1,6 @@
 // Structured exact-name definitions and one-hop callers from the existing attested index.
 import { SEARCH_TYPES } from '../../mcp/stdio/query/verbs/whereis.js';
+import { identityNodeIds } from '../../mcp/stdio/query/verbs/symbol_lookup.js';
 import { EXECUTION_FAMILY, CALL_FAMILY } from '../../mcp/stdio/storage/taxonomy.js';
 import { GraphView, nodeEntry, resolutionOf, SUBGRAPH_HOW } from './provider-subgraph.mjs';
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
@@ -76,15 +77,24 @@ function findCallers(db, request) {
       candidates: targets.map((t) => nodeEntry(view, t)), matched: population, truncated: population > targets.length };
   }
   const target = targets[0];
-  const where = `e.to_id = $target AND e.relation IN (${EXECUTION_FAMILY.map((r) => `'${r}'`).join(',')})`;
-  const withheldCallers = db.get(`SELECT count(*) AS n FROM edges e JOIN nodes n ON n.id = e.from_id
-    WHERE ${where} AND NOT provider_repo_relative(n.file_path)`, { target: target.id }).n;
-  const rows = db.all(`SELECT e.*, count(*) OVER () AS __population FROM edges e
-    JOIN nodes n ON n.id = e.from_id
-    WHERE ${where} AND provider_repo_relative(n.file_path)
-    ORDER BY CASE WHEN e.provenance = 'LSP_VERIFIED' THEN 0 ELSE 1 END,
-      e.confidence DESC, n.label, n.file_path, n.start_line, e.from_id, e.relation, e.provenance
-    LIMIT $limit`, { target: target.id, limit: request.limit });
+  // #26: a call to a C++ method declared in its class binds to the out-of-class definition, so an anchor at the
+  // declaration asks of every node of that identity, and each calling function is reported once (its strongest edge).
+  const identity = identityNodeIds(db, target);
+  const ids = Object.fromEntries(identity.map((id, i) => [`t${i}`, id]));
+  const where = `e.to_id IN (${identity.map((_, i) => `$t${i}`).join(',')})
+    AND e.relation IN (${EXECUTION_FAMILY.map((r) => `'${r}'`).join(',')})`;
+  const withheldCallers = db.get(`SELECT count(*) AS n FROM (SELECT DISTINCT e.from_id, e.relation FROM edges e
+    JOIN nodes n ON n.id = e.from_id WHERE ${where} AND NOT provider_repo_relative(n.file_path))`, ids).n;
+  const rows = db.all(`SELECT *, count(*) OVER () AS __population FROM (
+      SELECT e.*, n.label AS __label, n.file_path AS __file, n.start_line AS __line,
+        row_number() OVER (PARTITION BY e.from_id, e.relation
+          ORDER BY CASE WHEN e.provenance = 'LSP_VERIFIED' THEN 0 ELSE 1 END, e.confidence DESC, e.to_id) AS __rank
+      FROM edges e JOIN nodes n ON n.id = e.from_id
+      WHERE ${where} AND provider_repo_relative(n.file_path))
+    WHERE __rank = 1
+    ORDER BY CASE WHEN provenance = 'LSP_VERIFIED' THEN 0 ELSE 1 END,
+      confidence DESC, __label, __file, __line, from_id, relation, provenance
+    LIMIT $limit`, { ...ids, limit: request.limit });
   const matched = rows[0]?.__population ?? 0;
   const to = nodeEntry(view, target);
   return { ok: true, value: {

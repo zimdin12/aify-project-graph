@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { openExistingDb } from '../../storage/db.js';
 import { renderCompact } from '../renderer.js';
 import { enforceBudget } from '../budget.js';
-import { expandClassRollupTargets } from './target_rollup.js';
+import { expandClassRollupTargets, oneRowPerCaller } from './target_rollup.js';
 import { inspectReadFreshness, prefixReadWarnings, staleNotFoundCaveat } from './read_freshness.js';
 import { loadManifest } from '../../freshness/manifest.js';
 import { computeTrustLevel } from './health.js';
@@ -128,7 +128,8 @@ export async function graphImpact({ repoRoot, symbol, depth = 3, top_k = 30 }) {
     const edgesTruncated = edges.length > IMPACT_FETCH_CAP;
     if (edgesTruncated) edges = edges.slice(0, IMPACT_FETCH_CAP);
 
-    const mapped = edges.map(e => ({
+    // One identity can be several nodes, and a call binds to each (#26): one caller of it is one row.
+    const mapped = oneRowPerCaller(edges.map(e => ({
       from_id: e.from_id, to_id: e.to_id, relation: e.relation,
       source_file: e.from_file, source_line: e.from_line,
       confidence: e.confidence,
@@ -136,7 +137,7 @@ export async function graphImpact({ repoRoot, symbol, depth = 3, top_k = 30 }) {
       depth: e.depth ?? 1,
       from_type: e.from_type, from_label: e.from_label,
       to_label: e.to_label, fan_in: 1,
-    }));
+    })), targetIds);
 
     // Append override edges with the DERIVED override as the navigable target.
     // Location points at the override implementation so an agent can jump to

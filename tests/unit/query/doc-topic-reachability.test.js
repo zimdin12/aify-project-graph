@@ -236,7 +236,8 @@ describe('the extractor output shape and EXTRACTOR_VERSION move together', () =>
       // 0.6.0 — module-level calls become CALLS from the File node in every language. Document
       // shape unchanged again; the version moved so unchanged code files re-extract.
       // 0.7.0 — Rust extraction (#22). Document shape unchanged; Rust files must re-extract.
-      .toEqual({ shape: 'headings,summary,title', version: '0.7.0' });
+      // 0.8.0 — C++ constructor declarations and declaration/definition calls (#25, #26). Document shape unchanged.
+      .toEqual({ shape: 'headings,summary,title', version: '0.8.0' });
   });
 
   it('★★★ POSITIVE CONTROL: the shape really does move when a field appears', async () => {

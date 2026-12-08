@@ -26,6 +26,9 @@ import { moduleNameForPath } from '../../ingest/extractors/generic.js';
 import { paramListSubKeys } from '../param-signature.js';
 // Caller sets for the ambiguous refusal — opt-in, see the callerSetsFrom note below.
 import { summarizeCallersFor, renderCallerSummary } from '../candidate-callers.js';
+// The same path-to-language and language-to-family maps ingest used, so "is this row C/C++" is derived, not listed.
+import { getLanguageConfig, hasLanguageConfig } from '../../ingest/languages/index.js';
+import { languageFamily } from '../../ingest/resolver.js';
 
 const QUALIFIER_RE = /::|\./;
 
@@ -115,12 +118,31 @@ function parseExtra(row) {
 // moduleFromAst) simply will not match and nothing is stripped — fail-safe, not "true today".
 // In C++ the namespace-qualified name IS the identity, so two headers declaring `n::C::m` are the
 // same entity or an ODR violation; merging them is correct, not lossy.
-function stripModulePrefix(qparts, row, extra) {
+//
+// ⛔ AND OUTSIDE ANY NAMESPACE THE SAME PAIR STILL SPLIT (#26). `lexical_scope` is absent when no namespace encloses
+// the class, so `void Window::resize(int)` in window.cpp (`Window.resize`) and its declaration in window.h
+// (`src.window.Window.resize`) stayed two identities: graph_callers refused them as "DISTINCT definitions" and offered
+// a qualified retry that matched both again. A C/C++ class member's identity is `Class.member` either way, and the
+// out-of-line definition's key never carried a module prefix, so the declaration's is dropped to match. Same-named
+// classes in two directories then share a key, as their out-of-line definitions already did.
+//
+// ⛔ A MEMBER'S KEY KEEPS ITS CLASS. A class often shares its file's name, so the module prefix of
+// engine/alpha/ChunkManager.cpp is `engine.alpha.ChunkManager`; stripping it from a qname that does not repeat the class
+// left a bare `setVoxel`, and every class's `setVoxel` merged into one. A member strips only when `Class.member` survives.
+//
+// Returns how many qname segments the strip must leave: 0 means never strip.
+function segmentsTheStripMustKeep(row, extra) {
   const scope = extra?.lexical_scope;
-  if (!Array.isArray(scope) || scope.length === 0) return qparts;
-  if (!row?.file_path) return qparts;
+  if (Array.isArray(scope) && scope.length > 0) return 1;
+  if (row?.type !== 'Method' || !extra?.parent_class || !hasLanguageConfig(String(row.file_path ?? ''))) return 0;
+  return languageFamily(getLanguageConfig(String(row.file_path)).language) === 'c_cpp' ? 2 : 0;
+}
+
+function stripModulePrefix(qparts, row, extra) {
+  const keep = segmentsTheStripMustKeep(row, extra);
+  if (keep === 0 || !row?.file_path) return qparts;
   const moduleParts = normalizeQname(moduleNameForPath(String(row.file_path)));
-  if (moduleParts.length === 0 || moduleParts.length >= qparts.length) return qparts;
+  if (moduleParts.length === 0 || qparts.length - moduleParts.length < keep) return qparts;
   for (let i = 0; i < moduleParts.length; i += 1) {
     if (qparts[i] !== moduleParts[i]) return qparts; // no prefix match — leave it alone
   }
@@ -450,6 +472,21 @@ export function buildAmbiguousMatchMessage(symbol, rows, limit = 5, rowsTotal = 
 //
 // `resolveSymbol` keeps its exact signature and behaviour; every existing caller is
 // unaffected.
+// ⛔ THE NODES OF ONE IDENTITY, FOR A READER ANCHORED AT ONE OF THEM (#26).
+//
+// A call to a C++ method declared in its class and defined out of it binds to the definition only, so a caller lookup
+// anchored at the declaration answered nothing. It widens to the identity instead. "Same identity" is the grouping the
+// ambiguity refusal uses: the canonical key, split by parameter list when every member states one, so an overload is
+// never pulled in. Same label and type only; a row with no qname keys on its own file and widens to itself.
+export function identityNodeIds(db, anchor) {
+  const key = canonicalSymbolKey(anchor);
+  const same = db.all('SELECT * FROM nodes WHERE label = $label AND type = $type', { label: anchor.label, type: anchor.type })
+    .filter((row) => row.id !== anchor.id && canonicalSymbolKey(row) === key);
+  const members = [anchor, ...same];
+  const subKeys = paramListSubKeys(members.map((row) => parseExtra(row)?.signature));
+  return members.filter((_, i) => !subKeys || subKeys[i] === subKeys[0]).map((row) => row.id);
+}
+
 export function resolveSymbol(db, symbol, typesClause = null) {
   return resolveSymbolWithTotal(db, symbol, typesClause).rows;
 }

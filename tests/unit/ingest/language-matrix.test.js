@@ -7,6 +7,10 @@ import { execFileSync } from 'node:child_process';
 import { openExistingDb } from '../../../mcp/stdio/storage/db.js';
 import { extractFile } from '../../../mcp/stdio/ingest/extractors/generic.js';
 import { getLanguageConfig } from '../../../mcp/stdio/ingest/languages/index.js';
+import { readLookup } from '../../../scripts/lib/provider-lookups.mjs';
+import { graphCallers } from '../../../mcp/stdio/query/verbs/callers.js';
+import { graphImpact } from '../../../mcp/stdio/query/verbs/impact.js';
+import { graphCensus } from '../../../mcp/stdio/query/verbs/census.js';
 
 const FIXTURE_ROOT = join(process.cwd(), 'tests', 'fixtures', 'ingest');
 
@@ -111,11 +115,11 @@ function indexFixture(name) {
         e.relation, t.label AS to_label, t.type AS to_type, t.file_path AS to_file, json_extract(t.extra, '$.qname') AS to_qname,
         t.start_line AS to_line
         FROM edges e JOIN nodes f ON f.id = e.from_id JOIN nodes t ON t.id = e.to_id`),
-      nodes: db.all('SELECT type, label, file_path FROM nodes'),
+      nodes: db.all('SELECT type, label, file_path, start_line FROM nodes'),
     });
   } finally { db.close(); }
 }
-beforeAll(() => { indexFixture('matrix-php'); indexFixture('matrix-cpp'); indexFixture('matrix-rust'); }, 180_000);
+beforeAll(() => { indexFixture('matrix-php'); indexFixture('matrix-cpp'); indexFixture('matrix-rust'); indexFixture('matrix-cpp-decl'); }, 180_000);
 afterAll(() => {
   for (const { repo } of indexed.values()) { try { rmSync(join(repo, '..'), { recursive: true, force: true }); } catch { /* win lock */ } }
 });
@@ -296,5 +300,138 @@ describe('Rust constructs (final edges of tests/fixtures/ingest/matrix-rust)', (
     // `c.area()` and `s.area()`: Shape::area, Circle::area and Wrapper::area all exist; only the type checker can say.
     expect(rs('draw_all', 'CALLS', 'area', 'Method')).toEqual([]);
     expect(rs('draw_all', 'CALLS', 'area')).toHaveLength(1); // control: the call is recorded, unresolved
+  });
+});
+
+// ── C++ declarations and their out-of-class definitions (#25, #26), on tests/fixtures/ingest/matrix-cpp-decl ─────────
+//
+// #25: an in-class constructor or destructor DECLARATION (no return type, ending in `;`) made no node, so `find Window`
+// missed `Window(SDL_Window*, WindowConfig) noexcept;`. #26: a method declared in its class and defined in the .cpp was
+// two nodes, so a call `m_window->resize(3)` saw two candidates, bound to neither, and callers of `resize` answered 0.
+// The two are one change: making the constructor declarations nodes would otherwise give them the same split.
+// The call binds to the definition only (one call, one edge); a reader asking at the declaration widens to it.
+describe('C++ declarations and out-of-class definitions (final edges of tests/fixtures/ingest/matrix-cpp-decl)', () => {
+  const decl = edgeIn('matrix-cpp-decl');
+  const methodLines = (label, file) => indexed.get('matrix-cpp-decl').nodes
+    .filter((n) => n.type === 'Method' && n.label === label && n.file_path === file).map((n) => n.start_line).sort((a, b) => a - b);
+  const providerCallers = (path, name, repo = indexed.get('matrix-cpp-decl').repo) => {
+    const answer = readLookup({ call: 'callers', repoRoot: repo,
+      request: { symbol: name, file: path, qualified: true, limit: 100 }, head: 'h'.repeat(40) });
+    expect(answer.ok, JSON.stringify(answer)).toBe(true);
+    return answer.value;
+  };
+  const callers = (path, name) => providerCallers(path, name).callers.map((c) => c.from.name).sort();
+  // Each caller's EDGE lines in a verb's text answer: one call site must be one row.
+  const rowsPerCaller = (text, names) => Object.fromEntries(names.map((name) => [name,
+    text.split('\n').filter((line) => line.startsWith(`EDGE ${name}→`)).length]));
+
+  it('★★★ expected (#25): every in-class constructor and destructor declaration is a node', () => {
+    // Lines 6 and 8 (`= default`, `= delete`) were already nodes; 7, 9, 10 and the destructor on 14 were not.
+    expect(methodLines('Window', 'src/window.h')).toEqual([6, 7, 8, 9, 10]);
+    expect(methodLines('~Window', 'src/window.h')).toEqual([14]);
+    expect(methodLines('resize', 'src/window.h')).toEqual([11]); // control: a method declaration, as before
+  });
+
+  it('★★★ expected (#26): a call through `->` or `.` to a method declared in-class and defined out-of-class binds to its definition', () => {
+    for (const caller of ['viaPointer', 'viaObject']) {
+      expect(decl(caller, 'CALLS', 'resize', 'Method').map((e) => e.to_file), caller).toEqual(['src/window.cpp']);
+    }
+  });
+
+  it('★★★ expected (#26): callers of that method answer from its declaration and from its definition', () => {
+    expect(callers('src/window.h', 'resize')).toEqual(['viaObject', 'viaPointer']);
+    expect(callers('src/window.cpp', 'resize')).toEqual(['viaObject', 'viaPointer']);
+    // control: the widening stops at the identity; Window::dock's declaration does not pick up Panel::dock's callers
+    expect(callers('src/window.h', 'inlineOnly')).toEqual(['viaInline']);
+  });
+
+  it('★★★ expected (#26): one call site is one caller in graph_callers, graph_impact and the census', async () => {
+    const repo = indexed.get('matrix-cpp-decl').repo;
+    // By bare name and by the qualified names the ambiguity refusal used to offer for the two nodes.
+    for (const symbol of ['resize', 'Window::resize', 'Window.resize']) {
+      expect(rowsPerCaller(await graphCallers({ repoRoot: repo, symbol }), ['viaPointer', 'viaObject']), symbol)
+        .toEqual({ viaPointer: 1, viaObject: 1 });
+    }
+    expect(rowsPerCaller(await graphImpact({ repoRoot: repo, symbol: 'resize' }), ['viaPointer', 'viaObject']))
+      .toEqual({ viaPointer: 1, viaObject: 1 });
+    // Six calling functions, one call each: viaPointer, viaObject, viaInline, and the unresolved twoClasses,
+    // viaOtherClass and noDefinition.
+    const census = await graphCensus({ repoRoot: repo });
+    expect(census.edges_by_relation.find((r) => r.key === 'CALLS').count).toBe(6);
+  });
+
+  it('★★★ expected (#26): a caller with edges to both nodes is still one caller, keeping the verified edge', async () => {
+    // clangd can resolve a call to the declaration while the name-based edge went to the definition. Copy the indexed
+    // repo, add that verified edge, and ask both readers that widen to the identity.
+    const repo = join(mkdtempSync(join(tmpdir(), 'apg-matrix-both-')), 'repo');
+    cpSync(indexed.get('matrix-cpp-decl').repo, repo, { recursive: true });
+    try {
+      const db = openExistingDb(join(repo, '.aify-graph', 'graph.sqlite'), { readonly: false });
+      try {
+        const id = (label, file) => db.get('SELECT id FROM nodes WHERE label = $label AND file_path = $file', { label, file }).id;
+        db.run(`INSERT INTO edges (from_id, to_id, relation, source_file, source_line, confidence, provenance, extractor)
+          VALUES ($from, $to, 'CALLS', 'src/app.cpp', 7, 1.0, 'LSP_VERIFIED', 'cpp-clangd#test')`,
+        { from: id('viaPointer', 'src/app.cpp'), to: id('resize', 'src/window.h') });
+        // control: the graph now holds two CALLS edges from viaPointer into the identity
+        expect(db.get(`SELECT count(*) AS n FROM edges e JOIN nodes t ON t.id = e.to_id
+          WHERE e.from_id = $from AND e.relation = 'CALLS' AND t.label = 'resize'`, { from: id('viaPointer', 'src/app.cpp') }).n).toBe(2);
+      } finally { db.close(); }
+      const text = await graphCallers({ repoRoot: repo, symbol: 'resize' });
+      expect(rowsPerCaller(text, ['viaPointer', 'viaObject'])).toEqual({ viaPointer: 1, viaObject: 1 });
+      expect(text.split('\n').find((line) => line.startsWith('EDGE viaPointer→'))).toContain('lsp');
+      expect(rowsPerCaller(await graphImpact({ repoRoot: repo, symbol: 'resize' }), ['viaPointer', 'viaObject']))
+        .toEqual({ viaPointer: 1, viaObject: 1 });
+      for (const anchor of ['src/window.h', 'src/window.cpp']) {
+        const answer = providerCallers(anchor, 'resize', repo);
+        expect(answer.callers.map((c) => [c.from.name, c.provenance === 'LSP_VERIFIED']).sort(), anchor)
+          .toEqual([['viaObject', false], ['viaPointer', true]]);
+        expect(answer.matched, anchor).toBe(2);
+      }
+    } finally { try { rmSync(join(repo, '..'), { recursive: true, force: true }); } catch { /* win lock */ } }
+  });
+
+  it('★★★ expected (unchanged): a method defined in its class still binds; a class name still binds to the class', () => {
+    expect(decl('viaInline', 'CALLS', 'inlineOnly', 'Method').map((e) => e.to_file)).toEqual(['src/window.h']);
+    // Window now also names five constructor nodes; `class Panel : public Window` must still mean the class.
+    expect(decl('Panel', 'EXTENDS', 'Window', 'Class').map((e) => e.to_file)).toEqual(['src/window.h']);
+    expect(decl('Panel', 'EXTENDS', 'Window', 'Method')).toEqual([]);
+  });
+
+  it('★★★ forbidden: a call that two classes\' methods could answer binds to neither', () => {
+    // `m_panel->dock()`: Window::dock and Panel::dock are each declared and defined. Only the type can say which.
+    expect(decl('twoClasses', 'CALLS', 'dock', 'Method')).toEqual([]);
+    expect(decl('twoClasses', 'CALLS', 'dock')).toHaveLength(1); // control: the call is recorded, unresolved
+  });
+
+  it('★★★ forbidden: a declaration in another class is not the same method', () => {
+    // `m_logger->present()`: Logger::present is declared and defined outside the repository; Panel::present is declared
+    // and defined here. One definition and two declarations, but Logger's declaration is not Panel's method.
+    expect(decl('viaOtherClass', 'CALLS', 'present', 'Method')).toEqual([]);
+    expect(decl('viaOtherClass', 'CALLS', 'present')).toHaveLength(1); // control: the call is recorded, unresolved
+  });
+
+  it('★★★ forbidden: a method declared in two classes and defined in neither binds to neither', () => {
+    // `m_logger->rotate()`: Panel::rotate and Logger::rotate are both declarations; no definition says which one.
+    expect(decl('noDefinition', 'CALLS', 'rotate', 'Method')).toEqual([]);
+    expect(decl('noDefinition', 'CALLS', 'rotate')).toHaveLength(1); // control: the call is recorded, unresolved
+  });
+
+  it('★★★ forbidden: widening an anchor to its identity never takes in the callers of another overload', () => {
+    // Panel::scale(int) is defined in window.cpp and Panel::scale(double) in window_extra.cpp, each file holding one
+    // `scale`, so each is a unique anchor. Give scale(int) a caller, then ask at scale(double).
+    const repo = join(mkdtempSync(join(tmpdir(), 'apg-matrix-overload-')), 'repo');
+    cpSync(indexed.get('matrix-cpp-decl').repo, repo, { recursive: true });
+    try {
+      const db = openExistingDb(join(repo, '.aify-graph', 'graph.sqlite'), { readonly: false });
+      try {
+        const id = (label, file) => db.get('SELECT id FROM nodes WHERE label = $label AND file_path = $file', { label, file }).id;
+        db.run(`INSERT INTO edges (from_id, to_id, relation, source_file, source_line, confidence, provenance, extractor)
+          VALUES ($from, $to, 'CALLS', 'src/app.cpp', 7, 1.0, 'LSP_VERIFIED', 'cpp-clangd#test')`,
+        { from: id('viaPointer', 'src/app.cpp'), to: id('scale', 'src/window.cpp') });
+      } finally { db.close(); }
+      expect(providerCallers('src/window_extra.cpp', 'scale', repo).callers).toEqual([]);
+      // control: the same widening, asked at scale(int), finds it
+      expect(providerCallers('src/window.cpp', 'scale', repo).callers.map((c) => c.from.name)).toEqual(['viaPointer']);
+    } finally { try { rmSync(join(repo, '..'), { recursive: true, force: true }); } catch { /* win lock */ } }
   });
 });

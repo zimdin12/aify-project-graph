@@ -582,9 +582,13 @@ export default {
     // (extractCppMethodDeclSymbol returns null otherwise), so member variables
     // stay out. Lower confidence (0.55) than a defined method — it's a
     // declaration, the definition may live elsewhere.
+    // #25: a constructor or destructor declared in the class has no return type, so tree-sitter makes it a
+    // `declaration`, not a `field_declaration`. `Window(SDL_Window*, WindowConfig) noexcept;`, `explicit Window(int);`
+    // and `~Window() noexcept;` made no node, and `find Window` missed them. Same symbol rule: a declaration whose
+    // declarator is not a function stays out.
     {
       type: 'Method',
-      nodeTypes: ['field_declaration'],
+      nodeTypes: ['field_declaration', 'declaration'],
       parentTypes: ['field_declaration_list'],
       extractSymbolInfo: extractCppMethodDeclSymbol,
       signatureFields: ['declarator'],
