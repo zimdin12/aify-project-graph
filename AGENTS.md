@@ -6,6 +6,8 @@
 
 A local MCP server that indexes the user's current repo into a SQLite-backed code graph and exposes high-intent query verbs (`graph_report`, `graph_whereis`, `graph_callers`, `graph_impact`, etc.). Compact NODE/EDGE output with `file:line` citations. No server, no container, client-side only.
 
+What this repository owns and ships in the aify stack, and where evidence and archives live: [Stack roles and evidence](https://github.com/zimdin12/aify-comms/blob/main/docs/README.md#stack-roles-and-evidence).
+
 ## Before you start
 
 Check the user's runtime. This guide covers:
