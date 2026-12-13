@@ -861,5 +861,8 @@ export function extractFile({ filePath, source, config }) {
   // no sign that anything was missing (measured: a file truncated at 55% gave 6 symbols instead of 9 and a
   // different fingerprint, with no complaint). And the depth bail above returned without a trace. A caller
   // deciding whether an extraction is COMPLETE needs both; nothing here decides it for them.
-  return { nodes, edges, refs, duplicateSites, coverage: { parseHadError: tree.rootNode.hasError, depthCapFired, depthCap: MAX_VISIT_DEPTH } };
+  const coverage = { parseHadError: tree.rootNode.hasError, depthCapFired, depthCap: MAX_VISIT_DEPTH };
+  // Index readers cannot distinguish a partial tree from a valid empty file by counting symbols.
+  fileNode.extra.parseComplete = coverage.parseHadError === false && !depthCapFired;
+  return { nodes, edges, refs, duplicateSites, coverage };
 }

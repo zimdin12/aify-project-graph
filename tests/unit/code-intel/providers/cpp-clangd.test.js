@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import path from 'node:path';
-import fs from 'node:fs';
+import { privateCppFixture } from '../../../helpers/private-cpp-fixture.js';
 import { createCppClangdProvider } from '../../../../mcp/stdio/code-intel/providers/cpp-clangd.js';
 import { validateCollection } from '../../../../mcp/stdio/ingest/code-intel/v02.js';
 
-const fixtureRepo = path.resolve('tests/fixtures/code-intel/cpp-fixture-repo');
+const fixtureRepo = privateCppFixture();
 const fakeServer = path.resolve('tests/fixtures/code-intel/lsp/fake-lsp-server.mjs');
 
 function fakeProvider() {

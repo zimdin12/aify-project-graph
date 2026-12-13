@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Impact request arguments, version 1",
+  "description": "One independent partition. The host grants the checkout. Use its basename as project, exact slash-separated repository paths and the basename as file name. IDs are unique per side. For a rename, from is the old anchor and anchor the new one. The provider does not reconstruct prior reach.",
+  "type": "object",
+  "properties": {
+    "expectedHead": {
+      "type": "string",
+      "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "watchRevision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "changes": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "changeId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "maxLength": 256
+              },
+              "operation": {
+                "enum": [
+                  "added",
+                  "modified",
+                  "deleted"
+                ]
+              },
+              "anchor": {
+                "$ref": "#/$defs/codeAnchor"
+              }
+            },
+            "required": [
+              "changeId",
+              "operation",
+              "anchor"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "changeId": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "maxLength": 256
+              },
+              "operation": {
+                "const": "renamed"
+              },
+              "from": {
+                "$ref": "#/$defs/codeAnchor"
+              },
+              "anchor": {
+                "$ref": "#/$defs/codeAnchor"
+              }
+            },
+            "required": [
+              "changeId",
+              "operation",
+              "from",
+              "anchor"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "maxItems": 256,
+      "minItems": 1
+    },
+    "watches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "watchId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "maxLength": 256
+          },
+          "anchor": {
+            "$ref": "#/$defs/codeAnchor"
+          }
+        },
+        "required": [
+          "watchId",
+          "anchor"
+        ],
+        "additionalProperties": false
+      },
+      "maxItems": 1000,
+      "minItems": 1
+    }
+  },
+  "required": [
+    "expectedHead",
+    "watchRevision",
+    "changes",
+    "watches"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "codeAnchor": {
+      "type": "object",
+      "required": [
+        "project",
+        "path",
+        "name",
+        "kind"
+      ],
+      "properties": {
+        "project": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "qname": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "parentClass": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S"
+        }
+      },
+      "additionalProperties": true,
+      "description": "The whole stored anchor travels intact. All selectors are conjunctive. Unknown fields or kinds must yield unresolved/unsupported; never discard a selector. The project is not a checkout grant."
+    }
+  }
+}

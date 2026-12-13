@@ -23,8 +23,9 @@
 import { describe, it, expect } from 'vitest';
 import path from 'node:path';
 import { createCppClangdProvider } from '../../../mcp/stdio/code-intel/providers/cpp-clangd.js';
+import { privateCppFixture } from '../../helpers/private-cpp-fixture.js';
 
-const fixtureRepo = path.resolve('tests/fixtures/code-intel/cpp-fixture-repo');
+const fixtureRepo = privateCppFixture();
 const fakeServer = path.resolve('tests/fixtures/code-intel/lsp/fake-lsp-server.mjs');
 
 // The REAL provider. Only the language-server process is substituted — every counter, every

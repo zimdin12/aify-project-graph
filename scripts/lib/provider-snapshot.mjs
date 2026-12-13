@@ -3,20 +3,24 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { captureExistingSnapshot } from '../../mcp/stdio/storage/db.js';
 import { ATTESTATION, classifyAttestation, readGraphPublication } from '../../mcp/stdio/storage/publication-schema.js';
+import { indexVersionDrift } from '../../mcp/stdio/freshness/orchestrator.js';
 import { codeIntelOffer, enableSteps } from './apg-index.mjs';
+
+const refresh = 'Run apg index at the checkout root with the current provider.';
 
 function readManifest(repoRoot) {
   try { return JSON.parse(readFileSync(join(repoRoot, '.aify-graph', 'manifest.json'), 'utf8')); }
   catch { return null; }
 }
 
-function staleness(manifest, head) {
-  const reasons = [];
+function staleness(manifest, head, toolingReasons) {
+  const reasons = [...toolingReasons];
   const indexCommit = typeof manifest?.commit === 'string' && manifest.commit !== '' ? manifest.commit : null;
   if (indexCommit === null) reasons.push('index_commit_unknown');
   else if (indexCommit !== head) reasons.push('index_behind_head');
   if (Array.isArray(manifest?.dirtyFiles) && manifest.dirtyFiles.length > 0) reasons.push('indexed_with_uncommitted_changes');
-  return { indexCommit, head, stale: reasons.length > 0, staleBecause: reasons };
+  return { indexCommit, head, stale: reasons.length > 0, staleBecause: reasons,
+    ...(toolingReasons.length ? { refresh } : {}) };
 }
 
 /** Capture plain data synchronously. Never creates an index or holds a database over an await. */
@@ -40,8 +44,13 @@ export function readAttestedSnapshot({ repoRoot, head, capture }) {
     if (attestation !== ATTESTATION.ATTESTED) {
       return { ok: false, problem: `the index cannot be read as one whole build (${attestation})`, reasonCode: 'index_not_attested' };
     }
-    const result = capture(db);
+    const { schemaMismatch, reasons } = indexVersionDrift(manifest);
+    if (schemaMismatch) {
+      return { ok: false, reasonCode: 'index_schema_mismatch', problem: `Graph schema mismatch. ${refresh}` };
+    }
+    const snapshot = staleness(manifest, head, reasons);
+    const result = capture(db, { ...snapshot, generation: manifest.generation });
     if (result !== null && typeof result?.then === 'function') throw new Error('provider snapshot capture must be synchronous');
-    return result.ok ? { ...result, value: { ...staleness(manifest, head), ...result.value } } : result;
+    return result.ok ? { ...result, value: { ...snapshot, ...result.value } } : result;
   });
 }

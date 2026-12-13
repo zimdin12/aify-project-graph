@@ -157,6 +157,16 @@ function isSchema(relPath) {
     || normalized.endsWith('schema.prisma');
 }
 
+// Shared with dirty-input tracking: a deleted path cannot be classified from emitted nodes.
+export function sweepFileKind(path) {
+  if (isDocument(path)) return { type: 'Document' };
+  if (isRoute(path)) return { type: 'Route' };
+  if (isSchema(path)) return { type: 'Schema' };
+  if (isEntrypoint(path)) return { type: 'Entrypoint' };
+  if (isConfig(path)) return { type: 'Config' };
+  return null;
+}
+
 // The language a file is written in, from the one registry (#7); the hand switch here missed .h, .tsx, .mjs and more.
 function detectLanguage(relPath) {
   return languageOfExtension(extname(relPath)) ?? '';
@@ -468,46 +478,13 @@ export async function sweepFilesystem({ repoRoot, ignoredDirs = IGNORED_DIRS, gi
         continue; // Skip unreadable or non-UTF8 files
       }
 
-      let node = null;
-      if (isDocument(entryRelPath)) {
-        const meta = extractDocumentMeta(content, entryRelPath);
-        node = makeNode({
-          type: 'Document',
-          filePath: entryRelPath,
-          label: basename(entryRelPath),
-          extra: meta,
-        });
-      } else if (isRoute(entryRelPath)) {
-        node = makeNode({
-          type: 'Route',
-          filePath: entryRelPath,
-          label: basename(entryRelPath),
-          language: detectLanguage(entryRelPath),
-        });
-      } else if (isSchema(entryRelPath)) {
-        node = makeNode({
-          type: 'Schema',
-          filePath: entryRelPath,
-          label: basename(entryRelPath),
-          language: detectLanguage(entryRelPath),
-        });
-      } else if (isEntrypoint(entryRelPath)) {
-        node = makeNode({
-          type: 'Entrypoint',
-          filePath: entryRelPath,
-          label: basename(entryRelPath),
-          language: detectLanguage(entryRelPath),
-        });
-      } else if (isConfig(entryRelPath)) {
-        node = makeNode({
-          type: 'Config',
-          filePath: entryRelPath,
-          label: basename(entryRelPath),
-          extra: { keys: extractConfigKeys(content, entryRelPath) },
-        });
-      }
-
-      if (node) {
+      const kind = sweepFileKind(entryRelPath);
+      if (kind) {
+        const fields = { ...kind, filePath: entryRelPath, label: basename(entryRelPath) };
+        if (kind.type === 'Document') fields.extra = extractDocumentMeta(content, entryRelPath);
+        else if (kind.type === 'Config') fields.extra = { keys: extractConfigKeys(content, entryRelPath) };
+        else fields.language = detectLanguage(entryRelPath);
+        const node = makeNode(fields);
         nodes.push(node);
         edges.push(containsEdge(parentNode, node));
         counts.admitted[node.type] = (counts.admitted[node.type] ?? 0) + 1;

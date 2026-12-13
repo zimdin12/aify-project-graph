@@ -237,7 +237,8 @@ describe('the extractor output shape and EXTRACTOR_VERSION move together', () =>
       // shape unchanged again; the version moved so unchanged code files re-extract.
       // 0.7.0 — Rust extraction (#22). Document shape unchanged; Rust files must re-extract.
       // 0.8.0 — C++ constructor declarations and declaration/definition calls (#25, #26). Document shape unchanged.
-      .toEqual({ shape: 'headings,summary,title', version: '0.8.0' });
+      // 0.9.0: File nodes carry parse coverage. Document shape unchanged.
+      .toEqual({ shape: 'headings,summary,title', version: '0.9.0' });
   });
 
   it('★★★ POSITIVE CONTROL: the shape really does move when a field appears', async () => {

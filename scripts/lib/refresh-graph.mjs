@@ -9,12 +9,19 @@ import { ensureFresh } from '../../mcp/stdio/freshness/orchestrator.js';
 import { writeUnresolvedCategorization } from '../../mcp/stdio/freshness/unresolved-categorization.js';
 import { generateBrief } from '../../mcp/stdio/brief/generator.js';
 
+// Both CLI paths require publication. An unchanged brief can still be published successfully.
+export function publishBrief(repoRoot) {
+  const receipt = generateBrief({ repoRoot });
+  if (!receipt.published) throw new Error(`Brief not regenerated: ${receipt.reason}`);
+  return receipt;
+}
+
 /** @returns {Promise<{ result, categorization, reindexMs: number, totalMs: number }>} throws on any failure */
 export async function refreshGraph(repoRoot) {
   const started = Date.now();
   const result = await ensureFresh({ repoRoot });
   const reindexMs = Date.now() - started;
-  generateBrief({ repoRoot });
+  publishBrief(repoRoot);
   const categorization = await writeUnresolvedCategorization({ repoRoot });
   return { result, categorization, reindexMs, totalMs: Date.now() - started };
 }

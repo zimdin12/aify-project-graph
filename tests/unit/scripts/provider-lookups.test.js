@@ -121,6 +121,30 @@ describe('graph lookups through the maintained provider dispatcher', () => {
     expect(ask('callers', { symbol: 'absent' })).toMatchObject({ ok: false, value: { reasonCode: 'not_in_index' } });
   });
 
+  it.each([
+    ['extractorVersion', 'extractor_version'],
+    ['parserBundleVersion', 'parser_bundle_version'],
+    ['schemaVersion', 'schema_version'],
+  ])('a different %s makes a same-HEAD snapshot stale without indexing it', (field, reason) => {
+    const path = join(repoRoot, '.aify-graph/manifest.json');
+    const original = readFileSync(path, 'utf8');
+    try {
+      writeFileSync(path, JSON.stringify({ ...JSON.parse(original), [field]: field === 'schemaVersion' ? 1 : '0.0.0' }));
+      const before = bytes();
+      const result = ask('find', { symbol: 'target' });
+      if (field === 'schemaVersion') {
+        expect(result).toMatchObject({ ok: false, value: { reasonCode: 'index_schema_mismatch' } });
+        expect(result.problem).toContain('apg index');
+      } else {
+        expect(result.value).toMatchObject({ matched: 1, indexCommit: head, head, stale: true, staleBecause: [reason] });
+        expect(result.value.refresh).toContain('apg index');
+      }
+      expect(result.provenance.exhaustive).toBe(false);
+      expect(bytes()).toEqual(before);
+    } finally { writeFileSync(path, original); }
+    expect(ask('find', { symbol: 'target' }).value.stale).toBe(false);
+  });
+
   it.each(['find', 'callers'])('%s discloses stale snapshots and refuses unattested ones without changing bytes', (call) => {
     const before = bytes();
     const oldHead = head;

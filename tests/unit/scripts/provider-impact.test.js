@@ -1,0 +1,180 @@
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { basename, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import Ajv from 'ajv/dist/2020.js';
+import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
+import { openExistingDb } from '../../../mcp/stdio/storage/db.js';
+import { answerProviderRequest } from '../../../scripts/lib/provider-worker.mjs';
+
+const validate = new Ajv({ strict: false }).compile(JSON.parse(readFileSync(new URL('../../../docs/schemas/provider-answer.v1.schema.json', import.meta.url))));
+const root = mkdtempSync(join(tmpdir(), 'impact-'));
+const dbPath = join(root, '.aify-graph/graph.sqlite');
+const manifestPath = join(root, '.aify-graph/manifest.json');
+const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
+const file = path => ({ project: basename(root), kind: 'file', path, name: basename(path) });
+const method = parentClass => ({ ...file('views.js'), kind: 'method', name: 'render', parentClass });
+const change = (anchor, changeId = 'c') => ({ changeId, operation: 'modified', anchor });
+const watch = (anchor, watchId = 'w') => ({ watchId, anchor });
+let head, original, before;
+const request = patch => ({ expectedHead: head, watchRevision: 'rev', changes: [change(file('source.js'))], watches: [watch(file('caller.js'))], ...patch });
+async function ask(patch = {}) {
+  const out = await answerProviderRequest({ id: 'one', call: 'impact', repoRoot: root, args: request(patch) });
+  expect(out.provenance.exhaustive).toBe(false);
+  expect(validate(out), JSON.stringify(validate.errors)).toBe(true);
+  return out;
+}
+async function value(patch) {
+  const out = await ask(patch);
+  expect(out.ok, out.problem).toBe(true);
+  return out.value;
+}
+beforeAll(async () => {
+  const write = (p, s) => writeFileSync(join(root, p), s);
+  write('.gitignore', '.aify-graph/\n');
+  write('source.js', 'export function first() {}\nexport function leaf() { return 1; }\n');
+  write('bridge.js', "import { leaf } from './source.js';\nexport function middle() { return leaf(); }\n");
+  write('caller.js', "import { middle } from './bridge.js';\nexport function caller() { return middle(); }\n");
+  write('views.js', 'export class Header { render() {} }\nexport class Footer { render() {} }\n');
+  write('same.js', 'export function same() { return 1; }');
+  write('client.js', "import { same } from './same.js';\nexport function client() { return same(); }");
+  write('legacy.js', 'export function legacy() {}');
+  write('wide.js', 'export function seed() {}');
+  write('broken.js', 'export function broken( {\n');
+  write('base.js', 'export function base() {}');
+  write('other.js', 'export function other() {}');
+  write('check.test.js', 'export function check() {}');
+  git('init','-q'); git('add','-A'); git('-c','user.name=t','-c','user.email=t@t','commit','-qm','fixture');
+  head = git('rev-parse','HEAD');
+  const none = await ask();
+  expect(none.value?.reasonCode, none.problem).toBe('no_index');
+  expect(existsSync(join(root,'.aify-graph'))).toBe(false);
+  await ensureFresh({ repoRoot: root });
+  original = readFileSync(manifestPath);
+  // Deliberately plant a dispatch fork and test edge. The two-hop JavaScript calls are real extraction.
+  const db = openExistingDb(dbPath, { readonly: false });
+  try {
+    const id = name => db.get("SELECT id FROM nodes WHERE label = $name AND type='Function'", { name }).id;
+    // A prior extractor wrote no coverage field. A large file tests the seed budget, not fan-out.
+    db.run(`UPDATE nodes SET extra=json_remove(extra,'$.parseComplete') WHERE type='File' AND file_path='legacy.js'`);
+    db.run(`WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seq WHERE i<2100)
+      INSERT INTO nodes (id,type,label,file_path) SELECT 'wide-'||i,'Function','wide-'||i,'wide.js' FROM seq`);
+    function edge(from, to, relation) {
+      db.run("INSERT INTO edges (from_id,to_id,relation,confidence,provenance) VALUES ($from,$to,$relation,1,'INFERRED')", { from: id(from), to: id(to), relation });
+    }
+    edge('base','leaf','OVERRIDDEN_BY'); edge('base','other','OVERRIDDEN_BY'); edge('check','leaf','TESTS');
+  } finally { db.close(); }
+  before = readFileSync(dbPath);
+});
+afterAll(() => rmSync(root, { force: true, recursive: true }));
+
+it('seeds beyond the first symbol, joins file watches and preserves step orientation without writing', async () => {
+  const out = await value({ watches: ['source.js','caller.js','check.test.js','other.js'].map(p => watch(file(p),p)) });
+  expect(out).toMatchObject({ head, indexCommit: head, generation: JSON.parse(original).generation, watchRevision: 'rev', status:'bounded', stale:false });
+  expect(out.reached.map(h => h.watchId).sort()).toEqual(['caller.js','check.test.js','source.js']);
+  const [literal,caller,test] = ['source.js','caller.js','check.test.js'].map(p => out.reached.find(h => h.watchId === p));
+  expect(literal.nodes).toHaveLength(1); expect(literal.steps).toEqual([]);
+  expect(caller.nodes.map(n => n.name)).toEqual(['leaf','middle','caller']);
+  expect(caller.steps).toHaveLength(2);
+  caller.steps.forEach((s,i) => expect(s).toMatchObject({ direction:'reverse', type:'CALLS', from:caller.nodes[i+1].id,to:caller.nodes[i].id }));
+  expect(test.steps[0].type).toBe('TESTS');
+  expect(readFileSync(dbPath).equals(before)).toBe(true);
+  expect(readFileSync(manifestPath).equals(original)).toBe(true);
+});
+it('crosses an override to the caller but never climbs and descends into a sibling', async () => {
+  const out = await value({ changes:[change(file('base.js'))] });
+  expect(out.reached[0].steps.map(s => [s.direction,s.type])).toEqual([['forward','OVERRIDDEN_BY'],['reverse','CALLS'],['reverse','CALLS']]);
+  expect(out.reached[0].steps[0].provenance).toBe('INFERRED');
+});
+it('preserves a real module-targeted call without inventing a function edge', async () => {
+  const out = await value({changes:[change(file('same.js'))], watches:[watch(file('client.js'))]});
+  expect(out.reached).toHaveLength(1);
+  expect(out.reached[0].nodes.map(n=>n.kind)).toEqual(['Module','Function']);
+});
+it('does not lose attribution when two changes converge', async () => {
+  const out = await value({ changes:[change(file('source.js')),change(file('bridge.js'),'m')] });
+  expect(out.reached.map(h => [h.changeId,h.steps.length]).sort()).toEqual([['c',2],['m',1]]);
+});
+it('uses parent and qualified name together on both sides, never a labels-only fallback', async () => {
+  const selected = method('Header');
+  const one = await value({ changes:[change(selected)], watches:[watch(selected),watch(method('Footer'),'other')] });
+  expect(one.reached.map(h => h.watchId)).toEqual(['w']);
+  const qname = one.reached[0].nodes[0].qname;
+  expect(qname).toContain('Header');
+  const out = await value({ changes:[change({...selected,qname})], watches:[watch({...selected,qname}),watch({...method('Footer'),qname},'wrong'),watch({...selected,parentClass:undefined,kind:'symbol'},'amb'),watch({...selected,scope:'future'},'new')] });
+  expect(out.status).toBe('partial'); expect(out.reached.map(h => h.watchId)).toEqual(['w']);
+  expect(out.unresolved).toEqual(expect.arrayContaining([{side:'watch',id:'amb',reason:'ambiguous'},{side:'watch',id:'wrong',reason:'missing'},{side:'watch',id:'new',reason:'unsupported'}]));
+});
+it('reports deleted, renamed, missing coverage and failed parses, never inferring prior reach', async () => {
+  const out = await value({changes:[{...change(file('source.js')),operation:'deleted'},{...change(file('source.js'),'r'),operation:'renamed',from:file('old.js')}],watches:[watch(file('broken.js')),watch(file('absent.js'),'missing'),watch(file('caller.js'),'reachable')]});
+  expect(out.reached).toEqual([]); expect(out.status).toBe('partial');
+  expect(out.unresolved).toEqual(expect.arrayContaining([{side:'change',id:'r',reason:'renamed'},{side:'change',id:'c',reason:'deleted'},{side:'watch',id:'w',reason:'unsupported'},{side:'watch',id:'missing',reason:'unsupported'}]));
+});
+it.each(['missing from','unsafe from','unexpected from','wrong project','wrong head','duplicate','unsafe watch','oversize','empty'])('refuses %s', async which => {
+  const args=request(); const c=args.changes[0];
+  if(which==='missing from') c.operation='renamed';
+  if(which==='unsafe from') Object.assign(c,{operation:'renamed',from:file('../x')});
+  if(which==='unexpected from') c.from=file('x');
+  if(which==='wrong project') c.anchor.project='foreign';
+  if(which==='wrong head') args.expectedHead='b'.repeat(40);
+  if(which==='duplicate') args.watches.push(watch(file('source.js')));
+  if(which==='unsafe watch') args.watches[0].anchor=file('../outside.js');
+  if(which==='oversize') args.watches=Array.from({length:1001},(_,i)=>watch(file('caller.js'),String(i)));
+  if(which==='empty') args.changes=[];
+  const out=await ask(args);expect(out.ok).toBe(false);expect(out.value.reasonCode).toBe(which==='wrong head'?'head_mismatch':'invalid_request');
+});
+it('does not trust legacy File rows that lack a parse witness', async () => {
+  const out = await value({changes:[change(file('legacy.js'))], watches:[watch(file('legacy.js'))]});
+  expect(out.reached).toEqual([]);
+  expect(out.unresolved).toEqual([{side:'watch',id:'w',reason:'unsupported'},{side:'change',id:'c',reason:'unsupported'}]);
+});
+it('charges the file fan-out against the visit budget', async () => {
+  const out = await value({changes:[change(file('wide.js'))], watches:[watch(file('wide.js'))]});
+  expect(out.reached).toHaveLength(1);
+  expect(out).toMatchObject({status:'partial',truncated:true,cutBy:['visitedNodes']});
+});
+it.each(['changeId','watchId'])('does not admit a %s too long to echo',async key=>{
+  const args = request();
+  const item = key === 'changeId' ? args.changes[0] : args.watches[0];
+  item[key]='x'.repeat(256);
+  expect((await value(args)).reached[0][key]).toBe(item[key]);
+  item[key]+='x';
+  expect(await ask(args)).toMatchObject({ok:false,value:{reasonCode:'invalid_request'}});
+});
+it('bounds wire bytes even for large multibyte ids', async () => {
+  const out = await ask({watches:Array.from({length:500},(_,i)=>watch(file('absent.js'),'猫'.repeat(250)+i))});
+  expect(out.value).toMatchObject({status:'partial',truncated:true,cutBy:['bytes']});
+  expect(Buffer.byteLength(JSON.stringify(out))).toBeLessThanOrEqual(out.value.limits.bytes);
+});
+it('reports a real result cap rather than a bounded miss',async()=>{
+  const out=await value({watches:Array.from({length:1000},(_,i)=>watch(file('caller.js'),String(i)))});
+  expect(out).toMatchObject({status:'partial',truncated:true,cutBy:['paths']}); expect(out.reached).toHaveLength(out.limits.paths);
+});
+it.each(['commit','dirtyFiles','generation','extractorVersion','parserBundleVersion'])('refuses or withholds links for drift in %s',async key=>{
+  const manifest=JSON.parse(original);
+  manifest[key]={commit:'f'.repeat(40),dirtyFiles:['source.js'],generation:manifest.generation+1,extractorVersion:'0.8.0',parserBundleVersion:'old'}[key];
+  writeFileSync(manifestPath,JSON.stringify(manifest));
+  try {
+    if(key==='generation')expect((await ask()).value.reasonCode).toBe('index_not_attested');
+    else expect(await value()).toMatchObject({stale:true,status:'unknown',reached:[]});
+  } finally { writeFileSync(manifestPath,original); }
+});
+
+it('does not preserve successful parse evidence across a broken body with identical declarations', async () => {
+  const path = 'other.js';
+  const advance = async source => {
+    writeFileSync(join(root,path),source);
+    git('add',path); git('-c','user.name=t','-c','user.email=t@t','commit','-qm','coverage transition');
+    head = git('rev-parse','HEAD');
+    await ensureFresh({ repoRoot: root });
+    return value({changes:[change(file(path))], watches:[watch(file(path))]});
+  };
+  const good = await advance('export function other() { const n = 2; }');
+  expect(good.reached).toHaveLength(1);
+  const broken = await advance('export function other() { const n = ; }');
+  const repaired = await advance('export function other() { const n = 1; }');
+  expect(broken.reached).toEqual([]);
+  expect(broken.unresolved).toContainEqual({side:'watch',id:'w',reason:'unsupported'});
+  expect(repaired.reached).toHaveLength(1);
+});

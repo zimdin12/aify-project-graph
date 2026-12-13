@@ -197,6 +197,38 @@ describe('a brief is published only if it describes one graph', () => {
   });
 });
 
+describe('a refused publication cannot be reported as a successful refresh', () => {
+  it('apg index fails with the reason and leaves the previous briefs intact', async () => {
+    const { runIndexCmd } = await import('../../../scripts/lib/apg-index.mjs');
+    const lines = [];
+    const run = () => runIndexCmd([repo], { print: line => lines.push(line) });
+    expect(await run()).toBe(0);
+    const before = snapshotArtifacts();
+    expect(Object.keys(before)).toHaveLength(ARTIFACTS.length);
+    lines.length = 0;
+    commitInto = repo;
+    straddlesRemaining = 2;
+    const exit = await run();
+    expect(straddlesRemaining).toBe(0);
+    expect(snapshotArtifacts()).toEqual(before);
+    expect(exit, lines.join('\n')).toBe(1);
+    expect(lines.join('\n')).toContain('Nothing was written');
+  });
+
+  it('the standalone brief command also rejects a discarded assembly', async () => {
+    const argv = process.argv;
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      process.argv = [process.execPath, 'graph-brief.mjs', repo];
+      commitInto = repo;
+      straddlesRemaining = 2;
+      await expect(import('../../../scripts/graph-brief.mjs')).rejects.toThrow('Nothing was written');
+      expect(straddlesRemaining).toBe(0);
+      expect(snapshotArtifacts()).toEqual({});
+    } finally { process.argv = argv; log.mockRestore(); }
+  });
+});
+
 // ⛔ THE RECEIPT HAS TO REACH THE READER, OR IT IS COMPUTED AND DISCARDED AGAIN.
 //
 // generateBrief's refusal lands in `result.artifacts.briefs`, which is true and invisible: a reader

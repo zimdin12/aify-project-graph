@@ -2,7 +2,7 @@
 // CLI: generate brief.md / brief.agent.md / brief.json for a repo whose
 // graph is already built. Intended for index-time hook and manual runs.
 import { resolve } from 'node:path';
-import { generateBrief } from '../mcp/stdio/brief/generator.js';
+import { publishBrief } from './lib/refresh-graph.mjs';
 import { writeUnresolvedCategorization } from '../mcp/stdio/freshness/unresolved-categorization.js';
 
 const [, , repoRootArg] = process.argv;
@@ -11,7 +11,7 @@ if (!repoRootArg) {
   process.exit(2);
 }
 const repoRoot = resolve(repoRootArg);
-const stats = generateBrief({ repoRoot });
+const stats = publishBrief(repoRoot);
 let unresolvedCategorization = null;
 try {
   unresolvedCategorization = await writeUnresolvedCategorization({ repoRoot });

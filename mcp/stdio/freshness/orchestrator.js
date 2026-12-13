@@ -46,9 +46,9 @@ import {
 import { fileStructuralFingerprint } from '../ingest/fingerprint.js';
 import { countTrustRelevantDirtyEdges } from './unresolved-metrics.js';
 import { withWriteLock } from './lock.js';
-import { getLanguageConfig } from '../ingest/languages/index.js';
+import { getLanguageConfig, hasLanguageConfig } from '../ingest/languages/index.js';
 import { extractFile } from '../ingest/extractors/generic.js';
-import { sweepFilesystem } from '../ingest/sweep.js';
+import { sweepFileKind, sweepFilesystem } from '../ingest/sweep.js';
 import {
   IGNORED_DIRS,
   isIgnoredDirName,
@@ -120,7 +120,8 @@ import { writeDocLinkMissSidecar } from './doc-link-miss-sidecar.js';
 // 0.8.0 — C++ (#25, #26): an in-class constructor or destructor declaration is a node, and a call to a method declared
 // in its class and defined out of it binds to the definition instead of External. C++ ids are added, none changed
 // (tests/fixtures/ingest/non-rust-node-ids.json `changes`). Unchanged C++ files must re-extract, so this forces the rebuild.
-export const EXTRACTOR_VERSION = '0.8.0';
+// 0.9.0: impact requires per-file parse coverage, including unchanged files in older indexes.
+export const EXTRACTOR_VERSION = '0.9.0';
 export const PARSER_BUNDLE_VERSION = '2026.04.16';
 // Plugin-emitted node types that the per-file extraction loop must NOT reap.
 // They're attributed to non-source files (a Route to routes/web.php, a
@@ -183,6 +184,15 @@ export function salvageableFiles(collectionFiles, changedFiles) {
 }
 
 const NEWLINE_RE = new RegExp(String.fromCharCode(92) + 'r?' + String.fromCharCode(92) + 'n');
+
+// A readable generation can still predate the extraction rules. Readers disclose the same
+// differences that require a full rebuild here, without running a refresh themselves.
+export function indexVersionDrift(manifest) {
+  const reasons = [];
+  if ((manifest.extractorVersion ?? '0.0.0') !== EXTRACTOR_VERSION) reasons.push('extractor_version');
+  if ((manifest.parserBundleVersion ?? '0.0.0') !== PARSER_BUNDLE_VERSION) reasons.push('parser_bundle_version');
+  return { schemaMismatch: (manifest.schemaVersion ?? 1) !== SCHEMA_VERSION, reasons };
+}
 
 export async function ensureFresh({
   repoRoot: repoRootArg,
@@ -305,16 +315,8 @@ export async function ensureFresh({
 
     const db = openDb(join(graphDir, 'graph.sqlite'));
     try {
-      const schemaMismatch = (manifest.schemaVersion ?? 1) !== SCHEMA_VERSION;
-      // Audit 2026-06-12 (graphify 8401c50): the extractor + parser-grammar
-      // versions are written to the manifest but were never compared, so a
-      // shipped extractor/grammar fix never re-reached unchanged files without a
-      // manual force=true. Treat a version drift like a schema drift — force a
-      // clean full rebuild so corrected extraction applies across the repo. The
-      // manifest defaults these to '0.0.0' when absent, so pre-versioning graphs
-      // rebuild once on upgrade.
-      const toolingMismatch = (manifest.extractorVersion ?? '0.0.0') !== EXTRACTOR_VERSION
-        || (manifest.parserBundleVersion ?? '0.0.0') !== PARSER_BUNDLE_VERSION;
+      const { schemaMismatch, reasons } = indexVersionDrift(manifest);
+      const toolingMismatch = reasons.length > 0;
 
       // ⛔ PARTIAL RESUME IS DEAD, AND ITS PREMISE DIED WITH THE CHUNKED COMMITS.
       //
@@ -493,6 +495,15 @@ export async function ensureFresh({
         preservedFingerprints = storedFps;
       }
 
+      // A restore can clear git status without moving HEAD. Keep this build's dirty inputs
+      // for the next delta. A deleted source has no rows, and filesToProcess also includes
+      // unsupported files, so use the extractor and filesystem sweep's own path rules.
+      const selected = dirtyEntries.some(entry => entry.untracked)
+        ? new Set([...filesToProcess, ...cosmeticSkippedFiles]) : null;
+      const indexedDirty = dirtyEntries.filter(({ path, untracked }) =>
+        (!untracked || selected.has(path)) && !pathContainsIgnoredDir(path, effectiveIgnoredDirs)
+        && (hasLanguageConfig(path) || sweepFileKind(path))).map(entry => entry.path);
+
       // Noop path: if no files to process and not a full rebuild, return early.
       // This now also covers the all-cosmetic case: every changed file was a
       // body-only edit, so there is nothing to re-extract or re-resolve — we
@@ -504,7 +515,7 @@ export async function ensureFresh({
           indexed: true, commit, indexedAt: manifest.indexedAt,
           schemaVersion: SCHEMA_VERSION, extractorVersion: EXTRACTOR_VERSION,
           parserBundleVersion: PARSER_BUNDLE_VERSION,
-          dirtyFiles: [],
+          dirtyFiles: indexedDirty,
           // Prefer authoritative dirtyEdgeCount (unchanged by the 500-row
           // manifest sample cap); fall back to sample length for older
           // graphs written before dirtyEdgeCount existed.
@@ -518,10 +529,10 @@ export async function ensureFresh({
         // Commit may advance on a pure body-edit (HEAD moved). Refresh the
         // manifest commit so we don't re-diff the same range next call, but
         // leave node/edge state and fingerprints untouched.
-        if (commit && manifest.commit !== commit) {
-          await writeManifest(graphDir, { ...manifest, commit, status: 'ok' });
+        if ((commit && manifest.commit !== commit) || JSON.stringify(manifest.dirtyFiles) !== JSON.stringify(indexedDirty)) {
+          await writeManifest(graphDir, { ...manifest, commit, dirtyFiles: indexedDirty, status: 'ok' });
         }
-        freshCache.set(repoRoot, { ts: Date.now(), commit: commit ?? undefined, result: noopResult });
+        if (!indexedDirty.length) freshCache.set(repoRoot, { ts: Date.now(), commit: commit ?? undefined, result: noopResult });
         return noopResult;
       }
 
@@ -1010,7 +1021,7 @@ export async function ensureFresh({
         schemaVersion: SCHEMA_VERSION,
         extractorVersion: EXTRACTOR_VERSION,
         parserBundleVersion: PARSER_BUNDLE_VERSION,
-        dirtyFiles: [],
+        dirtyFiles: indexedDirty,
         // Manifest keeps a 500-row SAMPLE for breakdown queries (status/health).
         // ⚠ THE FULL AUTHORITATIVE LIST IS IN THE unresolved_refs TABLE, published by the same
         // commit as the graph. This comment used to say "the sidecar below" and there is no
@@ -1133,6 +1144,8 @@ export async function ensureFresh({
       // ⭐ THE ONLY MOMENT THE NEW GRAPH BECOMES VISIBLE. Everything above was unpublished, so a
       // reader saw the complete previous graph the whole time rather than a torn one.
       rebuildTxn.commit();
+      // A force build bypasses the cache but can replace the graph at the very same HEAD.
+      freshCache.delete(repoRoot);
 
       if (pendingDocLinkMisses !== null) await writeDocLinkMissSidecar(graphDir, pendingDocLinkMisses);
       // ⚠ THE MANIFEST IS WRITTEN LAST AND NAMES THE GENERATION THAT COMMITTED.
@@ -1149,7 +1162,7 @@ export async function ensureFresh({
         schemaVersion: SCHEMA_VERSION,
         extractorVersion: EXTRACTOR_VERSION,
         parserBundleVersion: PARSER_BUNDLE_VERSION,
-        dirtyFiles: [],
+        dirtyFiles: indexedDirty,
         dirtyEdgeCount: resolved.unresolved.length,
         trustDirtyEdgeCount,
         unresolvedEdges: resolved.unresolved.length,
@@ -1275,7 +1288,8 @@ async function classifyChangedFile({ db, repoRoot, relPath, storedFp }) {
 
   // The file must already be in the graph for a cosmetic skip to preserve
   // anything; if it isn't (somehow), re-extract it.
-  if (getNodesByFile(db, relPath).length === 0) return 'structural';
+  const priorFile = getNodesByFile(db, relPath).find(node => node.type === 'File');
+  if (!priorFile) return 'structural';
 
   let fileStat;
   try {
@@ -1299,6 +1313,10 @@ async function classifyChangedFile({ db, repoRoot, relPath, storedFp }) {
     return 'structural';
   }
 
+  // Coverage can change while every declaration and call stays identical. Keep it out of
+  // the public stamp fingerprint, but never carry parse evidence across that transition.
+  const currentFile = extracted.nodes.find(node => node.type === 'File');
+  if (currentFile?.extra?.parseComplete !== JSON.parse(priorFile.extra ?? '{}')?.parseComplete) return 'structural';
   const freshFp = fileStructuralFingerprint(extracted);
   return freshFp === storedFp ? 'cosmetic' : 'structural';
 }

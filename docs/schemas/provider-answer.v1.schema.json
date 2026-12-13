@@ -9,7 +9,7 @@
       "required": ["ok", "value", "provenance"],
       "properties": {
         "ok": { "const": true },
-        "value": { "oneOf": [{ "$ref": "#/$defs/subgraph" }, { "$ref": "#/$defs/resolve" }, { "$ref": "#/$defs/stamp" }, { "$ref": "#/$defs/find" }, { "$ref": "#/$defs/callers" }, { "$ref": "#/$defs/references" }, { "$ref": "#/$defs/definitions" }] },
+        "value": { "oneOf": [{ "$ref": "#/$defs/subgraph" }, { "$ref": "#/$defs/resolve" }, { "$ref": "#/$defs/stamp" }, { "$ref": "#/$defs/find" }, { "$ref": "#/$defs/callers" }, { "$ref": "#/$defs/references" }, { "$ref": "#/$defs/definitions" }, { "$ref": "#/$defs/impact" }] },
         "provenance": { "$ref": "#/$defs/provenance" }
       }
     },
@@ -43,6 +43,336 @@
         "formatVersion": { "$ref": "#/$defs/formatVersion" },
         "indexCommit": { "type": ["string", "null"] }, "head": { "type": "string", "minLength": 1 },
         "stale": { "type": "boolean" }, "staleBecause": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "impact": {
+      "type": "object",
+      "description": "Context only. Use existing refusal envelope for no_index, incompatible schema, unattested generation or head mismatch. Stale data is unknown, no positive links. Never post marks, confirm baselines or infer unaffected. Dashboard must recheck head, generation, watchRevision and membership before using results.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/snapshot"
+        }
+      ],
+      "required": [
+        "watchRevision",
+        "generation",
+        "status",
+        "reached",
+        "unresolved",
+        "truncated",
+        "cutBy",
+        "limits"
+      ],
+      "properties": {
+        "watchRevision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "generation": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "status": {
+          "enum": [
+            "bounded",
+            "partial",
+            "unknown"
+          ]
+        },
+        "reached": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "changeId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "watchId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "nodes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/graphNode"
+                },
+                "maxItems": 4,
+                "minItems": 1
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/subgraph/properties/edges/items"
+                    }
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "direction": {
+                      "enum": [
+                        "forward",
+                        "reverse"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "direction"
+                  ]
+                },
+                "maxItems": 3,
+                "minItems": 0
+              }
+            },
+            "required": [
+              "changeId",
+              "watchId",
+              "nodes",
+              "steps"
+            ],
+            "additionalProperties": false,
+            "oneOf": [
+              {
+                "properties": {
+                  "nodes": {
+                    "minItems": 1,
+                    "maxItems": 1
+                  },
+                  "steps": {
+                    "minItems": 0,
+                    "maxItems": 0
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "nodes": {
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "steps": {
+                    "minItems": 1,
+                    "maxItems": 1
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "nodes": {
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  "steps": {
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "nodes": {
+                    "minItems": 4,
+                    "maxItems": 4
+                  },
+                  "steps": {
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                }
+              }
+            ],
+            "description": "One shortest witness per (changeId,watchId); nodes in traversal order. from/to retain stored orientation. No hop for a literal match. A path is possible impact, never proof of a change to an anchor."
+          },
+          "maxItems": 1000,
+          "minItems": 0
+        },
+        "unresolved": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "side": {
+                "enum": [
+                  "change",
+                  "watch"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "reason": {
+                "enum": [
+                  "missing",
+                  "ambiguous",
+                  "deleted",
+                  "renamed",
+                  "unsupported"
+                ]
+              }
+            },
+            "required": [
+              "side",
+              "id",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 1256,
+          "minItems": 0
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "cutBy": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "depth",
+              "visitedNodes",
+              "examinedEdges",
+              "paths",
+              "bytes"
+            ]
+          },
+          "maxItems": 5,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "depth": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3
+            },
+            "visitedNodes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "examinedEdges": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "paths": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "depth",
+            "visitedNodes",
+            "examinedEdges",
+            "paths",
+            "bytes"
+          ],
+          "additionalProperties": false
+        },
+        "refresh": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "status": {
+              "const": "bounded"
+            },
+            "stale": {
+              "const": false
+            },
+            "staleBecause": {
+              "maxItems": 0
+            },
+            "truncated": {
+              "const": false
+            },
+            "unresolved": {
+              "maxItems": 0
+            }
+          }
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "partial"
+            },
+            "stale": {
+              "const": false
+            },
+            "staleBecause": {
+              "maxItems": 0
+            }
+          },
+          "anyOf": [
+            {
+              "properties": {
+                "truncated": {
+                  "const": true
+                }
+              }
+            },
+            {
+              "properties": {
+                "unresolved": {
+                  "minItems": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "properties": {
+            "status": {
+              "const": "unknown"
+            },
+            "stale": {
+              "const": true
+            },
+            "staleBecause": {
+              "minItems": 1
+            },
+            "reached": {
+              "maxItems": 0
+            }
+          }
+        }
+      ],
+      "if": {
+        "properties": {
+          "truncated": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cutBy": {
+            "minItems": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "cutBy": {
+            "maxItems": 0
+          }
+        }
       }
     },
     "graphNode": { "$ref": "#/$defs/subgraph/properties/nodes/items" },
