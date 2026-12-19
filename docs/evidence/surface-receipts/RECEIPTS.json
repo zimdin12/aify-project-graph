@@ -1,7 +1,7 @@
 {
-  "takenAt": "2026-08-31T23:37:55.211Z",
-  "repoHead": "946bdeeb1912e5ed77e349d06bcc44344f05af26",
-  "node": "v22.20.0",
+  "takenAt": "2026-12-19T22:08:54.215Z",
+  "repoHead": "efc23062b6ce390282df5bffe0b66e4bcc81aee4",
+  "node": "v22.23.4",
   "platform": "win32",
   "profiles": [
     {
@@ -16,11 +16,11 @@
         "graph_pull"
       ],
       "serverEmittedBytes": {
-        "toolsListResult": 11771,
-        "instructions": 13880,
-        "toolsListPlusInstructions": 25651
+        "toolsListResult": 11762,
+        "instructions": 5424,
+        "toolsListPlusInstructions": 17186
       },
-      "schemaShareOfToolsList": 0.58,
+      "schemaShareOfToolsList": 0.5804,
       "perTool": [
         {
           "name": "graph_packet",
@@ -36,15 +36,15 @@
         },
         {
           "name": "graph_consequences",
-          "descriptionBytes": 786,
+          "descriptionBytes": 801,
           "inputSchemaBytes": 1180,
-          "totalBytes": 2067
+          "totalBytes": 2082
         },
         {
           "name": "graph_health",
-          "descriptionBytes": 867,
+          "descriptionBytes": 845,
           "inputSchemaBytes": 224,
-          "totalBytes": 1185
+          "totalBytes": 1161
         },
         {
           "name": "graph_change_plan",
@@ -99,11 +99,11 @@
         "graph_pull"
       ],
       "serverEmittedBytes": {
-        "toolsListResult": 25539,
-        "instructions": 13880,
-        "toolsListPlusInstructions": 39419
+        "toolsListResult": 25809,
+        "instructions": 5424,
+        "toolsListPlusInstructions": 31233
       },
-      "schemaShareOfToolsList": 0.6969,
+      "schemaShareOfToolsList": 0.6896,
       "perTool": [
         {
           "name": "graph_packet",
@@ -143,9 +143,9 @@
         },
         {
           "name": "graph_consequences",
-          "descriptionBytes": 481,
+          "descriptionBytes": 496,
           "inputSchemaBytes": 1180,
-          "totalBytes": 1760
+          "totalBytes": 1775
         },
         {
           "name": "graph_whereis",
@@ -166,6 +166,12 @@
           "totalBytes": 1481
         },
         {
+          "name": "graph_dashboard",
+          "descriptionBytes": 335,
+          "inputSchemaBytes": 786,
+          "totalBytes": 1215
+        },
+        {
           "name": "graph_impact",
           "descriptionBytes": 133,
           "inputSchemaBytes": 949,
@@ -184,16 +190,10 @@
           "totalBytes": 974
         },
         {
-          "name": "graph_dashboard",
-          "descriptionBytes": 56,
-          "inputSchemaBytes": 786,
-          "totalBytes": 936
-        },
-        {
           "name": "graph_health",
-          "descriptionBytes": 440,
+          "descriptionBytes": 418,
           "inputSchemaBytes": 224,
-          "totalBytes": 758
+          "totalBytes": 734
         },
         {
           "name": "graph_index",
@@ -237,11 +237,11 @@
         "graph_collect_code_intel"
       ],
       "serverEmittedBytes": {
-        "toolsListResult": 22158,
-        "instructions": 13880,
-        "toolsListPlusInstructions": 36038
+        "toolsListResult": 22134,
+        "instructions": 5424,
+        "toolsListPlusInstructions": 27558
       },
-      "schemaShareOfToolsList": 0.6052,
+      "schemaShareOfToolsList": 0.6059,
       "perTool": [
         {
           "name": "graph_packet",
@@ -299,9 +299,9 @@
         },
         {
           "name": "graph_health",
-          "descriptionBytes": 867,
+          "descriptionBytes": 845,
           "inputSchemaBytes": 224,
-          "totalBytes": 1185
+          "totalBytes": 1161
         },
         {
           "name": "code_intel_symbols",
@@ -366,11 +366,11 @@
         "graph_find"
       ],
       "serverEmittedBytes": {
-        "toolsListResult": 45754,
-        "instructions": 13880,
-        "toolsListPlusInstructions": 59634
+        "toolsListResult": 46122,
+        "instructions": 5424,
+        "toolsListPlusInstructions": 51546
       },
-      "schemaShareOfToolsList": 0.7065,
+      "schemaShareOfToolsList": 0.703,
       "perTool": [
         {
           "name": "graph_packet",
@@ -403,16 +403,16 @@
           "totalBytes": 2143
         },
         {
+          "name": "graph_explain_diff",
+          "descriptionBytes": 357,
+          "inputSchemaBytes": 1611,
+          "totalBytes": 2065
+        },
+        {
           "name": "code_intel_definitions",
           "descriptionBytes": 793,
           "inputSchemaBytes": 1142,
           "totalBytes": 2037
-        },
-        {
-          "name": "graph_explain_diff",
-          "descriptionBytes": 357,
-          "inputSchemaBytes": 1513,
-          "totalBytes": 1967
         },
         {
           "name": "graph_census",
@@ -422,9 +422,9 @@
         },
         {
           "name": "graph_consequences",
-          "descriptionBytes": 481,
+          "descriptionBytes": 496,
           "inputSchemaBytes": 1180,
-          "totalBytes": 1760
+          "totalBytes": 1775
         },
         {
           "name": "code_intel_diagnostics",
@@ -481,6 +481,12 @@
           "totalBytes": 1245
         },
         {
+          "name": "graph_dashboard",
+          "descriptionBytes": 335,
+          "inputSchemaBytes": 786,
+          "totalBytes": 1215
+        },
+        {
           "name": "graph_neighbors",
           "descriptionBytes": 60,
           "inputSchemaBytes": 1054,
@@ -535,12 +541,6 @@
           "totalBytes": 974
         },
         {
-          "name": "graph_dashboard",
-          "descriptionBytes": 56,
-          "inputSchemaBytes": 786,
-          "totalBytes": 936
-        },
-        {
           "name": "code_intel_symbols",
           "descriptionBytes": 159,
           "inputSchemaBytes": 510,
@@ -548,9 +548,9 @@
         },
         {
           "name": "graph_health",
-          "descriptionBytes": 440,
+          "descriptionBytes": 418,
           "inputSchemaBytes": 224,
-          "totalBytes": 758
+          "totalBytes": 734
         },
         {
           "name": "graph_callees",

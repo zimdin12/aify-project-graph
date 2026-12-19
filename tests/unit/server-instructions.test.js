@@ -19,7 +19,11 @@ describe('SERVER_INSTRUCTIONS front door', () => {
     expect(SERVER_INSTRUCTIONS).toMatch(/graph_index|APG_AUTO_REINDEX/);
     expect(SERVER_INSTRUCTIONS).toMatch(/not proof a symbol|stale .*not.*proof/i);
   });
-  it('stays tight (<= ~84 lines) so it fits the system prompt budget', () => {
-    expect(SERVER_INSTRUCTIONS.split('\n').length).toBeLessThanOrEqual(84);
+  // ⛔ The cap is in BYTES. It used to count lines (<= 84), and the 14.3 KB text it guarded passed
+  // that cap easily, because its lines were long: a line count cannot see the cost every session
+  // pays. Cut to ~3.4 KB on 2026-12-19 (the replaced text is docs/server-instructions-long-form.md).
+  // Raising this number is a decision about every session's budget: name what the addition replaces.
+  it('stays within 4096 bytes, the always-loaded budget every session pays', () => {
+    expect(Buffer.byteLength(SERVER_INSTRUCTIONS, 'utf8')).toBeLessThanOrEqual(4096);
   });
 });
