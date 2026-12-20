@@ -8,6 +8,7 @@ import path from 'node:path';
 import { stopAllDashboards } from './query/verbs/dashboard.js';
 import { checkRequestSize, MAX_MCP_LINE_BYTES } from './security/request-size.js';
 import { findSensitivePathArg } from './security/sensitive-paths.js';
+import { dropEmptyOptionalArgs } from './tools/drop-empty-optional.js';
 import { SERVER_INSTRUCTIONS } from './server-instructions.js';
 import { buildSessionSeed } from './session-seed.js';
 
@@ -567,7 +568,7 @@ rl.on('line', async (line) => {
     // Guard against missing/non-object params — avoids unhandled rejection
     // when a malformed client sends tools/call without params. Found in
     // 2026-04-20 round-2 audit.
-    const { name, arguments: args } = req.params || {};
+    const { name, arguments: rawArgs } = req.params || {};
     if (!name) {
       send({ jsonrpc: '2.0', id: req.id, error: { code: -32602, message: 'Invalid params: missing tool name' } });
       return;
@@ -577,6 +578,9 @@ rl.on('line', async (line) => {
       send({ jsonrpc: '2.0', id: req.id, error: { code: -32601, message: `unknown tool: ${name}` } });
       return;
     }
+    // An optional field holding "", 0, [] or {} is treated as left out, before anything below reads it
+    // (the numeric clamps included). See tools/drop-empty-optional.js for why.
+    const args = dropEmptyOptionalArgs(rawArgs, tool.schema);
 
 
     // Plan #21 — sensitive-path gate. Refuse tool calls whose path-

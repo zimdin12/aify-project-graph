@@ -87,11 +87,11 @@ export const TOOLS = [
   {
     name: 'graph_watch',
     handler: graphWatch,
-    description: 'Native file watcher (FSEvents/inotify/ReadDirectoryChangesW) with debounced auto-reindex. enable=true starts; enable=false stops; omit to read current state. Edits coalesce into one trailing graph_index() call per debounce window (default 1500ms). WSL /mnt/* disabled by default. Returns {status, reason, running, debounceMs, lastRunAt, lastError, eventsQueued}. Explicit verb only — no auto-enable.',
+    description: 'Native file watcher (FSEvents/inotify/ReadDirectoryChangesW) with debounced auto-reindex. action "start" starts, "stop" stops, "status" (the default) reads current state. Edits coalesce into one trailing graph_index() call per debounce window (default 1500ms). WSL /mnt/* disabled by default. Returns {status, reason, running, debounceMs, lastRunAt, lastError, eventsQueued}. Explicit verb only — no auto-enable.',
     schema: {
       type: 'object',
       properties: {
-        enable: { type: 'boolean', description: 'true to start, false to stop, omit to read current state.' },
+        action: { type: 'string', enum: ['status', 'start', 'stop'], description: 'status (the default) reads the current state; start starts a watcher; stop stops it.' },
         debounceMs: { type: 'integer', minimum: 0, maximum: 30000, description: 'Override the default 1500ms debounce window for coalescing burst events into a single reindex.' },
       },
       additionalProperties: false,

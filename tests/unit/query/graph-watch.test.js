@@ -1,7 +1,7 @@
 // Plan #18 A tests: graph_watch verb.
-// Covers enable/disable lifecycle, debounced re-index, coalesced trailing
+// Covers start/stop lifecycle, debounced re-index, coalesced trailing
 // run on burst-during-indexing, return-shape (status/running/debounceMs/
-// lastRunAt/lastError/eventsQueued), idempotent enable.
+// lastRunAt/lastError/eventsQueued), idempotent start.
 //
 // graphIndex() is mocked via vi.mock — these tests verify the verb's
 // orchestration logic, not the indexing itself.
@@ -41,15 +41,15 @@ afterEach(() => {
 });
 
 describe('graph_watch — lifecycle', () => {
-  it('omitted enable returns stopped status', async () => {
+  it('omitted action returns stopped status', async () => {
     const r = await graphWatch({ repoRoot: tmpRepo() });
     expect(r.status).toBe('stopped');
     expect(r.running).toBe(false);
   });
 
-  it('enable=true starts the watcher and returns running shape', async () => {
+  it('action=start starts the watcher and returns running shape', async () => {
     const repo = tmpRepo();
-    const r = await graphWatch({ enable: true, repoRoot: repo });
+    const r = await graphWatch({ action: 'start', repoRoot: repo });
     expect(r.status === 'running' || r.status === 'unsupported' || r.status === 'disabled').toBe(true);
     if (r.status === 'running') {
       expect(r.running).toBe(true);
@@ -58,20 +58,20 @@ describe('graph_watch — lifecycle', () => {
     }
   });
 
-  it('enable=false stops the watcher and is idempotent', async () => {
+  it('action=stop stops the watcher and is idempotent', async () => {
     const repo = tmpRepo();
-    await graphWatch({ enable: true, repoRoot: repo });
-    const r = await graphWatch({ enable: false, repoRoot: repo });
+    await graphWatch({ action: 'start', repoRoot: repo });
+    const r = await graphWatch({ action: 'stop', repoRoot: repo });
     expect(r.status).toBe('stopped');
-    const r2 = await graphWatch({ enable: false, repoRoot: repo });
+    const r2 = await graphWatch({ action: 'stop', repoRoot: repo });
     expect(r2.status).toBe('stopped');
   });
 
-  it('enable=true on an already-running watcher is idempotent', async () => {
+  it('action=start on an already-running watcher is idempotent', async () => {
     const repo = tmpRepo();
-    const first = await graphWatch({ enable: true, repoRoot: repo });
+    const first = await graphWatch({ action: 'start', repoRoot: repo });
     if (first.status !== 'running') return; // platform doesn't support fs.watch
-    const second = await graphWatch({ enable: true, repoRoot: repo });
+    const second = await graphWatch({ action: 'start', repoRoot: repo });
     expect(second.status).toBe('running');
   });
 });
@@ -79,7 +79,7 @@ describe('graph_watch — lifecycle', () => {
 describe('graph_watch — return shape', () => {
   it('exposes the senior-dev-required fields', async () => {
     const repo = tmpRepo();
-    const r = await graphWatch({ enable: true, repoRoot: repo, debounceMs: 200 });
+    const r = await graphWatch({ action: 'start', repoRoot: repo, debounceMs: 200 });
     // Required fields per dev's revision
     for (const field of ['status', 'reason', 'running', 'debounceMs', 'lastRunAt', 'lastError', 'eventsQueued']) {
       expect(field in r).toBe(true);
@@ -93,7 +93,7 @@ describe('graph_watch — return shape', () => {
 describe('graph_watch — debounced re-index', () => {
   it('a burst of file writes triggers exactly one graphIndex call within the debounce window', async () => {
     const repo = tmpRepo();
-    const r = await graphWatch({ enable: true, repoRoot: repo, debounceMs: 150 });
+    const r = await graphWatch({ action: 'start', repoRoot: repo, debounceMs: 150 });
     if (r.status !== 'running') return; // platform doesn't support fs.watch
 
     // Burst 5 writes; they should coalesce into 1 reindex call after debounce.
@@ -107,7 +107,7 @@ describe('graph_watch — debounced re-index', () => {
 
   it('a second burst arriving DURING an in-flight reindex coalesces into exactly one trailing run', async () => {
     const repo = tmpRepo();
-    const r = await graphWatch({ enable: true, repoRoot: repo, debounceMs: 50 });
+    const r = await graphWatch({ action: 'start', repoRoot: repo, debounceMs: 50 });
     if (r.status !== 'running') return;
 
     fs.writeFileSync(path.join(repo, 'first.txt'), '1');
@@ -125,12 +125,38 @@ describe('graph_watch — debounced re-index', () => {
 
   it('lastRunAt updates after a successful reindex', async () => {
     const repo = tmpRepo();
-    const r = await graphWatch({ enable: true, repoRoot: repo, debounceMs: 100 });
+    const r = await graphWatch({ action: 'start', repoRoot: repo, debounceMs: 100 });
     if (r.status !== 'running') return;
     fs.writeFileSync(path.join(repo, 'touch.txt'), 'x');
     await sleep(400);
     const status = await graphWatch({ repoRoot: repo });
     expect(status.lastRunAt).not.toBeNull();
     expect(status.lastError).toBeNull();
+  });
+});
+
+// ⛔ The bug this guards: `enable` was a boolean, and GPT models send false for every optional boolean they do
+// not mean to set, so a status check arrived as enable:false and stopped a running watcher. Stopping now needs
+// the word "stop", and the edge drops an empty action. Both halves are composed here exactly as server.js
+// composes them, because either one alone would let an empty-looking status check stop the watcher.
+describe('graph_watch — an empty action never stops a watcher', () => {
+  it('a status call carrying action:"" leaves a running watcher running', async () => {
+    const { dropEmptyOptionalArgs } = await import('../../../mcp/stdio/tools/drop-empty-optional.js');
+    const { TOOLS } = await import('../../../mcp/stdio/tools/schema.js');
+    const schema = TOOLS.find((t) => t.name === 'graph_watch').schema;
+    const repo = tmpRepo();
+    const started = await graphWatch({ action: 'start', repoRoot: repo });
+    if (started.status !== 'running') return; // platform without fs.watch: nothing to stop
+    const asSent = dropEmptyOptionalArgs({ action: '', debounceMs: 0 }, schema);
+    expect(asSent).toEqual({});
+    const after = await graphWatch({ ...asSent, repoRoot: repo });
+    expect(after.status).toBe('running');
+    expect(after.running).toBe(true);
+  });
+
+  it('refuses an action it does not know instead of guessing one', async () => {
+    const r = await graphWatch({ action: 'pause', repoRoot: tmpRepo() });
+    expect(r.status).toBe('error');
+    expect(r.reason).toMatch(/action must be one of status, start, stop/);
   });
 });

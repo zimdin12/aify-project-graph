@@ -3,12 +3,17 @@
 //
 // Semantics per senior-dev's lock:
 //   - Explicit verb only (no auto-enable env var by default).
-//   - One watcher per repoRoot. enable=true on an already-running watcher
+//   - One watcher per repoRoot. action=start on an already-running watcher
 //     returns the current status (idempotent), does NOT spawn a second.
 //   - During a re-index, additional change bursts collapse into ONE queued
 //     follow-up — so a noisy editor save-storm produces at most 2 index
 //     runs (the in-flight one + one trailing one).
-//   - enable=false stops cleanly; subsequent enable=true starts fresh.
+//   - action=stop stops cleanly; a later action=start starts fresh.
+//
+// ⛔ WHY `action` AND NOT A BOOLEAN. This was `enable`: true started, false stopped, omitted read the state.
+// GPT models send false for every optional boolean they do not mean to set, so a status check arrived as
+// enable:false and STOPPED a running watcher (measured 2026-12-20, docs/evidence/empty-values-2026-12-20/).
+// Stopping now takes the explicit word "stop"; anything left out or empty reads the state.
 
 import path from 'node:path';
 import { startWatcher } from '../../sync/watcher.js';
@@ -81,21 +86,29 @@ function buildStatus(repoRoot, state, { debounceMs } = {}) {
 
 /**
  * MCP verb: graph_watch
- *   args: { enable: boolean, repoRoot?: string, debounceMs?: number }
+ *   args: { action?: 'status' | 'start' | 'stop', repoRoot?: string, debounceMs?: number }
  *
- * When enable=true: start a debounced native watcher on the repo. Each
+ * action=start: start a debounced native watcher on the repo. Each
  * settled burst kicks off a re-index via graphIndex(); concurrent bursts
  * coalesce into one trailing run.
  *
- * When enable=false: stop the watcher (if any). Idempotent.
+ * action=stop: stop the watcher (if any). Idempotent.
+ *
+ * action=status, or no action: read the state and change nothing.
  *
  * Returns the current status.
  */
-export async function graphWatch({ enable, repoRoot, debounceMs } = {}) {
+export const WATCH_ACTIONS = Object.freeze(['status', 'start', 'stop']);
+
+export async function graphWatch({ action = 'status', repoRoot, debounceMs } = {}) {
   const root = repoRoot ?? process.cwd();
   const absRoot = path.resolve(root);
 
-  if (enable === false) {
+  if (!WATCH_ACTIONS.includes(action)) {
+    return { status: 'error', reason: `action must be one of ${WATCH_ACTIONS.join(', ')}; received ${JSON.stringify(action)}`, repoRoot: absRoot };
+  }
+
+  if (action === 'stop') {
     const existing = watchers.get(absRoot);
     if (existing) {
       try { existing.watcher.stop(); } catch { /* swallow */ }
@@ -104,14 +117,13 @@ export async function graphWatch({ enable, repoRoot, debounceMs } = {}) {
     return { status: 'stopped', repoRoot: absRoot };
   }
 
-  if (enable !== true) {
-    // Not enabling and not disabling — return current state. Useful for
-    // health checks: graph_watch({}) → "what's the watcher's state right now?"
+  if (action === 'status') {
+    // Read only. Useful for health checks: graph_watch({}) → "what's the watcher's state right now?"
     const existing = watchers.get(absRoot);
     return buildStatus(absRoot, existing);
   }
 
-  // enable=true with no existing watcher — start one.
+  // action=start with no existing watcher — start one.
   const existing = watchers.get(absRoot);
   if (existing && existing.watcher.status === 'running') {
     return buildStatus(absRoot, existing);
