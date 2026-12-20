@@ -1,12 +1,10 @@
 # Agent install guide — aify-project-graph
 
-**You are an agent reading this to install aify-project-graph into your host runtime.** Follow the steps below in order. Every step is deterministic; do not skip or reorder.
+This repository is **public**: keep credentials and tokens (even truncated), personal emails, user-home paths, machine names, usage figures and screen captures out of every commit and PR. Report a published leak to the lead; history rewrites are the operator's call.
 
-## What this is
+Follow every install step in order. This local MCP server indexes the current repo in SQLite and returns graph results with `file:line` citations. No container or remote service.
 
-A local MCP server that indexes the user's current repo into a SQLite-backed code graph and exposes high-intent query verbs (`graph_report`, `graph_whereis`, `graph_callers`, `graph_impact`, etc.). Compact NODE/EDGE output with `file:line` citations. No server, no container, client-side only.
-
-What this repository owns and ships in the aify stack, and where evidence and archives live: [Stack roles and evidence](https://github.com/zimdin12/aify-comms/blob/main/docs/README.md#stack-roles-and-evidence).
+[Stack roles and evidence](https://github.com/zimdin12/aify-comms/blob/main/docs/README.md#stack-roles-and-evidence).
 
 ## Before you start
 

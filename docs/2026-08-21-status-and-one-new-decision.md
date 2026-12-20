@@ -132,9 +132,8 @@ project has been bitten by before.
 
 ## ⚠ And a security note, unrelated but visible while looking
 
-A GitLab token is in **plaintext in the process command line** (`glpat-d2Twgq…`, on the
-`@zereight/mcp-gitlab` server). Anything that can list processes can read it. Worth rotating if that
-matters to you; I have not touched it.
+The GitLab MCP server exposed a token in its command line. Anyone who could list processes
+could read it. I did not rotate the token.
 
 ## Where the apparatus arc got to, and my recommendation
 
