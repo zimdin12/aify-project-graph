@@ -1,10 +1,10 @@
- Test Files  582 passed (582)
-      Tests  4690 passed | 4 skipped (4694)
+ Test Files  584 passed (584)
+      Tests  4743 passed | 4 skipped (4747)
 SKIPPED TESTS (4) — a skip is not a pass:
   [skipped] <repo>/tests/unit/graph-identity-differential.test.js > graphIdentity refuses rather than reporting a partial identity ★★ SYMLINK — fails CLOSED, because stat() would have followed it out of the population
   [skipped] <repo>/tests/unit/code-intel/coverage-first-party-gate.test.js > compile-DB coverage requires first-party coverage keeps the foreign-toolchain verdict when the DB is also foreign
   [skipped] <repo>/tests/unit/code-intel/selection-digest-vectors.test.js > selected_tu_set_digest — metamorphic properties ★★★ a case-SIBLING tree is NOT inside the root (the executed WSL defect)
   [skipped] <repo>/tests/unit/eval/regression-invariants.test.js > invariant: target_rollup-style filenames survive ignore-prefix logic (regression for commit 27f4d86) bare filenames without a directory prefix are not in scope for the 27f4d86 fix
-SUITE FOR COMMIT 9b84192596c63b462b897e97ba754287230c63b0
-FINISHED 2026-12-20T00:42:47.120Z
+SUITE FOR COMMIT 09c714b17717c93b6df566885fdb1789d3524d56
+FINISHED 2026-12-20T20:48:15.391Z
 VITEST_EXIT=0
