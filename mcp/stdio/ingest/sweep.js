@@ -56,6 +56,9 @@ function makeNode({ type, filePath, label, language = '', confidence = 1.0, extr
   return { ...base, ...fps };
 }
 
+/** The `extractor` of every edge the sweep makes, so a run can tell them from what was read out of a file. */
+export const SWEEP_EXTRACTOR = 'filesystem';
+
 function containsEdge(fromNode, toNode) {
   return {
     relation: 'CONTAINS',
@@ -68,7 +71,7 @@ function containsEdge(fromNode, toNode) {
     source_file: toNode.file_path,
     source_line: 1,
     confidence: 1.0,
-    extractor: 'filesystem',
+    extractor: SWEEP_EXTRACTOR,
   };
 }
 
@@ -462,6 +465,12 @@ export async function sweepFilesystem({ repoRoot, ignoredDirs = IGNORED_DIRS, gi
 
       const parentNode = await ensureDirectory(dirname(entryRelPath) === '.' ? '.' : dirname(entryRelPath));
 
+      // Expected. A `.js` file is declined here because the main extractor owns it. Decided from the path, BEFORE the
+      // file is read: on a game repository most candidates are images and scripts no rule here keeps, and reading
+      // every one of them was four fifths of this sweep's time.
+      const kind = sweepFileKind(entryRelPath);
+      if (!kind) { counts.declined.not_a_special_kind++; continue; }
+
       // Guard: skip binary/non-UTF8/unreadable files + cap at 500KB for sweep files
       let content;
       try {
@@ -478,21 +487,14 @@ export async function sweepFilesystem({ repoRoot, ignoredDirs = IGNORED_DIRS, gi
         continue; // Skip unreadable or non-UTF8 files
       }
 
-      const kind = sweepFileKind(entryRelPath);
-      if (kind) {
-        const fields = { ...kind, filePath: entryRelPath, label: basename(entryRelPath) };
-        if (kind.type === 'Document') fields.extra = extractDocumentMeta(content, entryRelPath);
-        else if (kind.type === 'Config') fields.extra = { keys: extractConfigKeys(content, entryRelPath) };
-        else fields.language = detectLanguage(entryRelPath);
-        const node = makeNode(fields);
-        nodes.push(node);
-        edges.push(containsEdge(parentNode, node));
-        counts.admitted[node.type] = (counts.admitted[node.type] ?? 0) + 1;
-      } else {
-        // Expected. A `.js` file is declined here because the main extractor owns it, and
-        // counting that as a loss would bury the line above in four times its own volume.
-        counts.declined.not_a_special_kind++;
-      }
+      const fields = { ...kind, filePath: entryRelPath, label: basename(entryRelPath) };
+      if (kind.type === 'Document') fields.extra = extractDocumentMeta(content, entryRelPath);
+      else if (kind.type === 'Config') fields.extra = { keys: extractConfigKeys(content, entryRelPath) };
+      else fields.language = detectLanguage(entryRelPath);
+      const node = makeNode(fields);
+      nodes.push(node);
+      edges.push(containsEdge(parentNode, node));
+      counts.admitted[node.type] = (counts.admitted[node.type] ?? 0) + 1;
     }
   }
 

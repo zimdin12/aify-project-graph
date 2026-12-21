@@ -7,6 +7,20 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ## [Unreleased]
 
+### Changed
+
+- **A refresh costs about a third of what it did, and a commit that cannot change the graph is skipped.** On a repository
+  of 2,900 files and 32,000 unresolved references, one edited document went from 13-15 s to 4.6-5.4 s, with the same
+  graph apart from the restored links below. A commit touching only files the index does not read went from 17-18 s to 2-4 s. The time was going on asking the
+  disk whether a file exists once per unresolved reference, on reading files the sweep then declined, and on starting git
+  14 times (now 10, or 9 on a skip). A skipped refresh still records the new commit and still updates the briefs.
+
+### Fixed
+
+- **Documents keep the link from their folder.** A full rebuild, or an edit to the document, deleted it, and a later
+  refresh put it back. An existing graph gets its missing links on its next refresh that is not skipped.
+- **`[""]` in an optional list means "left out"**, like `[]`. `graph_find` with `layers: [""]` searched nothing.
+
 ### Removed
 
 - **The 12 separate `graph-*` skills** (`/graph-build-all`, `/graph-guide`, `/graph-dashboard` and the rest). Nobody

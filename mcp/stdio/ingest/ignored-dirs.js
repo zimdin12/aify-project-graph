@@ -129,6 +129,9 @@ function safeRead(path) {
   }
 }
 
+/** Whether this file decides what is indexed, wherever in the tree it sits. */
+export const isIgnoreRuleFile = (path) => /(?:^|[\\/])\.(?:gitignore|aifyignore|aifyinclude)$/u.test(path);
+
 // Plan #17 F: parse a `.gitignore` for the same dir/path patterns we use
 // for `.aifyignore`. Skips negation lines (`!pattern`) — we don't yet
 // support gitignore's full re-include semantics, and dropping them is

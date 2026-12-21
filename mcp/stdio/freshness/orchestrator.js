@@ -26,7 +26,7 @@ import { existsSync } from 'node:fs';
 // ⛔ existsSync is CASE-INSENSITIVE on Windows, so a case-only rename leaves the old spelling
 // reading as present and its nodes get rebuilt. path-exists.js has the measurement.
 import { existsWithExactCase } from './path-exists.js';
-import { join, resolve } from 'node:path';
+import { extname, join, posix, resolve } from 'node:path';
 import { openDb } from '../storage/db.js';
 import { RebuildTransaction } from '../storage/rebuild-transaction.js';
 import { SCHEMA_VERSION } from '../storage/schema.js';
@@ -48,16 +48,19 @@ import { countTrustRelevantDirtyEdges } from './unresolved-metrics.js';
 import { withWriteLock } from './lock.js';
 import { getLanguageConfig, hasLanguageConfig } from '../ingest/languages/index.js';
 import { extractFile } from '../ingest/extractors/generic.js';
-import { sweepFileKind, sweepFilesystem } from '../ingest/sweep.js';
+import { SWEEP_EXTRACTOR, sweepFileKind, sweepFilesystem } from '../ingest/sweep.js';
 import {
   IGNORED_DIRS,
   isIgnoredDirName,
+  isIgnoreRuleFile,
   loadEffectiveIgnoredDirs,
   normalizeRepoRelativePath,
   pathContainsIgnoredDir,
 } from '../ingest/ignored-dirs.js';
 import { applyFrameworkPlugins } from '../ingest/extractors/base.js';
 import { FRAMEWORK_PLUGINS } from '../ingest/frameworks/_registry.js';
+import { isCmakeFile } from '../ingest/frameworks/cmake.js';
+import { languageOfExtension } from '../language-registry.js';
 import { resolveRefs } from '../ingest/resolver.js';
 import { getGitCandidateFiles } from '../ingest/git-candidates.js';
 import { buildImportContext } from '../ingest/import-resolution.js';
@@ -463,6 +466,7 @@ export async function ensureFresh({
         for (const relPath of initialChanged) {
           if (pathContainsIgnoredDir(relPath, effectiveIgnoredDirs)) continue;
           if (shouldDeferUntrackedFreshness(db, relPath, dirtyEntryMap.get(relPath))) continue;
+          if (cannotChangeGraph(db, repoRoot, relPath)) continue;
           const classification = await classifyChangedFile({
             db, repoRoot, relPath, storedFp: storedFps.get(relPath),
           });
@@ -560,7 +564,9 @@ export async function ensureFresh({
 
       clearSpecialNodes(db);
 
-      const special = await sweepFilesystem({ repoRoot, ignoredDirs: effectiveIgnoredDirs });
+      // One answer from git for the whole run: the sweep and the import resolver must see the same files.
+      const gitCandidates = getGitCandidateFiles(repoRoot);
+      const special = await sweepFilesystem({ repoRoot, ignoredDirs: effectiveIgnoredDirs, gitCandidates });
       const specialPlugins = await applyFrameworkPlugins({
         repoRoot,
         result: { nodes: [], edges: [], refs: [] },
@@ -584,9 +590,7 @@ export async function ensureFresh({
       // rows is never null here. `?? []` is a guard, not a fallback with an opinion.
       const carryForward = fullRebuild
         ? []
-        : (carrySource.rows ?? []).filter((ref) => (
-          shouldCarryForwardRef(ref, repoRoot, effectiveIgnoredDirs, filesToProcess)
-        ));
+        : refsToCarryForward(carrySource.rows ?? [], repoRoot, effectiveIgnoredDirs, filesToProcess);
       const refs = [...specialPlugins.refs, ...carryForward];
       const existingFiles = [];
       // P1-6: structural fingerprints computed for files we (re-)extract this
@@ -795,7 +799,7 @@ export async function ensureFresh({
       // failure here just means the import-evidence passes are skipped.
       let importContext = null;
       try {
-        let fileSet = getGitCandidateFiles(repoRoot);
+        let fileSet = gitCandidates;
         if (!fileSet) {
           fileSet = new Set(
             db.all(`SELECT DISTINCT file_path FROM nodes WHERE type = 'File' AND file_path != ''`)
@@ -1208,14 +1212,47 @@ export async function ensureFresh({
   });
 }
 
-function shouldCarryForwardRef(ref, repoRoot, ignoredDirs, filesToProcess) {
-  const sourceFile = normalizeRepoRelativePath(ref?.source_file);
-  if (!sourceFile) return false;
-  if (filesToProcess.includes(sourceFile)) return false;
-  if (pathContainsIgnoredDir(sourceFile, ignoredDirs)) return false;
-  // Exact case: carrying forward refs owned by a spelling that no longer exists re-attaches them
-  // to a phantom source file.
-  return existsWithExactCase(repoRoot, sourceFile);
+/**
+ * The unresolved refs whose source file is still there and is not being re-read by this run.
+ *
+ * Decided once per FILE. The answer depends on nothing else, and the existence check lists every folder on the path:
+ * asked once per ref, it was 32,000 times over a few hundred files, and the largest single cost of a refresh.
+ */
+function refsToCarryForward(rows, repoRoot, ignoredDirs, filesToProcess) {
+  const reprocessed = new Set(filesToProcess);
+  const kept = new Map();
+  return rows.filter((ref) => {
+    const sourceFile = normalizeRepoRelativePath(ref?.source_file);
+    if (!sourceFile) return false;
+    if (!kept.has(sourceFile)) {
+      kept.set(sourceFile, !reprocessed.has(sourceFile)
+        && !pathContainsIgnoredDir(sourceFile, ignoredDirs)
+        // Exact case: carrying forward refs owned by a spelling that no longer exists re-attaches them
+        // to a phantom source file.
+        && existsWithExactCase(repoRoot, sourceFile));
+    }
+    return kept.get(sourceFile);
+  });
+}
+
+/** Whether indexing reads this file's text, or takes its rules from it. Anything not certain counts as read. */
+function indexReads(relPath) {
+  return hasLanguageConfig(relPath) || sweepFileKind(relPath) !== null
+    // Framework plugins read languages no extractor covers (Kotlin), and CMake files.
+    || languageOfExtension(extname(relPath)) !== null || isCmakeFile(relPath)
+    || isIgnoreRuleFile(relPath);
+}
+
+/**
+ * Whether a changed file cannot affect the graph, so a commit of only such files needs no rebuild.
+ *
+ * ⛔ "NO EXTRACTOR FOR IT" IS NOT ENOUGH. Every file git lists gives its FOLDER a node, whatever its type, so a file
+ * nothing reads still matters when it is new in a folder, or when it is gone and may have been the last one there.
+ */
+function cannotChangeGraph(db, repoRoot, relPath) {
+  if (indexReads(relPath) || getNodesByFile(db, relPath).length > 0) return false;
+  if (!existsWithExactCase(repoRoot, relPath)) return false;
+  return getNodesByFile(db, posix.dirname(relPath)).some((node) => node.type === 'Directory');
 }
 
 // ⛔ DEFER A BRAND-NEW UNTRACKED FILE, NEVER ONE THE GRAPH ALREADY HOLDS.
@@ -1252,7 +1289,9 @@ function clearSpecialNodes(db) {
 }
 
 function deleteNodesForFile(db, filePath) {
-  deleteEdgesByFile(db, filePath);
+  // ⛔ NOT THE SWEEP'S EDGES. This run already cleared and rewrote them, before any file was processed. Deleted here,
+  // each document lost the link from its folder on every full rebuild and every edit, until some later run restored it.
+  deleteEdgesByFile(db, filePath, { except: SWEEP_EXTRACTOR });
   const existing = getNodesByFile(db, filePath);
   for (const node of existing) {
     if (SPECIAL_TYPES.includes(node.type)) continue;

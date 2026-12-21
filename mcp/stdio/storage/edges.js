@@ -63,8 +63,10 @@ export function deleteEdgesTo(db, toId, relation) {
   }
 }
 
-export function deleteEdgesByFile(db, sourceFile) {
-  db.run('DELETE FROM edges WHERE source_file = $source_file', { source_file: sourceFile });
+/** Delete the edges read out of a file. `except` names one extractor whose edges are kept. */
+export function deleteEdgesByFile(db, sourceFile, { except = null } = {}) {
+  db.run('DELETE FROM edges WHERE source_file = $source_file AND ($except IS NULL OR extractor != $except)',
+    { source_file: sourceFile, except });
 }
 
 export function countEdges(db) {

@@ -1,0 +1,126 @@
+// A commit that cannot change the graph must not cost a rebuild, and one that can must never be skipped.
+//
+// The judge is a clean rebuild of the same commit: whatever the refresh decided, both graphs must be equal. The graph
+// generation says which path ran: it moves on every rebuild and stays put on a skip.
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+const existenceChecks = vi.hoisted(() => new Map());
+vi.mock('../../../mcp/stdio/freshness/path-exists.js', async (original) => {
+  const real = await original();
+  return { ...real, existsWithExactCase: (root, path) => {
+    existenceChecks.set(path, (existenceChecks.get(path) ?? 0) + 1);
+    return real.existsWithExactCase(root, path);
+  } };
+});
+
+const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
+const { openDb } = await import('../../../mcp/stdio/storage/db.js');
+
+let base; let repo;
+const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+const write = (path, text) => { mkdirSync(dirname(join(repo, path)), { recursive: true }); writeFileSync(join(repo, path), text); };
+const commit = () => { git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'change'); };
+const manifestOf = (dir) => JSON.parse(readFileSync(join(dir, '.aify-graph', 'manifest.json'), 'utf8'));
+
+function graphOf(dir) {
+  const db = openDb(join(dir, '.aify-graph', 'graph.sqlite'));
+  try {
+    return {
+      nodes: db.all('SELECT id, type, label, file_path, start_line, extra FROM nodes ORDER BY id')
+        // A community's number is an arbitrary label for a group, not part of what the graph says.
+        .map((n) => ({ ...n, extra: { ...JSON.parse(n.extra || '{}'), community_id: undefined } })),
+      edges: db.all('SELECT from_id, to_id, relation, source_file, source_line FROM edges ORDER BY from_id, to_id, relation, source_line'),
+      unresolved: db.all('SELECT * FROM unresolved_refs').map((r) => JSON.stringify({ ...r, id: undefined, rowid: undefined })).sort(),
+    };
+  } finally { db.close(); }
+}
+
+/** Refresh after a commit, and a clean rebuild of the same commit elsewhere. */
+async function refreshAndRebuild() {
+  const before = manifestOf(repo).generation;
+  await ensureFresh({ repoRoot: repo });
+  const clean = join(base, 'clean', 'repo');
+  git(base, '-c', 'core.autocrlf=false', 'clone', '-q', repo, clean);
+  await ensureFresh({ repoRoot: clean, force: true });
+  const skipped = manifestOf(repo).generation === before;
+  expect(graphOf(repo), 'the refreshed graph equals a clean rebuild').toEqual(graphOf(clean));
+  expect(manifestOf(repo).commit, 'the graph says which commit it describes').toBe(git(repo, 'rev-parse', 'HEAD'));
+  return { skipped };
+}
+
+beforeEach(async () => {
+  base = mkdtempSync(join(tmpdir(), 'apg-irrelevant-'));
+  repo = join(base, 'repo');
+  mkdirSync(repo);
+  git(repo, 'init', '-q'); git(repo, 'config', 'user.email', 't@t'); git(repo, 'config', 'user.name', 't');
+  git(repo, 'config', 'core.autocrlf', 'false');
+  write('.gitignore', '.aify-graph/\n');
+  write('src/a.js', "import logo from './logo.svelte';\nexport function a() { return missing(logo); }\n");
+  write('game/player.gd', 'func hit():\n\tpass\n');
+  write('only/here.gd', 'func alone():\n\tpass\n');
+  write('README.md', '# Repo\n\nSee `game/player.gd`, `src/logo.svelte` and `src/a.js`.\n');
+  commit();
+  await ensureFresh({ repoRoot: repo });
+  existenceChecks.clear();
+});
+afterEach(() => { try { rmSync(base, { recursive: true, force: true }); } catch { /* win lock */ } });
+
+describe('a commit that cannot change the graph is skipped', () => {
+  it.each([
+    ['edits a file nothing reads', () => write('game/player.gd', 'func hit():\n\treturn 1\n')],
+    ['adds one to a folder the graph has, even one that code and a document name', () => write('src/logo.svelte', '<b/>\n')],
+    ['adds one at the top level', () => write('icon.gd', 'x\n')],
+  ])('★★★ %s', async (_, change) => {
+    change(); commit();
+    expect(await refreshAndRebuild()).toEqual({ skipped: true });
+  }, 60_000);
+});
+
+describe('a commit that can change the graph is not', () => {
+  it.each([
+    ['adds a file nothing reads in a NEW folder, which gets a node', () => write('levels/one.gd', 'x\n')],
+    ['deletes the last file in a folder, whose node goes', () => unlinkSync(join(repo, 'only', 'here.gd'))],
+    ['changes which files are indexed', () => write('.aifyignore', 'game\n')],
+    ['adds a CMake file, read by a plugin and by no extractor', () => write('build.cmake', 'add_library(core src/core.cpp)\n')],
+    ['adds a Kotlin file, read by a plugin and by no extractor', () => write('src/App.kt', '@RestController\nclass App { @GetMapping("/hi") fun hi() = 1 }\n')],
+    ['edits a document', () => write('README.md', '# Repo\n\nSee `src/a.js`.\n')],
+    ['edits code', () => write('src/a.js', 'export function b() { return 2; }\n')],
+    ['edits code and a file nothing reads together', () => { write('src/a.js', 'export function c() { return 3; }\n'); write('game/player.gd', 'x\n'); }],
+  ])('★★★ %s', async (_, change) => {
+    change(); commit();
+    expect(await refreshAndRebuild()).toEqual({ skipped: false });
+  }, 60_000);
+});
+
+it('★★★ every document is linked from its folder after a full rebuild, and after a refresh that edits it', async () => {
+  const linked = () => {
+    const db = openDb(join(repo, '.aify-graph', 'graph.sqlite'));
+    try {
+      return db.all(`SELECT d.file_path AS folder FROM edges e JOIN nodes d ON d.id = e.from_id JOIN nodes f ON f.id = e.to_id
+        WHERE e.relation = 'CONTAINS' AND f.file_path = 'README.md'`);
+    } finally { db.close(); }
+  };
+  await ensureFresh({ repoRoot: repo, force: true });
+  expect(linked()).toEqual([{ folder: '.' }]);
+  write('README.md', '# Repo\n\nEdited.\n'); commit();
+  await ensureFresh({ repoRoot: repo });
+  expect(linked()).toEqual([{ folder: '.' }]);
+}, 60_000);
+
+it('★★★ a refresh asks whether a source file still exists once, not once per unresolved reference in it', async () => {
+  write('src/many.py', Array.from({ length: 200 }, (_, i) => `import gone${i}\n`).join(''));
+  commit();
+  await ensureFresh({ repoRoot: repo });
+  const db = openDb(join(repo, '.aify-graph', 'graph.sqlite'));
+  const refs = db.all("SELECT count(*) AS c FROM unresolved_refs WHERE source_file = 'src/many.py'")[0].c;
+  db.close();
+  expect(refs, 'precondition: many unresolved references in one file').toBeGreaterThan(100);
+  existenceChecks.clear();
+  write('README.md', '# Repo\n\nNew text.\n'); commit();
+  await ensureFresh({ repoRoot: repo });
+  expect(existenceChecks.get('src/many.py')).toBeLessThan(5);
+}, 60_000);

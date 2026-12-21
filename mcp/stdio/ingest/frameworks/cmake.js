@@ -29,6 +29,9 @@ const LINK_SCOPE_KEYWORDS = new Set(['PUBLIC', 'PRIVATE', 'INTERFACE', 'LINK_PUB
 const TARGET_TYPE_KEYWORDS = new Set(['STATIC', 'SHARED', 'MODULE', 'INTERFACE', 'OBJECT', 'EXCLUDE_FROM_ALL', 'IMPORTED', 'ALIAS', 'WIN32', 'MACOSX_BUNDLE']);
 const SOURCE_EXTS = new Set(languageExtensions('c', 'cpp'));
 
+/** Whether this plugin reads the file. */
+export const isCmakeFile = (path) => basename(path) === 'CMakeLists.txt' || extname(path) === '.cmake';
+
 // Collect CMakeLists.txt + *.cmake files under the repo (skips ignored dirs).
 async function collectCmakeFiles(root, { maxFiles = 2000, maxBytes = 1_000_000 } = {}) {
   const out = [];
@@ -43,7 +46,7 @@ async function collectCmakeFiles(root, { maxFiles = 2000, maxBytes = 1_000_000 }
         continue;
       }
       if (!entry.isFile()) continue;
-      if (entry.name !== 'CMakeLists.txt' && extname(entry.name) !== '.cmake') continue;
+      if (!isCmakeFile(entry.name)) continue;
       const abs = join(dir, entry.name);
       try { if ((await stat(abs)).size <= maxBytes) out.push(abs); } catch { /* skip */ }
     }

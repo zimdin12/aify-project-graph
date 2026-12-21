@@ -148,17 +148,16 @@ export function detectFromPackageJson(repoRoot) {
 // ★ The signal that survives is the one thing about a document its own content cannot fake: when
 // someone last touched it.
 //
-// ONE git call for every path, not one per document — 155 documents here.
+// ONE git call for every path, not one per document or per batch of them: each start of git costs seconds on a busy
+// Windows host. The paths go in on stdin, so a doc-heavy repo cannot exceed the command-line limit.
 // ⚠ Fixed output for a fixed HEAD, matching this file's cache discipline: dates come from history,
 // not from the clock, so regenerating the brief without moving HEAD produces identical output.
 export function documentRecency(repoRoot, paths = []) {
   const out = new Map();
   if (!Array.isArray(paths) || paths.length === 0) return out;
-  // ⛔ BOUNDED BATCHES AND NUL-DELIMITED OUTPUT, both flagged in review before this
-  // shipped. Passing every path as argv exceeds the command-line limit on a doc-heavy repo, and
-  // the failure mode is the worst available: ONE oversized call throws, the catch returns an empty
-  // map, and EVERY document silently becomes UNKNOWN — the ranking loses a whole signal and says
-  // nothing. Batching means a failure costs one batch, and the rest still carry dates.
+  // ⛔ PATHS ON STDIN, NOT IN ARGV. Every path in argv exceeds the command-line limit on a doc-heavy repo, the call
+  // throws, and EVERY document silently becomes UNKNOWN. A path holding a newline cannot be written on stdin, which
+  // git reads line by line, so those few go in argv; without them the split would ask about two other paths.
   //
   // ⚠ Line-splitting was also unsafe: git quotes paths containing spaces, non-ASCII or newlines
   // unless told otherwise. `-z` makes every record NUL-terminated, so a path is whatever lies
@@ -172,13 +171,17 @@ export function documentRecency(repoRoot, paths = []) {
   // stored. git reports every path a matching commit touched; the pathspec narrows that, but a
   // parser bug does not respect a pathspec.
   const requested = new Set(paths);
-  const BATCH = 150;
-  for (let i = 0; i < paths.length; i += BATCH) {
-    const batch = paths.slice(i, i + BATCH);
+  const multiline = paths.filter((path) => /[\r\n]/u.test(path));
+  const single = paths.filter((path) => !/[\r\n]/u.test(path));
+  const LOG = ['-C', repoRoot, 'log', '--format=@%cs', '--name-only', '-z'];
+  const calls = [
+    ...(single.length ? [{ args: [...LOG, '--stdin'], input: `HEAD\n--\n${single.join('\n')}\n` }] : []),
+    ...(multiline.length ? [{ args: [...LOG, '--', ...multiline], input: '' }] : []),
+  ];
+  for (const { args, input } of calls) {
     try {
-      const raw = execFileSync('git',
-        ['-C', repoRoot, 'log', '--format=@%cs', '--name-only', '-z', '--', ...batch],
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
+      const raw = execFileSync('git', args,
+        { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
       let date = null;
       // ⛔⛔ `.trim()` WAS HERE AND IT DESTROYED PATH BYTES. It removed git's structural newline and
       // also any leading or trailing whitespace belonging to the FILENAME. the reviewer
@@ -212,7 +215,7 @@ export function documentRecency(repoRoot, paths = []) {
         if (date && requested.has(rec) && !out.has(rec)) out.set(rec, date);
       }
     } catch {
-      // One batch failing leaves its paths absent — UNKNOWN, never "old". The other batches stand.
+      // A failed call leaves its paths absent — UNKNOWN, never "old".
     }
   }
   return out;

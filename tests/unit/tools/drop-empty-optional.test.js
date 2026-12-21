@@ -1,4 +1,4 @@
-// An optional MCP argument holding "", 0, [] or {} is treated as left out (tools/drop-empty-optional.js).
+// An optional MCP argument holding "", 0, [], [""] or {} is treated as left out (tools/drop-empty-optional.js).
 // GPT models send those shapes for every optional field they do not mean to set; measured on 2026-12-20,
 // 34 of APG's 114 optional fields answered differently and 2 were refused (docs/evidence/empty-values-2026-12-20/).
 import { describe, it, expect } from 'vitest';
@@ -17,6 +17,8 @@ const schema = {
 describe('dropEmptyOptionalArgs — one case per class', () => {
   it('drops each empty shape from an optional field: "" 0 [] {}', () => {
     expect(dropEmptyOptionalArgs({ query: 'q', text: '', limit: 0, files: [], opts: {} }, schema)).toEqual({ query: 'q' });
+    expect(dropEmptyOptionalArgs({ query: 'q', files: [''] }, schema), 'a list of one empty string').toEqual({ query: 'q' });
+    expect(dropEmptyOptionalArgs({ query: 'q', files: ['', 'a.js'] }, schema), 'control: it names something').toEqual({ query: 'q', files: ['', 'a.js'] });
   });
 
   it('keeps false, because no APG boolean defaults to true', () => {

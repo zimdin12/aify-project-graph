@@ -263,3 +263,14 @@ describe('a directory is a node because it CONTAINS something', () => {
     expect(contains).toContain('a/b>a/b/c');
   }, 30_000);
 });
+
+it('★★★ a file no rule keeps is declined for what it is, without being read', async () => {
+  // Read first and classified after, every image and unindexed script in the repository was loaded on each refresh.
+  // The size cap is the witness: it can only fire on a file the sweep went on to open.
+  repo = await mkdtemp(join(tmpdir(), 'apg-sweepread-'));
+  await writeFile(join(repo, 'huge.png'), 'x'.repeat(600_000));
+  await writeFile(join(repo, 'README.md'), '# ok\n');
+  const { counts } = await sweepFilesystem({ repoRoot: repo, gitCandidates: null });
+  expect(counts.declined).toMatchObject({ not_a_special_kind: 1, over_size_cap: 0 });
+  expect(total(counts.admitted) + total(counts.declined)).toBe(counts.seen);
+}, 30_000);

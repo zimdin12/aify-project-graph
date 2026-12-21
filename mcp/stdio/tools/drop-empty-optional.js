@@ -17,10 +17,11 @@
 // that ever defaults to true must be renamed so its default is false (as `enabled` became `disabled` on the
 // dashboard), not special-cased here.
 
-/** Whether a value is one of the empty shapes a GPT model sends for "nothing": "", 0, [] or {}. */
+/** Whether a value is one of the empty shapes a GPT model sends for "nothing": "", 0, [], [""] or {}. */
 export function isEmptyValue(value) {
   if (value === '' || value === 0) return true;
-  if (Array.isArray(value)) return value.length === 0;
+  // A list of nothing but "" names nothing. Kept, `layers: [""]` searched no layer and answered with no results.
+  if (Array.isArray(value)) return value.every((entry) => entry === '');
   return value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype
     && Object.keys(value).length === 0;
 }
