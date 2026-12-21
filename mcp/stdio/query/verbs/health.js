@@ -437,7 +437,7 @@ export function buildNextActions(s) {
   if (out.length < 3 && s.overlayQuality?.featureCount > 0 && overlayAge != null && overlayAge > 14) {
     out.push({
       why: `the feature overlay is ${overlayAge}d old, so feature/task claims describe a previous state of the repo`,
-      do: 'refresh it (aify-project-graph skill, references/feature-map.md), or treat feature anchors as unverified until you do',
+      do: 'regenerate it (aify-project-graph skill, references/feature-map.md), or treat feature anchors as unverified until you do',
     });
   }
 
