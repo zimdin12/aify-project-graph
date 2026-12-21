@@ -1,6 +1,6 @@
 # Is the rename audit's population git-derived, or built from what the pass emitted?
 
-**Asked by dashboard-lead, 2026-09-29.** Their framing, which is the one worth keeping:
+**Asked by the dashboard maintainer, 2026-09-29.** Their framing, which is the one worth keeping:
 
 > "If it is the former, a rename the pass fails to emit is not a failure, it is an absence from the
 > population, and the check cannot fail on it. Every fixture after it inherits the hole."
@@ -75,7 +75,7 @@ The pass has branches that deliberately leave a file with no nodes and **say so*
 `skippedFiles` from ones it did not, and only the undeclared ones fail. ARM H exercises both
 categories over the same plant.
 
-### ⛔ A claim I made here and dashboard-lead refuted: "fail-closed in direction is good enough"
+### ⛔ A claim I made here and the dashboard maintainer refuted: "fail-closed in direction is good enough"
 
 The first version of this note said the truncation at `orchestrator.js:1028` meant "past 50 skips a
 declared gap can read as unexplained; that is fail-closed — it over-reports rather than going quiet",
@@ -103,7 +103,7 @@ Both refusal shapes are watched firing in ARM H:
 
 ### ⭐⭐ The assertion that was inert, found by a falsified prediction
 
-dashboard-lead pre-registered, without having opened this repo: mutate the limb so it returns **all**
+The dashboard maintainer pre-registered, without having opened this repo: mutate the limb so it returns **all**
 tracked files rather than the uncovered ones; prediction **"STILL GREEN on ARM H, and green on A–G"**.
 
 **The prediction was falsified** — seven arms went red (`rename-coverage-limb-red-saturated.txt`). But

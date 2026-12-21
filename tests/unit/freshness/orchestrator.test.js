@@ -140,7 +140,7 @@ describe('freshness orchestrator', () => {
     //
     // aify-dashboard shipped exactly that shape on 2026-09-26: `revision <= known` against a counter
     // that resets on restart, connection chip reading live, refetch returning 200, every update ignored.
-    // dashboard-lead asked whether apg had it; this is the test that answers, rather than a grep.
+    // The dashboard maintainer asked whether apg had it; this is the test that answers, rather than a grep.
     await writeFile(join(repoRoot, 'src', 'helper.py'), 'def helper():\n    return 1\n');
     await mkdir(join(repoRoot, '.aify-graph'), { recursive: true });
     const seed = openDb(join(repoRoot, '.aify-graph', 'graph.sqlite'));

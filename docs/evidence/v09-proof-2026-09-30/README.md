@@ -13,12 +13,12 @@ history.
 
 | step | who | what |
 |---|---|---|
-| (a)(b) | dashboard-lead | scratch service on 127.0.0.1:9788, scratch repo at `da72c535` with `gamma`, `alpha`, `beta` in `src/proof.js`; `alpha` and `beta` anchored as `symbol` |
+| (a)(b) | the dashboard maintainer | scratch service on 127.0.0.1:9788, scratch repo at `da72c535` with `gamma`, `alpha`, `beta` in `src/proof.js`; `alpha` and `beta` anchored as `symbol` |
 | (c) | this repo | reconfirm `alpha` AND `beta` — the first provider-supplied baselines |
-| (d) | dashboard-lead | commit `2ac44b2e`: `alpha` and `beta` each start calling `gamma` |
+| (d) | the dashboard maintainer | commit `2ac44b2e`: `alpha` and `beta` each start calling `gamma` |
 | (e) | this repo | sweep and post |
 | (f) | this repo | reconfirm `alpha` ALONE |
-| page | dashboard-lead | headless Chromium on the graphs tab — their instrument, not this repo's |
+| page | the dashboard maintainer | headless Chromium on the graphs tab — their instrument, not this repo's |
 
 ## The files, in order
 
@@ -49,7 +49,7 @@ repo's own output:**
   the other's baseline — and its `changed` reading — where they were.
 
 **NOT observed here:** the marks on the page. Whether the page draws `alpha` unmarked and `beta` still marked is
-dashboard-lead's instrument, and it is the half of the claim that says "clears it". Their record is in
+the dashboard maintainer's instrument, and it is the half of the claim that says "clears it". Their record is in
 their repository.
 
 **The two controls are the load-bearing part.** c4 rules out the obvious wrong explanation for (e): without it,

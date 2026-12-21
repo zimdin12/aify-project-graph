@@ -109,5 +109,5 @@ Wall clock in a disposable worktree, same machine, same commit:
   such a graph cannot tell you so — the loss is self-concealing. Only a full rebuild repairs one, and
   nothing marks one as needing that. A possibly-lossy flag, persisted on the committed generation and
   cleared only by a full rebuild, with a missing flag reading UNKNOWN rather than clean, is the
-  outstanding piece. Raised by dashboard-lead; the legacy gate was independently flagged by
+  outstanding piece. Raised by the dashboard maintainer; the legacy gate was independently flagged by
   graph-dev.

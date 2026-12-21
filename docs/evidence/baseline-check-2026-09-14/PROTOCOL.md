@@ -7,7 +7,7 @@ Pre-registered 2026-09-14, before any route ran. Written so a result cannot be f
 the owner asked for a realistic reassessment of APG (2026-09-14) and approved graph-dev's cheapest
 check that could change the decision: two real upcoming changes, outside the APG corpus, with the same
 knowledge given to both routes. He approved running Graft locally and freezing APG engine growth while
-it runs. He did NOT approve passing dashboard recommendations to dashboard-lead; that is untouched.
+it runs. He did NOT approve passing dashboard recommendations to the dashboard maintainer; that is untouched.
 
 **Engine freeze.** No APG source change lands until this check is graded and reported. The MCP server
 answering the APG route is the one serving HEAD a74a2488.

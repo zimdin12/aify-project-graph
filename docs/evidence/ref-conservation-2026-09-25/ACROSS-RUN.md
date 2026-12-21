@@ -38,7 +38,7 @@ and a correct arm read identically.
 legitimate removal as a loss produces findings that are wrong, and a reader who has dismissed three
 wrong findings will dismiss the fourth without reading it — which is how a real loss gets ignored by a
 working instrument. The rule set before the first run was that if ARM A could not pass cleanly, this
-script would be reported as decoration rather than tuned until it passed. (Framing: dashboard-lead.)
+script would be reported as decoration rather than tuned until it passed. (Framing: the dashboard maintainer.)
 
 **Pre-registered, before any result existed:** if a planted drop did not produce a refusal naming file,
 relation and target, the check is decoration. Not "mostly works".
@@ -59,7 +59,7 @@ fail is a rumour.
 
 `scripts/audit-rename-handling.mjs`-style planting proves a detector fires. It does not prove it
 fires on a loss the **production code path** produces — no production code made a planted `DELETE`.
-The distinction is dashboard-lead's:
+The distinction is the dashboard maintainer's:
 
 > A planted control proves the instrument works. A **broken subject** proves the instrument works
 > **on this subject**.

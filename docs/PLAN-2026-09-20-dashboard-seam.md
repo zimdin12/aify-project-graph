@@ -153,7 +153,7 @@ Retained below as the original record, not the current sequence. The November ta
 its future standalone/export/no-standing-provider direction; existing behavior remains until the
 migration gates pass. Its viewer-use acceptance and evidence/measurement protections survive.
 
-2026-09-20. Agreed with dashboard-lead over four rounds. The boundary proposal is
+2026-09-20. Agreed with the dashboard maintainer over four rounds. The boundary proposal is
 `docs/archive/2026-09-19-dashboard-boundary-proposal.md` (3e9cc455); the joint ownership table is
 DESIGN-APG-OWNERSHIP.md in aify-dashboard (d2f00f4), where every one of apg's 43 verbs appears
 exactly once with an owner.
@@ -163,8 +163,8 @@ database or a language server on a checkout. aify-dashboard owns "what do we int
 true", which outlives a checkout. Where they meet, the code fact stays here and the intent record moves,
 joined by a symbolic anchor rather than by an id.
 
-**Nothing here starts until the operator answers three questions** (with dashboard-lead, through
-comms-lead): whether the feature export is opt-in per project, when apg's visual dashboard retires,
+**Nothing here starts until the operator answers three questions** (with the dashboard maintainer, through
+the comms maintainer): whether the feature export is opt-in per project, when apg's visual dashboard retires,
 and whether the 3D and multilayer views are accepted as lost.
 
 ## The work, with its conditions

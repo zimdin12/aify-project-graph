@@ -31,7 +31,7 @@
 // REPROCESSES EVERY REFERRER, so each importer's edges are dropped by `deleteEdgesByFile(<importer>)` and
 // rebuilt from source. THAT is the mechanism keeping this graph consistent, not the cleanup in `deleteNode`.
 //
-// ⇒ So `deleteNode`'s edge cleanup is inert AT THIS CALL SITE, and by dashboard-lead's split that means
+// ⇒ So `deleteNode`'s edge cleanup is inert AT THIS CALL SITE, and by the dashboard maintainer's split that means
 // it is DEFENCE rather than a check: it backstops a path where a referrer is NOT reprocessed, which this
 // fixture cannot construct because the expansion always includes referrers. The repair is NOT to contort
 // the fixture into forcing a red on a state the system cannot reach, and it is NOT to delete the line.

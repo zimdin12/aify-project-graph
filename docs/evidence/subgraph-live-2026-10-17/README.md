@@ -3,7 +3,7 @@
 The first `subgraph` answered through the dashboard's request queue. APG was at 3c8a08d2, pushed as aa30ad11 with a
 green suite at fee47e9d.
 
-**Request.** Queued by dashboard-lead on the live service (http://127.0.0.1:9700), requestId
+**Request.** Queued by the dashboard maintainer on the live service (http://127.0.0.1:9700), requestId
 `01M53GQMMJMWCSA1MSAYVMEZ7G`, project `01M4SFC4NEAH870JM50Y8KB1VH` (aify-dashboard):
 
     { call: "subgraph", args: { anchor: { project: "aify-dashboard", kind: "symbol",
@@ -34,5 +34,5 @@ The direct read of the same index before the queue run gave the same 32 / 96 / 9
 Zero ambiguous edges is expected here: every ambiguous edge in this index points at an External node, and those
 are left out by default.
 
-**Not proven here:** that the dashboard page draws this answer. That half is dashboard-lead's and was not
+**Not proven here:** that the dashboard page draws this answer. That half is the dashboard maintainer's and was not
 deployed at the time of this run.

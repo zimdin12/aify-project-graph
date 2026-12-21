@@ -19,7 +19,7 @@
 // already had this query, already general (no relation filter), and only its INVOCATION was narrow — a
 // repair that was general in the function and narrow at the call site, which reads as if the general case
 // is covered because the generality is right there. A second inline copy would be a COPY, not a control:
-// dashboard-lead's test is "would you still want the second one if the first were correct?", and here
+// the dashboard maintainer's test is "would you still want the second one if the first were correct?", and here
 // the answer is no. Compare `presentWithExactCase` in the rename audit, which is deliberately duplicated
 // BECAUSE the answer there is yes.
 
@@ -40,7 +40,7 @@
  * `scripts/lib/coverage-verdict.mjs`: A CHECK THAT CANNOT TELL WHICH OF TWO WORLDS IT IS IN MUST NOT REPORT
  * EITHER. An empty graph and a perfectly consistent one produce the IDENTICAL `{from:0,to:0}`.
  *
- * ⚠ THIS MAKES IT A GUARD RATHER THAN A REPORTER, AND EVERY CALLER INHERITS THAT — dashboard-lead's
+ * ⚠ THIS MAKES IT A GUARD RATHER THAN A REPORTER, AND EVERY CALLER INHERITS THAT — the dashboard maintainer's
  * limit, checked rather than argued. All four call sites were MEASURED before this landed:
  *     corpus-attestation.test.js:191                    1 edge
  *     doc-edges-have-a-deletion-trigger.test.js:82      1, 3 and 5 edges across its three calls

@@ -1,6 +1,6 @@
 // ⛔⛔ THE SUBGRAPH ANSWER IS A PICTURE OF THE INDEX AS IT STANDS: READ-ONLY, ATTESTED, AND HONEST ABOUT ITS AGE.
 //
-// Shape agreed with dashboard-lead on 2026-10-17 (scripts/lib/provider-subgraph.mjs). What these tests hold:
+// Shape agreed with the dashboard maintainer on 2026-10-17 (scripts/lib/provider-subgraph.mjs). What these tests hold:
 //   · args are refused when wrong, never defaulted over;
 //   · every edge says how its target was decided (compiler | name | structural | ambiguous | unknown);
 //   · the walk is breadth-first with ties by id, so a cut is the same cut every time, and `matched` counts past it;

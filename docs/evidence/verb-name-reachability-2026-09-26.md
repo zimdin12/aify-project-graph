@@ -5,7 +5,7 @@ built** — reason below, so the non-start is a decision rather than an omission
 
 ## Why it was checked
 
-dashboard-lead found this in their own service and passed it over: the text they inject at the start
+The dashboard maintainer found this in their own service and passed it over: the text they inject at the start
 of an agent's turn told agents to call `dashboard_state_save`. **No such tool exists** — it is
 `dashboard_state_update`. The code was correct, the text was delivered, and the thing it asked for was
 impossible: a PROVEN feature whose entire output was an instruction nobody could follow. Worse, a test
@@ -43,7 +43,7 @@ const absent = named.filter((n) => !real.has(n));
 | `graph_export` | `AGENTS.md:207` | "**A future** `graph_export` verb could also unblock cross-tool consumers." Explicitly hypothetical, correctly worded, and naming it is the point |
 | `code_intel_live` | `.aify-graph/brief.plan.md:19` | a **FILENAME** — `mcp/stdio/query/verbs/code_intel_live.js`. The regex matched a path stem, not a verb reference |
 
-`server-instructions.js` — the closest analogue of dashboard-lead's injected text — named 21 verbs,
+`server-instructions.js` — the closest analogue of the dashboard maintainer's injected text — named 21 verbs,
 **all 21 real**.
 
 ## ⛔ Why the guard is NOT being built
@@ -64,7 +64,7 @@ The first version of this note said existence and reachability are separate ques
 first was answered. Leaving that as prose would be the fourth undischarged hazard in this arc, so it was
 measured. `docs/evidence/curated-name-parity.mjs`, output in `curated-name-parity-output.txt`.
 
-**Prompted by dashboard-lead's second arm:** their bridge conformance test CALLS every advertised name
+**Prompted by the dashboard maintainer's second arm:** their bridge conformance test CALLS every advertised name
 through a third-party MCP client and asserts none answers "no such tool" — and they found that a
 comparison written first stayed green under a planted rename, because both sides read the same array.
 
@@ -118,7 +118,7 @@ control.
 
 ⚠ **THE DEPENDENCY, named at the finding rather than in a plan.** All of Part 2 rests on LISTED being a
 FILTER of `TOOLS`. If the listed set is ever built from a separate constant, the unreachability argument
-collapses, dashboard-lead's arm (a) becomes worth building immediately, and this measurement expires.
+collapses, the dashboard maintainer's arm (a) becomes worth building immediately, and this measurement expires.
 That is the same shape as a cascade behind `foreign_keys = OFF`: a structural guarantee is only as good as
 the structure, so the structure is what gets re-read.
 

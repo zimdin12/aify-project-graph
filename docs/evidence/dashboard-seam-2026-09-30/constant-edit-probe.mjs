@@ -1,7 +1,7 @@
 // Does a CONSTANT-ONLY edit move the whole-file structural fingerprint? Run from the repo root:
 //   node docs/evidence/dashboard-seam-2026-09-30/constant-edit-probe.mjs
 //
-// ⛔ WRITTEN TO REFUTE A CLAIM OF MINE. I told dashboard-lead that "the extraction modelled at least one
+// ⛔ WRITTEN TO REFUTE A CLAIM OF MINE. I told the dashboard maintainer that "the extraction modelled at least one
 // symbol" made a whole-file anchor coverage-eligible, and named coverage.js, compile-db.js and orchestrator.js
 // as eligible. Their review measured on a SYNTHETIC extraction that a file with one function plus data
 // constants hides a constant-only edit, and asked for the control on ACTUAL files. This is that control, on

@@ -58,7 +58,7 @@ function stripAifyBlock(body) {
 /**
  * Where git reads this repository's hooks, asked of git rather than assumed.
  *
- * ⛔ FOUND BY dashboard-lead, 2026-10-17. This used to be `<repo>/.git/hooks`, always. aify-dashboard sets
+ * ⛔ FOUND BY the dashboard maintainer, 2026-10-17. This used to be `<repo>/.git/hooks`, always. aify-dashboard sets
  * core.hooksPath=.githooks, so the install reported success into a directory git never reads, and the index went
  * stale with the hooks "installed". `rev-parse --git-path hooks` answers with core.hooksPath (local or global)
  * applied, and with a worktree's hooks in its main checkout.

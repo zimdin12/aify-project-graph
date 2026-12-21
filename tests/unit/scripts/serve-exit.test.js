@@ -2,7 +2,7 @@
 //
 // The aify-env dashboard plugin runs serve-provider-requests.mjs every 60s per repository and decides from the exit
 // code alone whether to keep going, stop until someone fixes the configuration, or try again next tick (contract
-// agreed with dashboard-lead, 2026-10-01). Before this, exit 1 mixed "network down" with "missing project id" and
+// agreed with the dashboard maintainer, 2026-10-01). Before this, exit 1 mixed "network down" with "missing project id" and
 // exit 2 mixed "your key was rejected" with "a lease expired", so a scheduler could not tell a retry from a stop.
 import { describe, it, expect } from 'vitest';
 import { exitForFailure, exitForRun, SERVE_EXIT } from '../../../scripts/lib/serve-exit.mjs';

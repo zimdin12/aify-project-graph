@@ -4,7 +4,7 @@
 // on Windows, so it answered PRESENT for a path no directory listing contains, and the orchestrator
 // skipped deleting stale nodes. The fix compares each segment against `readdirSync`.
 //
-// dashboard-lead then pointed out that case is not the only aliasing Windows does, and named two
+// The dashboard maintainer then pointed out that case is not the only aliasing Windows does, and named two
 // more shapes it had NOT measured: trailing dots / spaces (`src/middle.js.`), and 8.3 short names
 // (`LONGDI~1`). Both would make `existsSync` answer true for a spelling no listing contains — the
 // SAME shape as the original defect. An unmeasured pointer is not a finding, so this measures it.

@@ -2,7 +2,7 @@
 //
 // ⛔⛔ WHY THIS IS A MODULE AND NOT A FUNCTION INSIDE THE AUDIT.
 //
-// dashboard-lead measured it on their own instrument, 2026-09-29: every guard with a testable SHAPE
+// The dashboard maintainer measured it on their own instrument, 2026-09-29: every guard with a testable SHAPE
 // survived mutation, and every guard without one was NEVER MEASURED — and "does it have a testable shape"
 // correlated almost perfectly with "did I write it as a function". THE SCRIPT/MODULE BOUNDARY DECIDED WHAT
 // GOT CHECKED. Not priority, not judgement, not quality. File shape.
@@ -17,7 +17,7 @@
 // covered, but these are the ones whose failure mode is a REFUSAL THAT QUIETLY STOPS REFUSING.
 //
 // ⛔ NOT PULLED OUT, DELIBERATELY: `presentWithExactCase`. It is reimplemented inside the audit so the fix
-// cannot grade its own homework. DUPLICATION FOR INDEPENDENCE IS NOT DUPLICATION — dashboard-lead's
+// cannot grade its own homework. DUPLICATION FOR INDEPENDENCE IS NOT DUPLICATION — the dashboard maintainer's
 // test for it: would you still want the second implementation if the first were correct? Yes. So it is a
 // control, not a copy, and collapsing it under "one owner" would delete the only thing it provides.
 

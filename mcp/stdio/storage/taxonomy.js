@@ -206,11 +206,11 @@ export const FILE_LEVEL_TYPES = Object.freeze(['File', 'Document', 'Config', 'En
 // It lived at `query/verbs/health.js:126` carrying the comment "ONE OWNER ... two copies would drift and
 // the integrity check would quietly stop firing", and it was NOT EXPORTED. So the claim was false when
 // written: `testbed.mjs` already spelled the same seven types by hand, and on 2026-09-29 I added a THIRD
-// copy in `linkage-scratch-repo.mjs` — in the very commit where I agreed with dashboard-lead that a
+// copy in `linkage-scratch-repo.mjs` — in the very commit where I agreed with the dashboard maintainer that a
 // correct implementation sitting beside an incorrect one is not documentation, it is two options.
 //
 // ⇒ THE FIX FOR "THE KNOWLEDGE DID NOT TRAVEL" IS NOT PROPAGATION, IT IS MAKING THE WRONG SPELLING
-// UNSPELLABLE (dashboard-lead, 2026-09-29). Propagating a predicate fixes today's call sites and
+// UNSPELLABLE (the dashboard maintainer, 2026-09-29). Propagating a predicate fixes today's call sites and
 // leaves the next one to whoever writes it next month; one exported owner leaves nothing for the comment
 // to travel to. `tests/unit/storage/code-node-types-has-one-owner.test.js` enforces it mechanically,
 // because a prohibition that lives in this comment is the thing that just failed.

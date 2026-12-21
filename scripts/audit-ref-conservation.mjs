@@ -28,7 +28,7 @@
 //      correct one produce the same conservation reading, and the quiet one looks better.** So the
 //      figure below is meaningless without a fact about the run that built the graph, which is why the
 //      LAST INDEX RUN block is printed above it and not in a footnote. (Limit identified by
-//      dashboard-lead, 2026-09-26, from a live instance of the class in their own product.)
+//      the dashboard maintainer, 2026-09-26, from a live instance of the class in their own product.)
 //
 // KEY: (source_file, relation, target-name). Extraction can emit several refs for one target in one
 // file and the ingest path collapses them, so the check is EXISTENCE per key, not count equality —

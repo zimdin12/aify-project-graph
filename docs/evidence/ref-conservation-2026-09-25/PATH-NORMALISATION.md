@@ -11,7 +11,7 @@ The defect `27c5c422` fixed was: `existsSync` is case-insensitive on Windows, so
 for a path no directory listing contains, and the orchestrator skipped deleting stale nodes. The fix
 compares each path segment against `readdirSync`.
 
-dashboard-lead pointed out that case is not the only aliasing Windows does, and named two shapes
+The dashboard maintainer pointed out that case is not the only aliasing Windows does, and named two shapes
 it had **not** measured: trailing dots / spaces, and 8.3 short names. Both would produce the same
 shape of defect. An unmeasured pointer is not a finding, so this measures it. The pointer was offered
 without a claim attached, and that is how it is recorded here.

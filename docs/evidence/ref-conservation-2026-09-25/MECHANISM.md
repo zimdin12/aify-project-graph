@@ -196,6 +196,6 @@ the re-extraction set** — making step 1's input independent of step 2's destru
 keeping it. That is the same rule this project reached from the other direction today: the repair must not
 depend on data the operation destroys.
 
-⚠ Per the rule adopted from dashboard-lead: **a fix is a claim about the fix until it has been watched
+⚠ Per the rule adopted from the dashboard maintainer: **a fix is a claim about the fix until it has been watched
 failing on the thing it fixes.** There are now nine named specimens to test one against, and a fix that
 does not restore those nine has not been demonstrated to work.

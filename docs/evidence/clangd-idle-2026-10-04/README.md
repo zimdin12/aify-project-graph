@@ -1,7 +1,7 @@
 # Idle language servers are shut down: before and after, 2026-10-04
 
 the owner asked whether several projects open at once could overload CPU and memory. An APG MCP server kept every live
-language server until its session ended. dashboard-lead approved the fallback, an idle teardown, before any shared
+language server until its session ended. The dashboard maintainer approved the fallback, an idle teardown, before any shared
 per-project service, and fixed the predictions below with me before the after-run.
 
 ## Setup
@@ -44,7 +44,7 @@ All 70 calls answered `ok`. No clangd was left behind after a run.
 
 ## The deciding unit: one clangd on the two largest C++ repos agents work in
 
-dashboard-lead parked the shared per-project service on the fmt result. One more measurement could reverse that,
+The dashboard maintainer parked the shared per-project service on the fmt result. One more measurement could reverse that,
 and the threshold was fixed before it ran: if 3 × one clangd + the 17 GB WSL baseline exceeds about 60 GB, the service
 is earned. That is, if the unit exceeds 14.3 GB.
 
@@ -57,7 +57,7 @@ is included.
   copy (0 left unswapped); paths into the original build directory are kept, read-only, for generated headers;
 - 5 lookup targets per repo, derived from its own code (`targets.json`).
 
-**Control, added at dashboard-lead's request:** a peak is believed only if the sampler saw our clangd above 100 MB
+**Control, added at the dashboard maintainer's request:** a peak is believed only if the sampler saw our clangd above 100 MB
 during the calls. It passed in both runs.
 
 | Run | Repo | Compile units (own) | Peak | Settled | Calls ok |

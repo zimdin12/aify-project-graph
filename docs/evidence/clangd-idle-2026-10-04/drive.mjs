@@ -110,7 +110,7 @@ for (const p of orphans) {
 
 const active = samples.filter((s) => lastDoneAt === null || s.t <= lastDoneAt);
 const peak = (xs, k) => xs.reduce((m, s) => Math.max(m, s[k]), 0);
-// CONTROL (agreed with dashboard-lead after a 0-clangd reading fooled the first sampler): during the calls the
+// CONTROL (agreed with the dashboard maintainer after a 0-clangd reading fooled the first sampler): during the calls the
 // sampler must have seen at least one of our clangds with a working set over 100 MB. Without that, no peak from this
 // run is believed.
 const CONTROL_FLOOR_GB = 0.1;

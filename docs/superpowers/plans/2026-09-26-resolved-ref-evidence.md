@@ -82,7 +82,7 @@ a first-wins scalar makes the second correct specifier a phantom loss at baselin
 ⭐ **Designs 1-5 and design 6 fail DIFFERENTLY, and it matters.** 1-5 reconstruct, so they fail by
 being **incomplete** — a false quiet, invisible to any reader. The scalar would **manufacture** a loss,
 failing by being **confidently wrong** — which at least surfaces as a number someone can dispute. Only
-one class is visible from the output. *(Distinction: dashboard-lead.)*
+one class is visible from the output. *(Distinction: the dashboard maintainer.)*
 
 ## Measured: one edge can have two producers
 

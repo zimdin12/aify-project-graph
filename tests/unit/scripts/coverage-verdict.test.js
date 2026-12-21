@@ -1,6 +1,6 @@
 // ⛔⛔ THE PREDICATES BEHIND A REFUSAL, GIVEN A ROW INSTEAD OF ONE HAND-WATCH.
 //
-// dashboard-lead, 2026-09-29: "watching once and having a row are not the same thing, and I had been
+// The dashboard maintainer, 2026-09-29: "watching once and having a row are not the same thing, and I had been
 // treating them as if they were." Both predicates here were watched red by hand, once, on the day they were
 // written, inside `audit-rename-handling.mjs` — a 664-line self-executing script with no tests of its
 // internals, which nothing automated runs, and which 19 commits rest claims on.

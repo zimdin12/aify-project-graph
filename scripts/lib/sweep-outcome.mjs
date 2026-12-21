@@ -6,7 +6,7 @@
 // again reserves afresh, and that is the caller's decision, not a loop in here.
 //
 // ⛔ ONE CODE PER RECOVERY, NOT PER CAUSE. The aify-env schedule acts on the code alone (agreed with
-// dashboard-lead 2026-10-19). Exit 2 used to cover every refusal and an unanswered request exited 1, so a wrong
+// the dashboard maintainer 2026-10-19). Exit 2 used to cover every refusal and an unanswered request exited 1, so a wrong
 // key was retried for ever and a dashboard restart read as a bug. Each code now names one thing to do:
 //   2 run again now · 5 back off and try again · 6 stop this head; running again cannot fix it
 

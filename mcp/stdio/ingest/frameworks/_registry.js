@@ -13,7 +13,7 @@
 // The graph was right. The measurement was narrower than the thing it claimed to measure, and every
 // number stayed self-consistent, which is why nothing collided.
 //
-// ⭐ THE RULE THIS ENCODES (dashboard-lead, 2026-09-26): **A POPULATION IS A CLOSED SET, SO DERIVE
+// ⭐ THE RULE THIS ENCODES (the dashboard maintainer, 2026-09-26): **A POPULATION IS A CLOSED SET, SO DERIVE
 // IT, NEVER LIST IT.** A list you must remember to update is a defect with a delay on it; a population
 // you must remember to widen is the same defect whose symptom is a PERMANENT GREEN. Adding a plugin
 // here cannot narrow the audit's population, because there is no second place to remember.

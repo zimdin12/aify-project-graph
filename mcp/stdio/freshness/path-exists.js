@@ -65,7 +65,7 @@ export function existsWithExactCase(repoRoot, relPath) {
   // path to FALSE only. If it answers true for the wrong case, the segment walk below still answers
   // false; it can never turn a wrong-case path into a present one. The comparison that decides the
   // result is the exact one over a directory listing, which the platform cannot answer loosely.
-  // (Raised by dashboard-lead: do not ask the filesystem a question it is entitled to answer
+  // (Raised by the dashboard maintainer: do not ask the filesystem a question it is entitled to answer
   // case-insensitively. Correct as a rule — this call does not decide anything.)
   // ⛔⛔ AND IT IS NOT AN OPTIMISATION. THIS LINE IS A PREMISE OF THE FAIL-OPEN BRANCH BELOW.
   // Remove it and `existsWithExactCase(root, 'notadir/child.js')` — where `notadir` is a regular FILE
@@ -86,7 +86,7 @@ export function existsWithExactCase(repoRoot, relPath) {
   //
   // What DOES survive of the original reasoning: as a fast path to FALSE it cannot turn a wrong-case
   // path into a present one, because the deciding comparison is the exact match over a directory
-  // listing below. (Rule raised by dashboard-lead: do not ask the filesystem a question it is
+  // listing below. (Rule raised by the dashboard maintainer: do not ask the filesystem a question it is
   // entitled to answer case-insensitively. Correct — this call does not decide the CASE question.)
   if (!existsSync(join(repoRoot, relPath))) return false;
 

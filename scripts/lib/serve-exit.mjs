@@ -1,5 +1,5 @@
 // What a run of serve-provider-requests tells whoever schedules it: one exit code, chosen by the most severe outcome.
-// PURE. The contract was agreed with dashboard-lead on 2026-10-01; the aify-env plugin paces on it every 60s.
+// PURE. The contract was agreed with the dashboard maintainer on 2026-10-01; the aify-env plugin paces on it every 60s.
 //
 //   0  fine: every claimed call answered and stored, including none claimed. Keep the normal cadence.
 //   3  try again next tick: the dashboard unreachable, a 5xx or 429, a claim refused with 409, or a result refused

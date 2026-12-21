@@ -1,6 +1,6 @@
 // Answer the dashboard's `subgraph` call: the nodes and edges around one anchor or file, read from the graph index.
 //
-// Shape agreed with dashboard-lead on 2026-10-17. APG returns its own nodes and edges, and the dashboard maps them
+// Shape agreed with the dashboard maintainer on 2026-10-17. APG returns its own nodes and edges, and the dashboard maps them
 // to its drawing. Layers, groups and styling are the dashboard's, so no dashboard concept appears here.
 //
 //   args   { anchor | path (exactly one), depth 1..3 (1), limit 1..1000 (200), edgeKinds?, includeExternal (false) }
@@ -20,7 +20,7 @@ import { CODE_NODE_TYPES, EDGE_PROVENANCE_TYPES, FILE_LEVEL_TYPES } from '../../
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
 import { repoRelativeProblem } from './provider-paths.mjs';
 
-/** The bounds agreed with dashboard-lead. The limit's ceiling keeps a full answer under the service's 1 MiB body cap. */
+/** The bounds agreed with the dashboard maintainer. The limit's ceiling keeps a full answer under the service's 1 MiB body cap. */
 export const SUBGRAPH_BOUNDS = Object.freeze({
   depth: Object.freeze({ fallback: 1, max: 3 }),
   limit: Object.freeze({ fallback: 200, max: 1000 }),

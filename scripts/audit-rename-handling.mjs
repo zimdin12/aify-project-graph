@@ -99,7 +99,7 @@ async function phantomsIn(repo, dbPath) {
 
 // ⛔⛔ THE INVERSE DIRECTION, WHICH `phantomsIn` STRUCTURALLY CANNOT SEE.
 //
-// Named by dashboard-lead, 2026-09-29, and their framing is the one to keep: "if the population is
+// Named by the dashboard maintainer, 2026-09-29, and their framing is the one to keep: "if the population is
 // built from what the pass emitted, a rename the pass FAILS TO EMIT is not a failure, it is an
 // ABSENCE FROM THE POPULATION, and the check cannot fail on it."
 //
@@ -113,7 +113,7 @@ async function phantomsIn(repo, dbPath) {
 // independent of anything the pass chose to write. A tracked file that is indexable and still on disk
 // MUST have at least one node.
 //
-// ⛔⛔ THE NAME CARRIES THE LIMIT, and that is dashboard-lead's point rather than a style choice.
+// ⛔⛔ THE NAME CARRIES THE LIMIT, and that is the dashboard maintainer's point rather than a style choice.
 // The limit below ("blind to untracked files, so never reuse this as a completeness check") lived in a
 // note for one commit. A note is read by whoever wrote it. `coverageIn` is what somebody greps for when
 // they want to know whether the graph is complete, and they would find it, call it, and never open the
@@ -127,7 +127,7 @@ async function phantomsIn(repo, dbPath) {
 //
 // ⛔⛔ AND IT REFUSES RATHER THAN CLASSIFYING WHEN THE SKIP REPORT MIGHT BE INCOMPLETE. The first
 // version said the truncation at `orchestrator.js:1028` was "fail-closed in direction, which is the
-// direction to be wrong in", and that was not good enough. dashboard-lead walked it one step
+// direction to be wrong in", and that was not good enough. The dashboard maintainer walked it one step
 // further: past 50 skips, a DECLARED gap reads as unexplained, so the first person to hit 51 sees a red
 // that is A LIE ABOUT A FILE THE CAP DELIBERATELY LEFT ALONE — and the repair they reach for is
 // widening the allowance, which loses the real direction permanently and quietly.
@@ -171,7 +171,7 @@ async function coverageOfTrackedFiles(repo, dbPath, skipReport) {
 
   // ⭐ The precondition and the split live in `lib/coverage-verdict.mjs`, imported rather than inlined here.
   // Not tidiness: this file is a 664-line self-executing script with no tests of its internals, and a
-  // predicate written inside it CANNOT BE REACHED BY THE SUITE. dashboard-lead measured that the
+  // predicate written inside it CANNOT BE REACHED BY THE SUITE. The dashboard maintainer measured that the
   // script/module boundary — not priority or judgement — decides which guards ever get checked.
   return classifyCoverage({ population: indexable.length, gaps, skipReport });
 }
@@ -429,7 +429,7 @@ results.push(await runArm({
 }));
 // ⛔⛔ ARM G: SAME-BASENAME COLLISION — THE CASE EVERY OTHER ARM IN THIS FILE IS BLIND TO.
 //
-// Named by dashboard-lead, 2026-09-26, by reading forward a limit I had volunteered about the
+// Named by the dashboard maintainer, 2026-09-26, by reading forward a limit I had volunteered about the
 // CONSERVATION check: a ref repointed to a DIFFERENT file with the SAME BASENAME reads "conserved",
 // because `label` is a basename and a basename is an accepted address form. Their step was to point
 // that at THIS file's corpus, and it lands:
@@ -549,7 +549,7 @@ async function runCoverageControl() {
 
     // THE PLANT: remove every node for one file, leaving the file itself tracked and on disk. This is
     // the state a rename would leave if the pass deleted the old path's nodes and never indexed the
-    // new path — the case dashboard-lead named.
+    // new path — the case the dashboard maintainer named.
     const db = openDb(dbOf(repo));
     let plantedRows = 0;
     try {
@@ -567,7 +567,7 @@ async function runCoverageControl() {
     // ⛔⛔ EQUALITY AGAINST EXACTLY THE PLANTED SET, NOT MEMBERSHIP — and this is the one change in this
     // file that came from a FALSIFIED PREDICTION rather than from a defect anybody found.
     //
-    // dashboard-lead pre-registered, without having opened this repo: "mutate `coverageIn` so it
+    // The dashboard maintainer pre-registered, without having opened this repo: "mutate `coverageIn` so it
     // returns ALL tracked files rather than the uncovered ones; my prediction is STILL GREEN on ARM H".
     // Measured: the ARM went RED, so the prediction was wrong. But THIS LINE stayed green, because
     // `includes(...)` is satisfied by a limb that names every tracked file. What took the arm red was the

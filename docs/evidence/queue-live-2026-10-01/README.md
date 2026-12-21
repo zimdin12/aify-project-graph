@@ -46,7 +46,7 @@ the server script printed. At 36b6217 no JSON route reads a stored answer back.
 
 ## And on the live service (`live-service-output.txt`, `live-get.mjs`)
 
-After the scratch run, dashboard-lead deployed the read side (aify-dashboard `084f9f3`, schema 44:
+After the scratch run, the dashboard maintainer deployed the read side (aify-dashboard `084f9f3`, schema 44:
 `GET /api/v1/provider/requests/:requestId`) and queued one real `resolve` on the live service for this repository's
 project: a `module` anchor on `mcp/stdio/storage/taxonomy.js`. Their pre-registered expectations, each checked with
 a GET of my own:

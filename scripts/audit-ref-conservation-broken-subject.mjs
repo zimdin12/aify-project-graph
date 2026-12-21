@@ -6,7 +6,7 @@
 // DELETE AN EDGE FROM SQLITE. Those arms carry a caveat saying they prove the detector and not that
 // a loss happened — and I treated writing that caveat as discharging it.
 //
-// dashboard-lead's precondition says otherwise, and it is about WHICH SUBJECT, not about what the
+// The dashboard maintainer's precondition says otherwise, and it is about WHICH SUBJECT, not about what the
 // arms claim:
 //
 //     A PLANTED CONTROL PROVES THE INSTRUMENT WORKS.

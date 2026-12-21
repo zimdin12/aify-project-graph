@@ -1,6 +1,6 @@
 // ⛔⛔ A MULTI-LINE ANCHOR MUST RESOLVE AGAINST A CRLF FILE, AND THE MUTATION MUST NOT LEAVE A STRAY \r.
 //
-// Named by dashboard-lead 2026-09-29 from a live instance on their tree: two anchors stopped resolving
+// Named by the dashboard maintainer 2026-09-29 from a live instance on their tree: two anchors stopped resolving
 // with THE CODE THEY NAME COMPLETELY UNCHANGED, because the file had become CRLF and every `\n` in a
 // committed multi-line span matched nothing.
 //

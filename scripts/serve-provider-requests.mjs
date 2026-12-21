@@ -17,7 +17,7 @@
 // ⛔ A CLAIMED REQUEST IS ALWAYS ANSWERED, `ok: false` with the reason when it cannot be served, never left to
 // expire. An expired claim goes back to the queue for somebody else, who would get the same non-answer later.
 //
-// EXIT CODES ARE THE SCHEDULER'S WHOLE INTERFACE (scripts/lib/serve-exit.mjs, agreed with dashboard-lead):
+// EXIT CODES ARE THE SCHEDULER'S WHOLE INTERFACE (scripts/lib/serve-exit.mjs, agreed with the dashboard maintainer):
 //   0 fine, including nothing claimed · 2 stop until the configuration is fixed · 3 try again next tick ·
 //   1 unexpected, a bug. Several outcomes in one run: the most severe wins.
 import { DashboardSignalsClient, SignalsRefused, resultBody, isNoAnswer } from './lib/dashboard-signals-client.mjs';

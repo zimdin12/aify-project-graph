@@ -1,6 +1,6 @@
 # A second wrong-zero class, alive at HEAD, and invisible
 
-2026-09-25, at `d257f8e5`. Run because dashboard-lead asked a question nobody could answer from
+2026-09-25, at `d257f8e5`. Run because the dashboard maintainer asked a question nobody could answer from
 notes: **is there any measurement of apg's effect on agent work taken AFTER the recent fixes?**
 
 **The answer to that question is no.** No evidence directory here is dated after 2026-09-18, and HEAD

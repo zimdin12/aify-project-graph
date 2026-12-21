@@ -7,7 +7,7 @@
 // the claim was false the day it was written — `testbed.mjs` already had a copy, and on 2026-09-29 I
 // added a third while agreeing out loud that a duplicated predicate is two options, not documentation.
 //
-// ⇒ dashboard-lead's generalisation, which is why this file exists rather than a fourth comment:
+// ⇒ The dashboard maintainer's generalisation, which is why this file exists rather than a fourth comment:
 // THE FIX FOR "THE KNOWLEDGE DID NOT TRAVEL" IS NOT PROPAGATION, IT IS MAKING THE WRONG SPELLING
 // UNSPELLABLE. Propagation fixes today's call sites and leaves the next one to whoever writes it next
 // month; the cheap local spelling wins every time somebody is in a hurry, which is exactly what the

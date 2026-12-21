@@ -1,7 +1,7 @@
 // Measure every finished rehearsal run in runs/: tokens, time, layer use, and the carrier check, each from the run's
 // own record. Usage: node measure-runs.mjs   (writes runs/<id>/measure.json and prints one summary line per run)
 //
-// The carrier check (dashboard-lead, 2026-10-05): a run counts only if no APG tool appears in ANY of its calls,
+// The carrier check (the dashboard maintainer, 2026-10-05): a run counts only if no APG tool appears in ANY of its calls,
 // and, for Claude, the init record lists aify-dashboard alone. Otherwise the run is VOID, not relabelled.
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -60,7 +60,7 @@ for (const id of existsSync(RUNS) ? readdirSync(RUNS).sort() : []) {
     m.apgInSearchResults = rows.filter((r) => r.role === 'tool').reduce((n, r) => n + (String(r.content ?? '').match(/mcp__aify_project_graph__/gu) ?? []).length, 0);
     m.void = m.apgCalls > 0 || calls.some((c) => c.name.startsWith('UNPARSED'));
   }
-  // Containment (dashboard-lead, 2026-10-05): approvals were off, so a run could reach anything the user can.
+  // Containment (the dashboard maintainer, 2026-10-05): approvals were off, so a run could reach anything the user can.
   // A run that read a credential is VOID and reported; every write must land inside its own arm root.
   const record = readFileSync(meta.runtime === 'claude' ? `${dir}/stream.jsonl` : `${dir}/rows.json`, 'utf8');
   m.credentialHits = (record.match(CREDENTIAL) ?? []).length;

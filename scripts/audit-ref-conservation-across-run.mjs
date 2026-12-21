@@ -21,7 +21,7 @@
 // wrong, and a reader who has dismissed three wrong findings will dismiss the fourth without reading
 // it — which is how a real loss gets ignored by a working instrument. If ARM A cannot be made to pass
 // cleanly, this script is to be REPORTED AS DECORATION rather than tuned until it passes.
-// (Framing from dashboard-lead, 2026-09-26.)
+// (Framing from the dashboard maintainer, 2026-09-26.)
 //
 // ⛔ PRE-REGISTERED, BEFORE ANY RESULT EXISTED: if the planted drop in ARM B does not produce a
 // refusal NAMING FILE, RELATION AND TARGET, this check is DECORATION. Not "mostly works".
@@ -101,7 +101,7 @@ function listCandidates(root, ignoredDirs, dir = root, out = []) {
 // (`ingest/frameworks/shader_bindings.js:183,200,249`). Those refs became edges and the audit COULD
 // NEVER REPORT ONE LOST, because it never counted it.
 //
-// ⭐ Named by dashboard-lead: **A POPULATION IS A CLOSED SET, SO DERIVE IT, NEVER LIST IT.** A list
+// ⭐ Named by the dashboard maintainer: **A POPULATION IS A CLOSED SET, SO DERIVE IT, NEVER LIST IT.** A list
 // you must remember to update is a defect with a delay on it; a population you must remember to widen
 // is the same defect whose symptom is a PERMANENT GREEN. `FRAMEWORK_PLUGINS` is now the one list, and
 // `assertProducerCoverage` below fails if the set this audit covers ever stops matching it.
@@ -146,7 +146,7 @@ async function emittedNow(root) {
 
 // ⛔ A VACUITY GUARD, AND DELIBERATELY NOT CALLED A COVERAGE ASSERTION.
 //
-// dashboard-lead suggested asserting that the producer set the population was built from EQUALS the
+// The dashboard maintainer suggested asserting that the producer set the population was built from EQUALS the
 // set the orchestrator dispatches to. Once both read `FRAMEWORK_PLUGINS`, that equality is STRUCTURAL —
 // there is no second list to diverge, so an assertion comparing the array to itself would be two reads
 // of one source, which is the thing this whole exchange was about. Naming it a coverage assertion would
@@ -205,7 +205,7 @@ function generationOf(repo) {
 // "did a ref the graph held survive a run", and it would be dishonest to let it imply the other.
 //
 // ⛔⛔ STATED LIMIT 2 — THE CLASS THIS CHECK IS STRUCTURALLY BLIND TO: A REF THAT MOVED AND IS STILL
-// REPORTED CONSERVED. Named by dashboard-lead, 2026-09-26, and it is one class with two doors, not
+// REPORTED CONSERVED. Named by the dashboard maintainer, 2026-09-26, and it is one class with two doors, not
 // two separate caveats:
 //
 //   (a) WRONG NODE, SHARED ADDRESS FORM. The recorded side keys on the resolved node's address forms
@@ -222,7 +222,7 @@ function generationOf(repo) {
 // check answers PRESENCE, never CORRECTNESS OF TARGET. It is not a rename-correctness check and must
 // never be cited as one.
 //
-// ⭐ AND THE REPORTING CONSEQUENCE, which is dashboard-lead's sharper point: A COUNT CANNOT EXPRESS
+// ⭐ AND THE REPORTING CONSEQUENCE, which is the dashboard maintainer's sharper point: A COUNT CANNOT EXPRESS
 // EITHER DOOR. If a rename path ever reports on this, PUBLISH THE SET — the named file/relation/target
 // rows — because a conserved-count is exactly the shape that hides a moved ref. The arms already name
 // their rows; a percentage alone (see FINDING.md's 94.22%) does not and should not be read as if it did.

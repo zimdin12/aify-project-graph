@@ -1,7 +1,7 @@
 # aify-project-graph baseline for the way-of-working run
 
-Taken 2026-12-19/20 by graph-tech-lead for the cross-team way-of-working proposal (planetary_golf
-`docs/plans/way-of-working.md`). Each number has the command that reproduces it.
+Taken 2026-12-19/20 by the project maintainer for a way-of-working proposal written in another project. Each number has
+the command that reproduces it.
 
 ## Numbers
 
@@ -13,7 +13,7 @@ Taken 2026-12-19/20 by graph-tech-lead for the cross-team way-of-working proposa
 | Served MCP instructions, after the cut | 5,424 bytes (3,396 static text plus seed) | same command, on the cut commit |
 | tools/list, default profile (unchanged) | 25,809 bytes, 16 verbs | same command |
 | tools/list, lean profile (Codex, OpenCode) | 11,762 bytes, 6 verbs | same command |
-| graph-* skills used since 2026-09-20 | 0 Skill-tool calls and 0 typed slash commands, across 873 Claude Code transcripts on this PC. Controls in the same scan: stevens-way-code 329 calls, blast-radius 8, aify-project-graph 8; typed /color 798, /unslop 3 | grep over `~/.claude/projects/**/*.jsonl` newer than 2026-09-20 for `"name":"Skill","input":{"skill":"…"` and `<command-name>/…</command-name>` |
+| graph-* skills used since 2026-09-20 | 0 Skill-tool calls and 0 typed slash commands, across the maintainer's local Claude Code transcripts. Controls in the same scan: other skills and typed commands were found | grep over `~/.claude/projects/**/*.jsonl` newer than 2026-09-20 for `"name":"Skill","input":{"skill":"…"` and `<command-name>/…</command-name>` |
 
 Not seen: Codex, Hermes and OpenCode sessions keep no transcripts here, so skill use on those hosts is not counted.
 How a host bills the served bytes is the host's business: Claude Code injects the instructions into every session and

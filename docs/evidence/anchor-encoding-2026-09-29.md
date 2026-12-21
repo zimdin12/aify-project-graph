@@ -1,6 +1,6 @@
 # A multi-line anchor could not find code that had not changed
 
-**Named by dashboard-lead, 2026-09-29**, from a live instance on their own tree: two anchors stopped
+**Named by the dashboard maintainer, 2026-09-29**, from a live instance on their own tree: two anchors stopped
 resolving with the code they name completely unchanged, because the file had become CRLF and every `\n` in
 a committed multi-line span matched nothing.
 

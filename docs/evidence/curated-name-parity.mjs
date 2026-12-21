@@ -1,6 +1,6 @@
 // Does every CURATED tool-name string exist in the TOOLS registry?
 //
-// The mirror of dashboard-lead's `dashboard_state_save`: a name in a hand-maintained list that does
+// The mirror of the dashboard maintainer's `dashboard_state_save`: a name in a hand-maintained list that does
 // not exist in the registry. Here it fails SILENTLY rather than loudly — `selectListedTools` does
 // `TOOLS.filter(t => SET.has(t.name))`, so a misspelled name is simply dropped and the profile
 // advertises fewer verbs than intended with no error anywhere.

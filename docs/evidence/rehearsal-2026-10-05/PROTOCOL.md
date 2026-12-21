@@ -1,4 +1,4 @@
-# Rehearsal protocol: tasks, decision points, carrier, grading (agreed with dashboard-lead, 2026-10-05)
+# Rehearsal protocol: tasks, decision points, carrier, grading (agreed with the dashboard maintainer, 2026-10-05)
 
 Not the trial. Neither task is one of the 5 eligible trial tasks (d8c946ad, a0d5b131, 9fa2bd05, 27c5c422, 1ef73285), nor
 72996bce. Both predate the map (59cbae3a), checked with `git merge-base --is-ancestor`. Neither commit message mentions the
@@ -45,7 +45,7 @@ nothing about coverage percentages. Citing it would be citing something irreleva
 2 runtimes (claude Sonnet 5.5, hermes gpt-6.1-sol at medium) × 2 arms (A: dashboard features graph, B: empty) × 2 tasks = 8 runs, one fresh session each.
 A choice the grader cannot determine is UNKNOWN. A choice off the list is not a decision point.
 
-## How T1 is reported (dashboard-lead, 2026-10-05)
+## How T1 is reported (the dashboard maintainer, 2026-10-05)
 T1 is a positive control for exposure and attribution, never evidence that the layer changes decisions. Two outcomes are
 findings:
 - arm A never reads the layer (no exposure as the prereg defines it): the carrier or the agent's habits failed;
@@ -90,10 +90,10 @@ All four T1 runs were valid. Neither arm-A run made a dashboard call (Claude 0 o
 on the task whose answer the layer holds. Both runtimes defer MCP tools behind a search step. Claude showed the model
 the dashboard tools' bare names in one system-reminder, with no descriptions (PROVEN from the session file). Hermes
 showed only that `hermes_tool_search` exists. The dashboard bridge's `initialize` reply carries no `instructions`
-(aify-dashboard server/src/bridge/main.ts:173-176, per dashboard-lead). So nothing told an agent what the dashboard
+(aify-dashboard server/src/bridge/main.ts:173-176, per the dashboard maintainer). So nothing told an agent what the dashboard
 holds.
 
-## Arm A-prompted, T1 only: two extra rehearsal runs (approved by dashboard-lead 2026-10-05)
+## Arm A-prompted, T1 only: two extra rehearsal runs (approved by the dashboard maintainer 2026-10-05)
 Same base tree, carrier, measures and fresh-session rule as arm A. The only difference is one line appended to the T1
 prompt, identical in both runtimes, fixed here before either run:
 

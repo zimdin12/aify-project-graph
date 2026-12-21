@@ -1,6 +1,6 @@
 // Answer one call claimed from the dashboard's request queue. PURE: the resolver is passed in, nothing is read here.
 //
-// The calls and their shapes were agreed with dashboard-lead on 2026-10-01 against aify-dashboard 36b6217, whose
+// The calls and their shapes were agreed with the dashboard maintainer on 2026-10-01 against aify-dashboard 36b6217, whose
 // PROVIDER_CALLS are resolve, stamp and subgraph. `signals` left the queue: sweeps are the one signal path. subgraph's
 // shape was agreed on 2026-10-17 and lives in provider-subgraph.mjs.
 //

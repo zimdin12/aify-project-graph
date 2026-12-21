@@ -1,6 +1,6 @@
 // Q2 — RENAME ONTO AN OCCUPIED PATH. `git mv -f src/a.js src/b.js` where b.js ALREADY EXISTS.
 //
-// Asked by dashboard-lead: "A rename onto an occupied name is where I expect the conserved-count
+// Asked by the dashboard maintainer: "A rename onto an occupied name is where I expect the conserved-count
 // arithmetic to be right and the graph to be wrong — the counts add up because two symbols' references
 // merged, and every assertion passes."
 //

@@ -10,7 +10,7 @@
 
 /**
  * The service's cap on any request body, a posted result included: aify-dashboard server/src/http/server.ts
- * MAX_BODY_BYTES, 1 MiB, confirmed by dashboard-lead on 2026-10-17. Over it the service answers 413 body_too_large.
+ * MAX_BODY_BYTES, 1 MiB, confirmed by the dashboard maintainer on 2026-10-17. Over it the service answers 413 body_too_large.
  */
 export const SERVICE_BODY_CAP_BYTES = 1024 * 1024;
 

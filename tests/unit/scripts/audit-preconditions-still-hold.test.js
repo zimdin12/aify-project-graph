@@ -1,6 +1,6 @@
 // ⛔⛔ EVERY SYMBOL THE HAND-RUN AUDITS NAME MUST STILL RESOLVE.
 //
-// dashboard-lead's mitigation, 2026-09-29, and it is the right size for a gap I could not price. The
+// The dashboard maintainer's mitigation, 2026-09-29, and it is the right size for a gap I could not price. The
 // suite cannot run these audits — they build git fixtures, index them, and take minutes. But it can ask
 // whether their PRECONDITIONS still hold: do the modules they load exist, and do the symbols they destructure
 // off those modules still exist?

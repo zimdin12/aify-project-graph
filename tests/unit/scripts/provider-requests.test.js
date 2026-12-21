@@ -1,7 +1,7 @@
 // ⛔⛔ A QUEUED CALL IS ANSWERED WITH WHO SAW WHAT, OR REFUSED WITH WHY. NEVER LEFT TO EXPIRE, NEVER A BARE EMPTY.
 //
 // The dashboard's request queue (aify-dashboard 36b6217): PROVIDER_CALLS = resolve, stamp, subgraph. Shapes agreed
-// with dashboard-lead on 2026-10-01:
+// with the dashboard maintainer on 2026-10-01:
 //   stamp    args {anchors: [anchor]} -> {stamps: [{anchor, stamp: {hash, stampVersion, commit}} | {anchor, refused, reason}]}
 //   resolve  args {anchors: [anchor]} -> {results: [{anchor, status: found|gone|ambiguous|unwatched, candidates?, reasonCode?}]}
 //   subgraph args {anchor | path, depth?, limit?, edgeKinds?, includeExternal?} -> provider-subgraph.mjs (agreed 2026-10-17)

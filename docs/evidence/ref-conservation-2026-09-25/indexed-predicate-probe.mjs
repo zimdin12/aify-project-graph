@@ -2,7 +2,7 @@
 //
 // Three sites decided whether indexing happened by the PRESENCE OF A NAMED ARTIFACT
 // (`existsSync(.aify-graph/graph.sqlite)`): `linkage-scratch-repo.mjs:isIndexed`, its caller's guard in
-// `linkage-scope-runner.mjs`, and `testbed.mjs`'s status row. The shape was named by dashboard-lead,
+// `linkage-scope-runner.mjs`, and `testbed.mjs`'s status row. The shape was named by the dashboard maintainer,
 // 2026-09-29; the correct predicate already existed in the tree at `testbed.mjs:365`.
 //
 // ⛔ THIS CALLS THE REAL `isIndexed()`, NOT A COPY OF ITS BODY. The first version of this probe

@@ -90,7 +90,7 @@ export class ScratchRepo {
    * ⛔⛔ THIS READS THE GRAPH. IT USED TO CHECK THAT A FILE EXISTED, which is a different question, and
    * the docstring above already promised the harder one.
    *
-   * The shape, named by dashboard-lead 2026-09-29: a predicate that decides whether work happened by
+   * The shape, named by the dashboard maintainer 2026-09-29: a predicate that decides whether work happened by
    * the PRESENCE OF A NAMED ARTIFACT rather than by reading it. An index that exits 0 having written
    * only Directory/Config nodes — the shape an interrupted run leaves — satisfies `existsSync` and
    * reports the graph arm as treated while it is effectively untreated.

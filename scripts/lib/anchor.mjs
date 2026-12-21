@@ -49,7 +49,7 @@ export function resolveAnchor(source, anchor) {
   //
   // ⛔⛔ AND THE MATCH HAPPENS IN THE FILE'S OWN LINE ENDINGS, NOT THE ANCHOR'S.
   //
-  // Named by dashboard-lead 2026-09-29, from a live instance on their tree: two anchors stopped
+  // Named by the dashboard maintainer 2026-09-29, from a live instance on their tree: two anchors stopped
   // resolving with THE CODE THEY NAME COMPLETELY UNCHANGED, because the file had become CRLF and every
   // `\n` in a committed multi-line span matched nothing.
   //

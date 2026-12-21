@@ -92,7 +92,7 @@ describe('installGraphHook', () => {
   });
 
   it('★★★ a configured hooks directory is REFUSED, and nothing is written anywhere', () => {
-    // dashboard-lead, 2026-10-17: aify-dashboard sets core.hooksPath=.githooks, and the install reported success
+    // the dashboard maintainer, 2026-10-17: aify-dashboard sets core.hooksPath=.githooks, and the install reported success
     // into .git/hooks, which git never reads there.
     git(repo, 'config', 'core.hooksPath', '.githooks');
     // CONTROL: git itself says the hooks moved, so the refusal below is answering the real configuration.

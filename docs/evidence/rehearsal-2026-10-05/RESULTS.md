@@ -1,7 +1,7 @@
 # Usefulness-trial rehearsal: results (2026-10-05)
 
 The rehearsal of the v0.8 usefulness trial (aify-dashboard docs/PREREGISTRATION-v0.8.md), agreed with
-dashboard-lead. Protocol: [PROTOCOL.md](PROTOCOL.md). It touched none of the trial's frozen material.
+the dashboard maintainer. Protocol: [PROTOCOL.md](PROTOCOL.md). It touched none of the trial's frozen material.
 
 ## Headline: the treatment was never delivered
 In arm A, the dashboard held APG's feature map (94 nodes; for T1 the callers-and-callees description states the
