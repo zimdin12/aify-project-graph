@@ -27,7 +27,7 @@
         "collectedAt": { "type": "string", "format": "date-time" },
         "freshnessBasis": {
           "type": "string",
-          "enum": ["git_commit", "file_mtime", "compile_db_hash", "unknown"]
+          "enum": ["git_commit", "file_mtime", "mtime", "compile_db_hash", "tsconfig_hash", "unknown"]
         },
         "freshnessValue": { "type": "string" },
         "compileDbHash": { "type": "string" },

@@ -35,7 +35,7 @@ describe('record-volume canary', () => {
 
   it('is checked BEFORE the import, not inferred from its duration', () => {
     const canary = src.indexOf('RECORDS_PER_FILE_ANOMALY)');
-    const importCall = src.indexOf('importStats = importV02Collection');
+    const importCall = src.indexOf('importStats = importCodeIntelEnvelope');
     expect(canary).toBeGreaterThan(-1);
     expect(canary).toBeLessThan(importCall);
   });

@@ -41,7 +41,7 @@ Records carry `confidence` ∈ {`high`, `medium`, `low`}. Direct call references
 
 ## Freshness
 
-`session.freshnessBasis` ∈ {`git_commit`, `file_mtime`, `compile_db_hash`, `unknown`} and `session.freshnessValue` together describe what the provider's freshness is anchored to. Plan #3 (graph merge + freshness) consumes these to render `code_intel=fresh|stale|partial` in briefs and packets.
+`session.freshnessBasis` is one of the values the [collection schema](../schemas/code-intel-collection.v0.2.schema.json) lists (the bundled backends write `compile_db_hash`, `tsconfig_hash` and `mtime`), and `session.freshnessValue` together describe what the provider's freshness is anchored to. Plan #3 (graph merge + freshness) consumes these to render `code_intel=fresh|stale|partial` in briefs and packets.
 
 ## Wrapper expectations
 

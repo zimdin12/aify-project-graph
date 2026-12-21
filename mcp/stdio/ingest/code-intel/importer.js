@@ -1377,7 +1377,8 @@ function importV01Jsonl(raw, db) {
   };
 }
 
-// Both CLI paths validate through this entry before the collection can reach the graph.
+// Every collection reaches the graph through this entry: the MCP tool, the command and the file importer. The MCP tool
+// used to skip the check, so a backend the schema did not know worked there and failed in the command.
 export function importCodeIntelEnvelope(envelope, db) {
   const validation = validateAny(envelope);
   if (!validation.valid || detectSchemaVersion(envelope) !== '0.2') {

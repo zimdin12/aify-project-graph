@@ -22,6 +22,9 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ### Fixed
 
+- **`apg code-intel collect typescript|python --import` imports what it collected.** It refused every such collection,
+  because the schema did not list the two freshness values those backends write. The MCP tool skipped that check and
+  worked; it now goes through the same check, so the two cannot disagree again.
 - **An anchor on a folder is refused, not reported as gone**, in a queued code question and in a sweep. The folder is
   there; it is not a file.
 - **An anchored file over the size cap says `too_large`** when no parser covers it. It said the file could not be read.

@@ -53,7 +53,7 @@ function fakeProvider(session) {
       // envelope do not prove the journey completed. Same liveness class as the
       // exact-anchor case, one layer up, in the test written to close a liveness gap.
       return {
-        schemaVersion: '0.2',
+        schema_version: '0.2',
         collectionId: `ci-test-${session.positionGuessSkipped ?? 'na'}-${session.refsTruncatedSymbols ?? 'na'}`,
         status: 'ok',
         provider: PROVIDER_SLOT,
@@ -61,10 +61,9 @@ function fakeProvider(session) {
         projectRoot: repoRoot,
         language: LANGUAGE,
         repoCommit: 'abc1234',
-        createdAt: new Date().toISOString(),
-        operations: { requested: ['references'] },
+        operations: { references: { status: 'ok', count: 0 } },
         records: [],
-        session,
+        session: { collectedAt: new Date().toISOString(), freshnessBasis: 'unknown', ...session },
       };
     },
   });

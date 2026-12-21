@@ -29,7 +29,7 @@ import { createCppClangdProvider } from '../../code-intel/providers/cpp-clangd.j
 import { createTsLangServerProvider } from '../../code-intel/providers/ts-langserver.js';
 import { createPyrightProvider } from '../../code-intel/providers/pyright.js';
 import { openDb, openExistingDb } from '../../storage/db.js';
-import { importV02Collection } from '../../ingest/code-intel/importer.js';
+import { importCodeIntelEnvelope } from '../../ingest/code-intel/importer.js';
 import { loadEffectiveIgnoredDirs, pathContainsIgnoredDir } from '../../ingest/ignored-dirs.js';
 
 // FIX 2 (test-round-2026-05-31): `language` used to be required-with-no-default,
@@ -366,7 +366,7 @@ export async function graphCollectCodeIntel({ repoRoot, language, scope = 'chang
     // the trust spine could never reach full coverage — capping the whole
     // exhaustiveness story at ~24% verified.
     //
-    // importV02Collection takes the envelope OBJECT, so the serialize →
+    // importCodeIntelEnvelope takes the envelope OBJECT, so the serialize →
     // write → read → parse round-trip was pure overhead. Removing it also stops
     // us leaving a full copy of every collection on disk (452MB of leftover
     // code-intel-*.json envelopes measured on that repo).
@@ -451,7 +451,7 @@ export async function graphCollectCodeIntel({ repoRoot, language, scope = 'chang
           }
         } catch { result.session.filesEligible = null; }
       }
-      importStats = importV02Collection(result, db);
+      importStats = importCodeIntelEnvelope(result, db);
       edgeSample = sampleLspEdges(db, { cap: 10 });
     } finally { db.close(); }
   } catch (err) {
