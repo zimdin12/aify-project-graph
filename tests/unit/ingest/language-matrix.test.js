@@ -156,7 +156,13 @@ describe('PHP constructs (final edges of tests/fixtures/ingest/matrix-php)', () 
   });
 
   it('★★★ forbidden (#5 negative control): a Route::get in a repository without Laravel makes no Route node', () => {
-    expect(phpEdges.filter((e) => e.to_type === 'Route' || e.from_type === 'Route')).toEqual([]);
+    // The file itself is typed Route by its path (routes/*.php), as the folder's child. What must not be there is a node
+    // for the route it declares, which is what the framework plugin adds. The old check read edges only, and passed
+    // because the folder's link to the file was being deleted.
+    const file = 'routes/web.php';
+    expect(indexed.get('matrix-php').nodes.filter((n) => n.type === 'Route').map((n) => [n.file_path, n.label])).toEqual([[file, 'web.php']]);
+    expect(phpEdges.filter((e) => e.to_type === 'Route' || e.from_type === 'Route').map((e) => [e.from_type, e.relation, e.to_label]))
+      .toEqual([['Directory', 'CONTAINS', 'web.php']]);
   });
 
   // KNOWN DEFECTS, pinned so they cannot pass silently. `it.fails` turns RED the day the defect is fixed, and the fix
