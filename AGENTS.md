@@ -42,7 +42,7 @@ Each doc pins the clone to a runtime-specific path so two runtimes on the same m
 
 **Skills** — the install doc copies the whole `integrations/<runtime>/skill{,s}/` tree with a directory loop, so new skills are picked up without updating these docs. **Both Claude Code and Codex support skills natively**: Claude Code loads from `~/.claude/skills/`, Codex from `~/.codex/skills/` (see `install.codex.md` Step 3). OpenCode doesn't load skill files today; MCP tool descriptions are self-documenting there.
 
-**Verify** — on first session after restart: `graph_health()` should return a trust/indexing summary. If no graph exists yet, call `graph_index(force=true)` or run the `graph-build-all` skill. If the tool is not found, the MCP didn't register (rerun the relevant install-doc step).
+**Verify** — on first session after restart: `graph_health()` should return a trust/indexing summary. If no graph exists yet, call `graph_index(force=true)` or ask the agent to "generate project graphs". If the tool is not found, the MCP didn't register (rerun the relevant install-doc step).
 
 **Marketplace/package validation** — this repo ships `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and `.agents/plugins/marketplace.json`. Before publishing an integration update, run `npm run validate:marketplace`.
 
@@ -50,22 +50,16 @@ Each doc pins the clone to a runtime-specific path so two runtimes on the same m
 
 **This step is not optional if you want the planning briefs to do work.** The empty-overlay case was measured (2026-04-19 deep bench): `brief.plan.md` shrinks to ~70 tokens of headers with no action-bearing content, and brief-only loses tokens vs live MCP on plan tasks. With a populated `.aify-graph/functionality.json`, plan briefs gain `open:/tests:/load:` per feature and brief-only wins plan tasks −19% tokens / −28% duration.
 
-Before the first index in a repo, do the hygiene check that `/graph-build-all`
+Before the first index in a repo, do the hygiene check that the full build
 does: add `.aify-graph/` to `.gitignore`, and add repo-local scratch/build
 patterns to `.aifyignore` before graph generation if needed. Examples:
 `build-linux-techlead`, `generated/**`, `*.tmp.cpp`. This prevents local
 artifacts from entering the initial graph.
 
-On Claude Code:
-```
-/graph-build-all
-```
-The skill checks ignore hygiene, builds the graph, drafts a `functionality.json`
-with feature anchors, and shows a diff for the user to accept. Takes 1-2
+On Claude Code and Codex, say "generate project graphs". The `aify-project-graph` skill
+follows its `references/build.md`: it checks ignore hygiene, builds the graph, drafts a
+`functionality.json` with feature anchors, and shows a diff for the user to accept. Takes 1-2
 minutes and one user review pass.
-
-On Codex:
-Use the shipped `graph-build-all` skill for first setup. Codex loads it from `~/.codex/skills/` after install; it is not a slash command, but the agent should follow it when the user asks to generate project graphs. Use `graph-build-functionality` later for overlay-only refreshes.
 
 On OpenCode (no skills), or if you want the manual fallback:
 ```bash
@@ -170,11 +164,11 @@ node <target-path>/scripts/graph-brief.mjs <target-repo>
 
 ## Functionality + task overlays (Claude Code)
 
-For richer briefs, use the skills to build overlays:
+For richer briefs, build the overlays. The `aify-project-graph` skill has the steps:
 
-1. `/graph-build-functionality` — agent proposes `.aify-graph/functionality.json` from repo structure; user reviews diff
-2. `/graph-build-tasks` — agent pulls open tasks from whatever tracker is connected (ClickUp/Asana/Linear/Jira/GitHub) and attributes them to features
-3. `/graph-anchor-drift` — run after commits that touched anchored code; proposes targeted anchor patches
+1. `references/feature-map.md` — agent proposes `.aify-graph/functionality.json` from repo structure; user reviews diff
+2. `references/tasks.md` — agent pulls open tasks from whatever tracker is connected (ClickUp/Asana/Linear/Jira/GitHub) and attributes them to features
+3. `references/feature-map.md`, anchor repair — run after commits that touched anchored code; proposes targeted anchor patches
 
 After running any of these, regenerate briefs: the `FEATURES` / `OPEN_TASKS` / `TRUST` sections in brief.plan.md automatically pick up the new data.
 
@@ -218,7 +212,7 @@ This is the "4 agents work in the same folder" case. It's supported — here's h
   - An in-process queue (FIFO) stops multiple verbs *within one agent's MCP server* from racing each other.
   - `.aify-graph/.write.lock` (proper-lockfile) serializes across agent processes. The retry budget is ~3 minutes of polite backoff, which covers a peer doing a first-time full index on most repos.
 - **Stale cache never lies.** Each agent's MCP server has a 5-second freshness cache — that's per-process. If agent A reindexes, agent B sees the new state on its next verb call (at worst 5 seconds later).
-- **Overlays (`functionality.json`, `tasks.json`) are plain files.** Standard git workflow applies: whoever edits last wins. Use `/graph-feature-edit` + `/graph-task-edit` for surgical single-edits so diffs stay small and mergeable.
+- **Overlays (`functionality.json`, `tasks.json`) are plain files.** Standard git workflow applies: whoever edits last wins. Edit one feature or task at a time (the skill's `references/feature-map.md` and `references/tasks.md`) so diffs stay small and mergeable.
 
 **What to watch for:**
 
@@ -229,7 +223,7 @@ This is the "4 agents work in the same folder" case. It's supported — here's h
 
 **Team hygiene (applies in addition to the etiquette above):**
 
-- **One agent owns the overlay lifecycle.** `/graph-build-functionality` and `/graph-build-tasks` produce JSON diffs the user reviews. Running these from multiple agents at once creates merge thrash. Designate one agent (usually the tech-lead role) to own overlay updates; others consume them.
+- **One agent owns the overlay lifecycle.** The feature-map build and the task sync produce JSON diffs the user reviews. Running these from multiple agents at once creates merge thrash. Designate one agent (usually the tech-lead role) to own overlay updates; others consume them.
 - **Split by feature, not by verb.** Two agents calling `graph_impact` on different symbols is fine. Two agents calling `graph_index(force=true)` at the same time is wasted work.
 - **If you see a staleness warning in your `_warnings` envelope**, a teammate likely just landed commits. Prefer re-reading the brief over forcing a reindex yourself — the next verb call will refresh via ensureFresh if needed.
 

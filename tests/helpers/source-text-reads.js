@@ -90,6 +90,8 @@ export const KNOWN_PRODUCT_SOURCE_READERS = new Set([
   'tests/unit/integrations/no-surface-claims-bundled-clangd.test.js',
   'tests/unit/integrations/no-surface-licenses-absence.test.js',
   'tests/unit/integrations/refresh-docs-parity.test.js',
+  // Its artifact is text: the names and file pointers printed to a reader, across every file that prints any.
+  'tests/unit/integrations/retired-skills-are-not-named.test.js',
   'tests/unit/integrations/verb-count-parity.test.js',
   'tests/unit/no-extension-list-outside-the-registry.test.js',
   'tests/unit/no-raw-nul-bytes.test.js',

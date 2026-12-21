@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/zimdin12/aify-project-graph/blob/main/docs/schemas/tasks.schema.json",
   "title": "aify-project-graph tasks overlay",
-  "description": "Task snapshot bound to features. Lives at `.aify-graph/tasks.json`. Written by /graph-build-tasks from an external tracker (ClickUp/Asana/Linear/Jira/GitHub) or hand-authored for local work. Permissively loaded; see docs/schema-versions.md.",
+  "description": "Task snapshot bound to features. Lives at `.aify-graph/tasks.json`. Written by the task sync from an external tracker (ClickUp/Asana/Linear/Jira/GitHub) or hand-authored for local work. Permissively loaded; see docs/schema-versions.md.",
   "type": "object",
   "required": ["tasks"],
   "properties": {
@@ -32,7 +32,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "External tracker ID (e.g. 'CU-8234', 'ENG-412', '#123') OR local ID (e.g. 'T-local-42'). /graph-task-edit warns when editing tracker IDs locally — those don't sync back."
+          "description": "External tracker ID (e.g. 'CU-8234', 'ENG-412', '#123') OR local ID (e.g. 'T-local-42'). The single-task edit warns when editing tracker IDs locally — those don't sync back."
         },
         "title": {
           "type": "string",
@@ -55,7 +55,7 @@
         "labels": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "Free-form labels from the tracker (e.g. 'bug', 'P1', 'regression'). /graph-walk-bugs can filter on these."
+          "description": "Free-form labels from the tracker (e.g. 'bug', 'P1', 'regression'). The bug walk can filter on these."
         },
         "priority": {
           "type": "string",
@@ -72,7 +72,7 @@
         },
         "evidence": {
           "type": "string",
-          "description": "Why this task was bound to these features. Written by /graph-build-tasks so attribution is auditable. Prefer machine-readable prefixes such as `tag:`, `commit:`, `branch:`, `path:`, `title:`, or `spec:` so brief generation can distinguish strong code-anchored links from broader/spec mappings."
+          "description": "Why this task was bound to these features. Written by the task sync so attribution is auditable. Prefer machine-readable prefixes such as `tag:`, `commit:`, `branch:`, `path:`, `title:`, or `spec:` so brief generation can distinguish strong code-anchored links from broader/spec mappings."
         },
         "link_strength": {
           "type": "string",

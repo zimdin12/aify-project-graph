@@ -7,6 +7,13 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ## [Unreleased]
 
+### Removed
+
+- **The 12 separate `graph-*` skills** (`/graph-build-all`, `/graph-guide`, `/graph-dashboard` and the rest). Nobody
+  uses them any more. Their steps moved into the `aify-project-graph` skill, one file per job under `references/`. Ask in plain
+  words ("generate project graphs"). `scripts/deploy-skills.mjs` now installs whole skill folders, and removes an
+  installed copy of a retired skill only when its files equal a version this repo shipped.
+
 ## [0.10.0] — 2026-10-01
 
 The dashboard's code-graph seam gets its first real provider. For weeks the seam was tested and green, but nothing ever

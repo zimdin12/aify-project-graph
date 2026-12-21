@@ -51,9 +51,9 @@ describe('the SKILLS carry what the server reports', () => {
   it('★ every runtime skill tree explains refreshMechanism', () => {
     for (const rt of RUNTIMES) {
       const root = readFileSync(join(REPO, 'integrations', rt, 'skill', 'SKILL.md'), 'utf8');
-      const guide = readFileSync(join(REPO, 'integrations', rt, 'skills', 'graph-guide', 'SKILL.md'), 'utf8');
+      const guide = readFileSync(join(REPO, 'integrations', rt, 'skill', 'references', 'workflow.md'), 'utf8');
       expect(root, `${rt} session-start skill`).toMatch(/refreshMechanism/);
-      expect(guide, `${rt} graph-guide`).toMatch(/refreshMechanism/);
+      expect(guide, `${rt} workflow guide`).toMatch(/refreshMechanism/);
     }
   });
 

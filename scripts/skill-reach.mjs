@@ -21,7 +21,7 @@ const ROOT = 'C:/Users/user/.claude/projects';
 const FAKE = 'definitely-not-a-real-skill-zzz';
 const BASELINE = ['Bash', 'Read', 'Edit'];
 // The skills whose JOB is teaching graph reach, per the MCP server instructions.
-const GRAPH_SKILLS = ['aify-project-graph', 'graph-guide', 'cpp-inner-loop'];
+const GRAPH_SKILLS = ['aify-project-graph', 'cpp-inner-loop'];
 
 async function* jsonl(dir) {
   for (const e of await readdir(dir, { withFileTypes: true })) {

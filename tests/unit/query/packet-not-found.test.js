@@ -3,7 +3,7 @@
 // ⛔ FIELD REPORT (the field test, f556625). On a repo with no overlay:
 //     graph_packet({target: "renderPacket"})                    ← typo for renderPacketLines
 //     graph_packet({target: "ZZZ_definitely_not_a_symbol_12345"})
-// returned BYTE-IDENTICAL output: "OVERLAY NOT BUILT … run /graph-build-functionality".
+// returned BYTE-IDENTICAL output: "OVERLAY NOT BUILT … build the feature map".
 // Control: the correctly spelled symbol returns a full packet on the same repo, so the overlay
 // was never the obstacle.
 //

@@ -104,7 +104,7 @@ describe('graph_packet — schema invariants', () => {
     await writeManifest(repo);
     const out = await graphPacket({ repoRoot: repo, target: 'feature:nonexistent' });
     expect(out).toMatch(/OVERLAY NOT BUILT/);
-    expect(out).toMatch(/graph-build-functionality/);
+    expect(out).toMatch(/references\/feature-map\.md/);
     expect(out).toMatch(/SNAPSHOT:/); // still includes snapshot for context
   });
 

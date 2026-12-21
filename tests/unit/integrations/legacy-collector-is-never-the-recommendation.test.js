@@ -3,7 +3,7 @@
 // `tools/code-intel/cpp-clangd/extract.mjs` is the source-scan v0.1 path. The compiler-backed path is v0.2:
 // `apg code-intel collect cpp` (or the MCP verb graph_collect_code_intel) and then scripts/import-code-intel.mjs, which
 // routes a v0.2 envelope to the validated importer since #19's step 2. AGENTS.md and install.pi.md already named v0.2
-// first, but /graph-build-all's C++ step ran only extract.mjs, so the one skill that sets a repo up taught the legacy path.
+// first, but the full build's C++ step ran only extract.mjs, so the one skill that sets a repo up taught the legacy path.
 //
 // The unit is the section (heading to heading): wherever extract.mjs appears, its section must call it legacy AND name
 // the v0.2 command, so a reader who copies the block has been shown the other one first.

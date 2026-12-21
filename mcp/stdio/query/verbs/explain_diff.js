@@ -396,7 +396,7 @@ export async function graphExplainDiff({ repoRoot, range, staged = false, files,
             layers: layers.layers,
             unassigned_files: layers.unassigned,
           }
-        : { available: false, note: 'No architecture.json intelligence overlay — run /graph-build-intelligence to enable layer-span analysis.' },
+        : { available: false, note: 'No architecture.json intelligence overlay — build the intelligence layer (aify-project-graph skill, references/intelligence.md) to enable layer-span analysis.' },
       tests_adjacent: tests,
       risk: {
         score,

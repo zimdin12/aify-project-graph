@@ -94,8 +94,8 @@ describe('a remedy never sends an agent to a verb it cannot call', () => {
 
   it('NEGATIVE CONTROL: the matcher rejects a token that is not a registered verb', () => {
     expect(namedVerbsIn('try graph_not_a_real_verb for this')).toEqual([]);
-    // ...and a slash command is not a verb: consequences.js names /graph-build-functionality.
-    expect(namedVerbsIn('run /graph-build-functionality to create the feature map.')).toEqual([]);
+    // ...and a skill path is not a verb: consequences.js names the aify-project-graph skill.
+    expect(namedVerbsIn('build the feature map (aify-project-graph skill, references/feature-map.md).')).toEqual([]);
   });
 
   it('⛔ graph_dashboard tells an agent it is NOT for them, and points at verbs that are', () => {

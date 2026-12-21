@@ -41,7 +41,7 @@ if (stats.anchorValidation && stats.anchorValidation.brokenFeatures > 0) {
     const misses = [...s.missingSymbols, ...s.missingFiles].slice(0, 3).join(', ');
     console.log(`  - ${s.feature}: ${s.resolved}/${s.declared} anchors resolved${misses ? ` (missing: ${misses})` : ''}`);
   }
-  console.log('  → edit .aify-graph/functionality.json or run /graph-anchor-drift');
+  console.log('  → edit .aify-graph/functionality.json or repair the anchors (aify-project-graph skill, references/feature-map.md)');
 } else if (stats.anchorValidation && stats.anchorValidation.checkedFeatures > 0) {
   console.log(`✓ anchors: ${stats.anchorValidation.checkedFeatures} features, all resolved`);
 }

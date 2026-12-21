@@ -11,10 +11,10 @@
 // description IS the feature. Preserving it per runtime meant every improvement stranded in the
 // canonical tree, and `--check` reported "skills in sync" while it had:
 //
-//     graph-anchor-drift   claude-code names the failure mode ("reports NOTHING GOVERNS THIS —
+//     one skill            claude-code names the failure mode ("reports NOTHING GOVERNS THIS —
 //                          the answer looks the same as a genuinely unowned file"); the other
 //                          three carried the older generic text
-//     graph-pull-context   same shape
+//     another              same shape
 //
 // So codex, cursor and hermes agents were deciding whether to invoke these skills from the WEAKER
 // text, and the checker was structurally unable to say so.
@@ -74,11 +74,10 @@ const splitDoc = (text) => {
     : { frontmatter: '', body: normalized };
 };
 
-// Every shipped skill doc: the main skill plus one per skills/<name>/.
-const docs = ['skill/SKILL.md'];
-for (const entry of readdirSync(join(INTEGRATIONS, CANONICAL, 'skills'), { withFileTypes: true })) {
-  if (entry.isDirectory()) docs.push(`skills/${entry.name}/SKILL.md`);
-}
+// Every shipped skill file. SKILL.md keeps its runtime's frontmatter; everything else (references/) is copied whole.
+const filesUnder = (rel) => readdirSync(join(INTEGRATIONS, CANONICAL, rel), { withFileTypes: true })
+  .flatMap((e) => (e.isDirectory() ? filesUnder(`${rel}/${e.name}`) : [`${rel}/${e.name}`]));
+const docs = [...filesUnder('skill'), ...filesUnder('skills')];
 
 const check = process.argv.includes('--check');
 const drifted = [];
@@ -101,6 +100,13 @@ for (const rel of docs) {
       continue;
     }
     const current = readFileSync(path, 'utf8');
+    if (!rel.endsWith('/SKILL.md')) {
+      const canonical = readFileSync(join(INTEGRATIONS, CANONICAL, rel), 'utf8');
+      if (current === canonical) continue;
+      drifted.push(`${runtime}/${rel}`);
+      if (!check) writeFileSync(path, canonical, 'utf8');
+      continue;
+    }
     const { frontmatter, body } = splitDoc(current);
     const synced = withCanonicalDescription(frontmatter, canonicalDoc.frontmatter);
     if (synced === null) {

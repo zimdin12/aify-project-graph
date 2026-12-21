@@ -55,7 +55,7 @@ export function buildSessionSeed(repoRoot) {
     }
 
     // Fall back to the orientation brief's own summary when there is no overlay,
-    // so a repo that never ran /graph-build-functionality still gets a seed.
+    // so a repo with no feature map still gets a seed.
     if (lines.length === 0) {
       const briefPath = join(dir, 'brief.agent.md');
       if (existsSync(briefPath)) {

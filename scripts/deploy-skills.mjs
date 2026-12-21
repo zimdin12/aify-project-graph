@@ -20,11 +20,12 @@
 // variable. "Empty population" was not a measurement; it was an assumption I had not checked, made
 // in the same breath as a rule saying an empty population is a finding rather than a pass.
 
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, statSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync, rmSync, statSync } from 'node:fs';
+import { basename, join, dirname } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { classifyInstallation, summariseDeployment, detectShadowRoots, foreignTarget } from './lib/skill-deployment.mjs';
+import { RETIRED_SKILLS, classifyRetired, isOurs } from './lib/retired-skills.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK_ONLY = process.argv.includes('--check');
@@ -44,8 +45,8 @@ const HOME = homedir();
 // earlier version deployed to one root and WARNED about the other, which left a real stale copy on
 // disk and made every run carry a caveat nobody could act on.
 //
-// ⚠ It also means NOTHING IS DELETED. Replacing the skill directories we own leaves anything else
-// in that root untouched, which the shadow-and-delete approach could not promise.
+// ⚠ ONE THING IS DELETED: a copy of a RETIRED skill whose files equal a version APG shipped (lib/retired-skills.mjs).
+// Everything else in the root is left untouched, including an edited copy under a retired name.
 //
 // install.hermes.md already records why this matters, measured 2026-08-07: HERMES_HOME was
 // %LOCALAPPDATA%\hermes while BOTH documented defaults were wrong, so an install "reported success"
@@ -80,39 +81,47 @@ function nameOf(file) {
   return m ? m[1] : null;
 }
 
-/** Source skills for one runtime tree, DISCOVERED from disk — never a hardcoded roster. */
+/** Every file under a directory, as forward-slash relative paths. */
+const filesUnder = (dir, prefix = '') => readdirSync(join(dir, prefix), { withFileTypes: true }).flatMap((e) => {
+  const rel = prefix ? `${prefix}/${e.name}` : e.name;
+  return e.isDirectory() ? filesUnder(dir, rel) : [rel];
+});
+
+/**
+ * Source files for one runtime tree, DISCOVERED from disk — never a hardcoded roster. One row per shipped file,
+ * because a skill is its whole folder: SKILL.md points into references/, and installing SKILL.md alone ships
+ * pointers to files that are not there. The SKILL.md row is labelled with the bare skill name.
+ */
 function discoverSources(sourceRoot) {
-  const out = [];
-  const parent = join(sourceRoot, 'skill', 'SKILL.md');
-  if (existsSync(parent)) out.push({ name: nameOf(parent), path: parent });
   const dir = join(sourceRoot, 'skills');
-  if (existsSync(dir)) {
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      if (!e.isDirectory()) continue;
-      const p = join(dir, e.name, 'SKILL.md');
-      if (existsSync(p)) out.push({ name: nameOf(p) ?? e.name, path: p });
-    }
-  }
-  return out;
+  const folders = [join(sourceRoot, 'skill'),
+    ...(existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => join(dir, e.name)) : [])];
+  return folders.filter((folder) => existsSync(join(folder, 'SKILL.md'))).flatMap((folder) => {
+    const skill = nameOf(join(folder, 'SKILL.md')) ?? basename(folder);
+    return filesUnder(folder).map((rel) => ({
+      name: rel === 'SKILL.md' ? skill : `${skill}/${rel}`, skill, rel, path: join(folder, rel),
+    }));
+  });
 }
 
-function readInstalled(root, name) {
-  const path = join(root, name, 'SKILL.md');
+function readInstalled(root, { skill, rel }) {
+  const path = join(root, skill, rel);
   if (!existsSync(path)) return null;
   try { return { path, bytes: readFileSync(path, 'utf8'), mtimeMs: statSync(path).mtimeMs }; }
   catch (err) { return { path, error: err.code || String(err) }; }
 }
 
 const classifyAll = (sources, root) => sources.map((s) => {
-  const foreign = foreignTarget(root, s.name);
+  const foreign = foreignTarget(root, s.skill, s.rel);
   return classifyInstallation({
     name: s.name,
     source: { path: s.path, bytes: readFileSync(s.path, 'utf8'), mtimeMs: statSync(s.path).mtimeMs },
-    installed: foreign ? null : readInstalled(root, s.name),
+    installed: foreign ? null : readInstalled(root, s),
     foreign,
   });
 });
 
+const CORE_SKILL = 'aify-project-graph';
 const report = [];
 let anyRootPresent = false;
 let overallOk = true;
@@ -123,7 +132,7 @@ let overallOk = true;
 // older link into a local pstack clone, owned by neither). Refusing the link (#21) protected one
 // root; the name is the thing with one owner.
 const ownedElsewhere = new Set(RUNTIMES.flatMap((rt) => discoverSources(rt.sourceRoot).flatMap((s) =>
-  [...new Set(rt.candidates)].filter((p) => existsSync(p)).some((root) => foreignTarget(root, s.name)) ? [s.name] : [])));
+  [...new Set(rt.candidates)].filter((p) => existsSync(p)).some((root) => foreignTarget(root, s.skill)) ? [s.skill] : [])));
 
 for (const rt of RUNTIMES) {
   const sources = discoverSources(rt.sourceRoot);
@@ -163,10 +172,10 @@ for (const rt of RUNTIMES) {
         if (r.ok) continue;
         // ⛔ NEVER, not even with --force: another source owns what this name leads to (#21).
         if (r.state === 'foreign') { refusals.push({ name: r.name, reason: 'foreign_link' }); continue; }
-        if (r.state === 'missing' && ownedElsewhere.has(r.name)) { refusals.push({ name: r.name, reason: 'owned_elsewhere' }); continue; }
-        if ((r.state === 'diverged' || r.state === 'unreadable') && !FORCE) { refusals.push({ name: r.name, reason: `${r.state}_needs_force` }); continue; }
         const src = sources.find((s) => s.name === r.name);
-        const dest = join(root, r.name, 'SKILL.md');
+        if (r.state === 'missing' && ownedElsewhere.has(src.skill)) { refusals.push({ name: r.name, reason: 'owned_elsewhere' }); continue; }
+        if ((r.state === 'diverged' || r.state === 'unreadable') && !FORCE) { refusals.push({ name: r.name, reason: `${r.state}_needs_force` }); continue; }
+        const dest = join(root, src.skill, src.rel);
         mkdirSync(dirname(dest), { recursive: true });
         writeFileSync(dest, readFileSync(src.path, 'utf8'));
         written.push(r.name);
@@ -176,10 +185,27 @@ for (const rt of RUNTIMES) {
       rows = classifyAll(sources, root);
     }
 
+    // ⛔ REMOVE ONLY AFTER THE REPLACEMENT READS BACK. The retired skills' steps now live in the core skill, so
+    // removing them from a root whose core skill is not in sync would leave agents there with neither.
+    const replacementInstalled = rows.filter((r) => r.name.split('/')[0] === CORE_SKILL).every((r) => r.ok);
+    const classifyRetiredHere = () => RETIRED_SKILLS
+      .map((name) => classifyRetired({ repo: REPO, runtime: rt.runtime, root, name })).filter(Boolean);
+    let retired = classifyRetiredHere();
+    const removed = [];
+    if (!CHECK_ONLY && replacementInstalled) {
+      for (const r of retired.filter(isOurs)) {
+        rmSync(join(root, r.name), { recursive: true });
+        removed.push(r.name);
+      }
+      retired = classifyRetiredHere(); // from disk, like the rows above
+    }
+
     const summary = summariseDeployment(rows);
-    if (!summary.ok) overallOk = false;
+    // A copy that is ours and still there is unfinished work. One that is not ours is reported and is nobody's failure.
+    const rootOk = summary.ok && !retired.some(isOurs);
+    if (!rootOk) overallOk = false;
     rootReports.push({
-      root, ok: summary.ok, deployed: written.length, refused: refusals.length, written, refusals,
+      root, ok: rootOk, retired: { removed, present: retired }, deployed: written.length, refused: refusals.length, written, refusals,
       total: summary.total, byState: summary.byState,
       failures: summary.failures.map((f) => ({ name: f.name, state: f.state, sourceBytes: f.sourceBytes, installedBytes: f.installedBytes })),
     });

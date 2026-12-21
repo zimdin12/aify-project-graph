@@ -62,18 +62,17 @@ That's the entire install. The agent clones the repo to a pinned path (`~/.claud
 
 ## Usage in one sentence
 
-After restart, in any repo you want to navigate, say **"generate project graphs"**. The `/graph-build-all` skill first checks repo hygiene (`.gitignore` / `.aifyignore`), then builds the code graph, all briefs, and a proposed functionality map. You review the diff, accept, and every future session auto-reads the brief — see headline metrics at top of this README for runtime-specific numbers.
+After restart, in any repo you want to navigate, say **"generate project graphs"**. The `aify-project-graph` skill first checks repo hygiene (`.gitignore` / `.aifyignore`), then builds the code graph, all briefs, and a proposed functionality map. You review the diff, accept, and every future session auto-reads the brief — see headline metrics at top of this README for runtime-specific numbers.
 
 Important runtime behavior: **read verbs are snapshot-first**. The first query in a repo with no graph yet may bootstrap the initial snapshot, except `graph_packet`, which never indexes: on a repo with no graph it answers "not indexed" and names `graph_index`. After that, reads should use the last completed graph snapshot and should not silently rebuild or mutate it during normal analysis. If the graph is incomplete or stale, the right move is an explicit `graph_index(force=true)` or relying on the static briefs until the rebuild is done.
 
-**Narrower skills for specific jobs:**
-- `/graph-build-briefs` — refresh just the briefs (~2-3s, after hand-editing `functionality.json`/`tasks.json`)
-- `/graph-build-functionality` — propose/refresh the feature map (~30-60s, LLM proposal + review)
-- `/graph-build-tasks` — sync tasks from your tracker (~10-60s — ClickUp/Asana/Linear/Jira/GitHub/plaintext)
-- `/graph-anchor-drift` — fix stale feature anchors after renames/moves (~5-15s)
-- `/graph-pull-context` — get cross-layer context for a specific symbol/file/feature/task (seconds)
+**Narrower jobs, in the same skill.** Ask for the job in plain words; the agent reads the matching file under [`references/`](integrations/claude-code/skill/references/):
+- refresh just the briefs (~2-3s, after hand-editing `functionality.json`/`tasks.json`)
+- propose or refresh the feature map (~30-60s, LLM proposal + review), or repair its anchors after renames/moves (~5-15s)
+- sync tasks from your tracker (~10-60s — ClickUp/Asana/Linear/Jira/GitHub/plaintext)
+- show what else is attached to a symbol, file, feature or task (seconds)
 
-**Typical full `/graph-build-all` timing**: 30-90s first run. Subsequent reindex is git-diff-aware — <100ms if nothing changed, seconds if a few files edited. Briefs regenerate in 2-3s regardless of repo size. Functionality proposal (the bottleneck) is ~30-60s for an LLM pass.
+**Typical full build timing**: 30-90s first run. Subsequent reindex is git-diff-aware — <100ms if nothing changed, seconds if a few files edited. Briefs regenerate in 2-3s regardless of repo size. Functionality proposal (the bottleneck) is ~30-60s for an LLM pass.
 
 ## ★ Read this before you trust an answer
 
@@ -233,7 +232,7 @@ Briefs are **cache-discipline stable** — deterministic ordering, no timestamps
 
 ### Functionality overlay (L2) — load-bearing, set up day one
 
-> **`functionality.json` is the overlay that makes briefs work on plan tasks.** Without it, `brief.plan.md` is ~70 tokens of headers with no action-bearing content. With it, per-feature "open this file, tests are here, N callers" guidance appears and brief-only wins plan tasks by −19% tokens / −28% duration (bench data 2026-04-19). **Recommended:** run `/graph-build-all` in Claude Code, or use the shipped `graph-build-functionality` skill in Codex. On OpenCode (no skills), hand-author from [`docs/examples/functionality.sample.json`](docs/examples/functionality.sample.json) and run `node scripts/graph-brief.mjs <repo>`. On repos with monolithic/shared tests, add explicit `tests` arrays per feature instead of relying purely on auto-attribution.
+> **`functionality.json` is the overlay that makes briefs work on plan tasks.** Without it, `brief.plan.md` is ~70 tokens of headers with no action-bearing content. With it, per-feature "open this file, tests are here, N callers" guidance appears and brief-only wins plan tasks by −19% tokens / −28% duration (bench data 2026-04-19). **Recommended:** say "generate project graphs" in Claude Code or Codex. On OpenCode (no skills), hand-author from [`docs/examples/functionality.sample.json`](docs/examples/functionality.sample.json) and run `node scripts/graph-brief.mjs <repo>`. On repos with monolithic/shared tests, add explicit `tests` arrays per feature instead of relying purely on auto-attribution.
 
 Drop `.aify-graph/functionality.json` in any repo to map **user-defined features** to code:
 
@@ -266,7 +265,7 @@ Live planning verbs also surface this now: `graph_consequences`, `graph_pull`, a
 
 ### Task overlay (L3)
 
-Drop `.aify-graph/tasks.json` (written by the `/graph-build-tasks` skill) and `brief.plan.md` automatically adds per-feature task lines. Task links now carry strength tiers too:
+Drop `.aify-graph/tasks.json` (written by the task sync, `references/tasks.md` in the skill) and `brief.plan.md` automatically adds per-feature task lines. Task links now carry strength tiers too:
 - `strong` — direct code/tracker binding (`tag:`, `commit:`, `branch:`, `path:`)
 - `mixed` — several weaker but consistent signals
 - `broad` — future/spec/title-only mapping that improves coverage but is not code-anchored
@@ -275,30 +274,19 @@ That keeps coverage high without pretending every planning task is hard implemen
 
 ### Claude Code skills
 
-Thirteen workflow skills ship at [`integrations/claude-code/skills/`](integrations/claude-code/skills/) plus one core skill at [`integrations/claude-code/skill/`](integrations/claude-code/skill/), including `/cpp-inner-loop` (C++ trust-spine workflow) and `/graph-build-intelligence` (opt-in semantic layer):
+One core skill ships at [`integrations/claude-code/skill/`](integrations/claude-code/skill/), plus four workflow skills at [`integrations/claude-code/skills/`](integrations/claude-code/skills/): `cpp-inner-loop` (C++ trust-spine workflow), `blast-radius`, `safe-to-delete` and `find-the-doc`.
 
-**Build / refresh:**
-- **`/graph-build-all`** — first-time setup / full refresh (graph + briefs + functionality proposal). 30-90s first run, incremental thereafter.
-- **`/graph-build-briefs`** — regenerate briefs only (~2-3s). After hand-editing overlay files.
-- **`/graph-build-functionality`** — propose or refresh `functionality.json` from graph + docs + commit vocabulary. Shows diff; preserves user edits.
-- **`/graph-build-tasks`** — source-agnostic task→feature sync (ClickUp, Asana, Linear, Jira, GitHub Issues, plaintext).
+The core skill holds the steps for every overlay and maintenance job, one file per job under `references/`:
 
-**Edit (surgical mutation):**
-- **`/graph-feature-edit`** — add / edit / link / unlink / rename / merge / remove a single feature. Validates anchors; diff before write; auto-regen briefs.
-- **`/graph-task-edit`** — same for tasks.
+- `build.md` — first-time setup or full refresh (graph + briefs + functionality proposal), and the briefs-only refresh.
+- `feature-map.md` — build or refresh `functionality.json` (shows a diff, preserves user edits), repair stale anchors from a diff or git range, and add / edit / link / unlink / rename / merge / remove one feature.
+- `tasks.md` — task→feature sync from any tracker (ClickUp, Asana, Linear, Jira, GitHub Issues, plaintext), and single-task edits.
+- `walk-bugs.md` — bug-fixing walk in weighted dependency order (roots first), with inclusion reasons, cycles and a trust signal.
+- `workflow.md` — example loops for orienting, planning, debugging and rebuilding, how to read an answer's evidence, and context pulls.
+- `dashboard.md` — the interactive multi-layer dashboard (`graph_dashboard`): code + features + tasks + docs with cross-layer edges.
+- `intelligence.md` — opt-in LLM-written file summaries and architecture layers.
 
-**Repair:**
-- **`/graph-anchor-drift`** — detect stale feature anchors from a diff / git range and propose targeted patches.
-
-**Work:**
-- **`/graph-guide`** — optional workflow guide: general usage info plus example loops for orienting, planning, debugging, rebuilding, and map enrichment.
-- **`/graph-walk-bugs`** — engine-out bug-fixing walk. Weighted topological order (roots first, leaves last), surfaces open bug-like tasks per feature with inclusion reasons, cycles + trust signal at end.
-- **`/graph-pull-context`** — wraps `graph_pull` with intent-aware layer defaults (plan / debug / review) and a read-next summary.
-
-**Visualize:**
-- **`/graph-dashboard`** — launches the 2D multi-layer interactive dashboard in your browser. Shows code + features + tasks + docs with cross-layer edges. Curated edges (feature anchors, depends_on) are dashed blue; inferred edges (doc MENTIONS) are dotted green. Layer toggle panel on the left. Works in lean and full profile.
-
-Invoke any of the above as `/<skill-name>` in Claude Code.
+Upgrading from a version that shipped these jobs as separate `graph-*` skills: re-run the skills step of your install guide, then `node scripts/deploy-skills.mjs`. It removes an old copy only when its files equal a version this repo shipped, and leaves and reports anything else.
 
 ### Regenerating
 

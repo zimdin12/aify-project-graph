@@ -19,7 +19,7 @@ FULL name mcp__aify-project-graph__<verb>, so a bare select:graph_callers gets b
 
 DESCRIPTIONS ARE DELIBERATELY SHORT: what a verb is for, and when to doubt it. Parameter detail,
 output schema and examples live in the SKILLS — aify-project-graph (orientation + hard rules),
-graph-guide (verb choice, reading evidence), cpp-inner-loop (the live code_intel_* loop). Load one instead of guessing a parameter.
+its references/workflow.md (verb choice, reading evidence), cpp-inner-loop (the live code_intel_* loop). Load one instead of guessing a parameter.
 
 DISCOVERABILITY: if you see no graph_* / code_intel_* tools, they are NOT missing —
 run ToolSearch with query "graph" to load them. Any repo with .aify-graph/ has this

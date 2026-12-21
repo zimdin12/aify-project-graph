@@ -59,7 +59,7 @@ describe('deploy-skills and a skill name that is a link out of the root', () => 
     const { rows } = deploy();
     expect(outsideNow()).toBe(OUTSIDE_BYTES);
     expect(rows.failures.find((f) => f.name === 'blast-radius')?.state).toBe('foreign');
-    expect(existsSync(join(root, 'graph-guide', 'SKILL.md')), 'control: an ordinary skill directory is deployed').toBe(true);
+    expect(existsSync(join(root, 'find-the-doc', 'SKILL.md')), 'control: an ordinary skill directory is deployed').toBe(true);
   });
 
   it('★★★ a DIVERGED copy is not written even with --force', () => {
@@ -87,10 +87,10 @@ describe('deploy-skills and a skill name that is a link out of the root', () => 
     mkdirSync(codex, { recursive: true });
     const { status, report } = deployReport();
     expect(existsSync(join(codex, 'blast-radius')), 'apg must not create a name another owner holds').toBe(false);
-    expect(existsSync(join(codex, 'graph-guide', 'SKILL.md')), 'control: an ordinary skill is deployed there').toBe(true);
+    expect(existsSync(join(codex, 'find-the-doc', 'SKILL.md')), 'control: an ordinary skill is deployed there').toBe(true);
     const codexRoot = report.runtimes.find((r) => r.runtime === 'codex').roots[0];
     expect(codexRoot.refusals).toEqual([{ name: 'blast-radius', reason: 'owned_elsewhere' }]);
-    expect(codexRoot.written).toContain('graph-guide');
+    expect(codexRoot.written).toContain('find-the-doc');
     expect(status, 'a refused name leaves the root out of sync, so the run says so').toBe(1);
   });
 });

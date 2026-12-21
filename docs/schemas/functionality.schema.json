@@ -86,7 +86,7 @@
         "tags": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "Free-form labels. Used by /graph-walk-bugs for filtering."
+          "description": "Free-form labels. Used by the bug walk for filtering."
         },
         "contracts": {
           "type": "array",

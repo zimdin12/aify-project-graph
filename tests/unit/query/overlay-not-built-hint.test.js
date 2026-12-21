@@ -91,7 +91,7 @@ describe('FIX B — overlay-not-built hint', () => {
       const parsed = JSON.parse(out);
       expect(parsed.error).toBe('overlay not built');
       expect(parsed.hint).toMatch(/OVERLAY NOT BUILT/);
-      expect(parsed.hint).toMatch(/graph-build-functionality/);
+      expect(parsed.hint).toMatch(/references\/feature-map\.md/);
       expect(parsed.hint).toMatch(/0 resolved anchors/);
     });
 
@@ -112,7 +112,7 @@ describe('FIX B — overlay-not-built hint', () => {
       const out = await graphPacket({ repoRoot, target: 'feature:something' });
       expect(out).toMatch(/OVERLAY NOT BUILT/);
       expect(out).toMatch(/functionality\.json missing/);
-      expect(out).toMatch(/graph-build-functionality/);
+      expect(out).toMatch(/references\/feature-map\.md/);
       expect(out).toMatch(/Raw-symbol queries .* work without the overlay/);
     });
 

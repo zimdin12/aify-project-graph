@@ -303,9 +303,9 @@ anchors have the same weight as LLM-proposed `source: "llm"` ones in
 the validation pass.
 
 **Future.** Anchor confidence scoring is on the backlog. Today's
-workaround: use `/graph-anchor-drift` after renames to catch drift,
+workaround: repair the anchors after renames (`references/feature-map.md` in the skill) to catch drift,
 and trust the manual-curation + evidence-standard discipline in the
-edit skills (`/graph-feature-edit`, `/graph-task-edit`).
+single-feature and single-task edits.
 
 ## ★ Cross-TU reference resolution is incomplete — and it is the biggest one
 

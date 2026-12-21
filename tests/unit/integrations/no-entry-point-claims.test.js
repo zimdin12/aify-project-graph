@@ -24,6 +24,8 @@ function shippedSkills() {
       const root = join(INTEGRATIONS, runtime.name, container);
       if (!existsSync(root)) continue;
       if (existsSync(join(root, 'SKILL.md'))) files.push(join(root, 'SKILL.md'));
+      const references = join(root, 'references');
+      if (existsSync(references)) files.push(...readdirSync(references).filter((f) => f.endsWith('.md')).map((f) => join(references, f)));
       for (const d of readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory())) {
         const file = join(root, d.name, 'SKILL.md');
         if (existsSync(file)) files.push(file);
@@ -67,11 +69,11 @@ describe('apg claims neither dashboard entry point (aify-dashboard#16 criterion 
   const skills = shippedSkills();
 
   it('the derived population is the real shipped set', () => {
-    // Four runtime trees, each with the core skill and graph-pull-context: the two that carried the claims.
+    // Four runtime trees, each with the core skill and its workflow reference (the context pull): the two that carried the claims.
     const runtimes = new Set(skills.map((f) => f.slice(INTEGRATIONS.length).split(/[\\/]/u)[0]));
     expect(runtimes.size, `runtimes found: ${[...runtimes].join(', ')}`).toBeGreaterThanOrEqual(4);
     expect(skills.filter((f) => /[\\/]skill[\\/]SKILL\.md$/u.test(f)).length).toBe(runtimes.size);
-    expect(skills.filter((f) => /graph-pull-context[\\/]SKILL\.md$/u.test(f)).length).toBe(runtimes.size);
+    expect(skills.filter((f) => /references[\\/]workflow\.md$/u.test(f)).length).toBe(runtimes.size);
   });
 
   it('the matchers recognise both claims in the wordings they replaced', () => {

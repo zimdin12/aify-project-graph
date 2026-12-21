@@ -83,7 +83,7 @@ The registered MCP server has ONE `repoRoot` — whatever directory Claude Code 
 
 What still works cross-repo:
 - **Reading static briefs** — agents that read `.aify-graph/brief.*.md` directly work for any repo that has a graph. This is the recommended cross-repo path and matches the skill's "brief-first" discipline.
-- **`/graph-build-all`** and sibling build-skills — they operate on the target repo's `.aify-graph/` by shelling to `scripts/graph-brief.mjs` with the repo path.
+- **The full build and the overlay jobs** in the `aify-project-graph` skill — they operate on the target repo's `.aify-graph/` by shelling to `scripts/graph-brief.mjs` with the repo path.
 
 What does NOT work cross-repo with a single registration:
 - Any live MCP verb query against a repo different from where Claude Code was launched.
@@ -131,11 +131,13 @@ for dir in "$CLONE_PATH/integrations/claude-code/skills"/*/; do
 done
 ```
 
+Upgrading from a version that shipped separate `graph-*` skills? Copying does not remove the old folders. `node "$CLONE_PATH/scripts/deploy-skills.mjs"` installs the current skills into every runtime folder on this machine and removes an old copy only when its files equal a version this repo shipped; anything else is left and reported.
+
 ## Step 4 — tell the user to restart
 
 Tell the user (paraphrase is fine):
 
-> Install done. **Restart Claude Code** so the MCP server and skills load. Then in any repo you want to index, just say "generate project graphs" — the `/graph-build-all` skill first checks `.gitignore` / `.aifyignore`, then builds everything in one pass (30-90 seconds). Multi-run signal across apg dogfood + 2026-04-26 echoes A/B: briefs + overlay reliably save ~15-20% wall-clock and tool calls vs Grep-only on planning shapes; live verbs are conditionally helpful when used surgically (≤3 per planning task). Single-bench headlines carry small-n caveats — see the [README](README.md). For narrower jobs: `/graph-build-briefs`, `/graph-build-functionality`, `/graph-build-tasks`, `/graph-feature-edit`, `/graph-task-edit`, `/graph-anchor-drift`, `/graph-pull-context`, `/graph-walk-bugs`, `/graph-dashboard`.
+> Install done. **Restart Claude Code** so the MCP server and skills load. Then in any repo you want to index, just say "generate project graphs" — the `aify-project-graph` skill first checks `.gitignore` / `.aifyignore`, then builds everything in one pass (30-90 seconds). Multi-run signal across apg dogfood + 2026-04-26 echoes A/B: briefs + overlay reliably save ~15-20% wall-clock and tool calls vs Grep-only on planning shapes; live verbs are conditionally helpful when used surgically (≤3 per planning task). Single-bench headlines carry small-n caveats — see the [README](README.md). Narrower jobs work the same way: ask to refresh the briefs or the feature map, sync tasks, walk open bugs, or open the graph dashboard.
 > Optional for C++ repos with `compile_commands.json`: run the code-intel import described in the README to add `CODE_INTEL` provenance facts before regenerating briefs.
 >
 > For C++ inner-loop editing, the modern path is the bounded live verbs — `code_intel_diagnostics`, `code_intel_references`, `code_intel_definitions`, `code_intel_hover`, `code_intel_symbols`, `code_intel_hierarchy` (call + type hierarchy / virtual dispatch), and `code_intel_analyze`. They drive clangd live or bounded `clang-tidy` / compile-command checks, no collect/import round-trip, ~5-12× less response data than `graph_collect_code_intel` + `graph_pull` for atomic LSP questions. For repo-wide ranked callers, run `graph_collect_code_intel({language:"cpp", scope:"all"})` once, then `graph_callers` renders `[lsp✓]` + `LSP_VERIFIED` on real caller edges (don't re-grep those). `graph_shader` bridges C++↔GLSL bindings. Pair with `graph_packet({mode:"verify", files:[...]})` after edits. **Trust rule: `[lsp✓]` / `LSP_VERIFIED` = clangd ground truth; returned locations are a floor, so an absence claim ("no callers") needs `rg`: no field licenses one.** Templates for downstream-project `.lsp.json` / `.mcp.json`: see `docs/integrations/lsp.json.example` and `mcp.json.example`.
@@ -183,7 +185,7 @@ To wire it by hand instead (e.g. into user-level settings so it covers every pro
 graph_health()
 ```
 
-Returns a trust/indexing summary. If no graph exists yet, call `graph_index(force=true)` or run `/graph-build-all` for full setup.
+Returns a trust/indexing summary. If no graph exists yet, call `graph_index(force=true)` or say "generate project graphs" for full setup.
 
 ## Troubleshooting
 

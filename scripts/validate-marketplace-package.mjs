@@ -17,10 +17,10 @@ const requiredFiles = [
   '.agents/plugins/marketplace.json',
   'integrations/claude-code/skill/SKILL.md',
   'integrations/codex/skill/SKILL.md',
-  'integrations/claude-code/skills/graph-build-all/SKILL.md',
-  'integrations/claude-code/skills/graph-guide/SKILL.md',
-  'integrations/codex/skills/graph-build-all/SKILL.md',
-  'integrations/codex/skills/graph-guide/SKILL.md',
+  'integrations/claude-code/skill/references/build.md',
+  'integrations/claude-code/skill/references/workflow.md',
+  'integrations/codex/skill/references/build.md',
+  'integrations/codex/skill/references/workflow.md',
   'mcp/stdio/server.js'
 ];
 

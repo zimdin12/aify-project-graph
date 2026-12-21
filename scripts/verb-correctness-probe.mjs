@@ -513,7 +513,7 @@ const SPECS = [
 
 async function main() {
   if (!existsSync(GRAPH_DIR)) {
-    console.error(`No .aify-graph/ at ${GRAPH_DIR} — run /graph-build-all first.`);
+    console.error(`No .aify-graph/ at ${GRAPH_DIR} — build the graph first (graph_index).`);
     process.exit(2);
   }
 

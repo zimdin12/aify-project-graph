@@ -73,7 +73,7 @@ const CLAIMS = [
   { file: 'install.opencode.md', profile: 'lean', re: /\((\d+) visible verbs:/ },
   { file: 'mcp/stdio/server-instructions.js', profile: 'default', re: /FOCUSED default \((\d+) verbs\)/ },
   {
-    file: 'integrations/claude-code/skills/graph-guide/SKILL.md',
+    file: 'integrations/claude-code/skill/references/workflow.md',
     profile: 'default',
     re: /used \d+ verbs out of (\d+)/,
   },

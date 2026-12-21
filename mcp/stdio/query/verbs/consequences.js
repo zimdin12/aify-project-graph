@@ -1135,7 +1135,7 @@ export async function graphConsequences({ repoRoot, target, symbol, receipt: rec
             consequence:
               'features_touching, contracts_potentially_affected and open_tasks are empty because NO feature map exists — '
               + 'NOT because this target has no features, contracts or tasks. Do not read them as clean.',
-            remedy: 'run /graph-build-functionality to create the feature map.',
+            remedy: 'build the feature map (aify-project-graph skill, references/feature-map.md).',
           };
         }
         if (features.length === 0) {
@@ -1148,7 +1148,7 @@ export async function graphConsequences({ repoRoot, target, symbol, receipt: rec
               + 'The empty overlay fields mean this region is UNMAPPED, not that it is unaffected. '
               + 'An absence here is evidence about the MAP, not about the code.',
             remedy:
-              'run /graph-build-functionality to add a feature anchoring this path, then re-run. '
+              'add a feature anchoring this path (aify-project-graph skill, references/feature-map.md), then re-run. '
               + 'Until then, treat the observed fields (callers, importers, documents_mentioning, tests_adjacent) as the whole answer.',
           };
         }

@@ -1,6 +1,6 @@
 ---
 name: aify-project-graph
-description: Use for code-structure questions in a repo that has `.aify-graph/` — the precomputed briefs answer orientation questions and often avoid 2-5 shell calls. Also use when planning changes, tracing execution, or pulling cross-layer context. Prefer static briefs first; use live verbs only for precision queries the brief cannot answer. If `.aify-graph/` is missing, run `/graph-build-all` to create it.
+description: Use for code-structure questions in a repo that has `.aify-graph/` — the precomputed briefs answer orientation questions and often avoid 2-5 shell calls. Also use when planning changes, tracing execution, or pulling cross-layer context. Prefer static briefs first; use live verbs only for precision queries the brief cannot answer. Also has the steps to generate project graphs (when `.aify-graph/` is missing), refresh briefs, build or edit the feature map and task overlay, walk bugs in dependency order, and open the graph dashboard.
 ---
 
 # aify-project-graph
@@ -21,9 +21,20 @@ If it exists, **read it first** — it's 300-1100 tokens of dense orientation (g
 - For change-planning: read `brief.plan.md` (has `open:` / `tests:` / `load:` per feature)
 - For cross-layer context on a specific thing: `graph_pull(node="X")`
 
-If `.aify-graph/` is missing, tell the user to run `/graph-build-all` — it builds everything in one pass.
+## Jobs with their own steps
 
-If the user wants to **see** the graph visually (not just query it), run `/graph-dashboard` — launches an interactive 2D multi-layer view in the browser with code + features + tasks + docs + cross-layer edges.
+Read the file for the job before starting it. Paths are relative to this skill's folder.
+
+| The job | Read |
+|---|---|
+| `.aify-graph/` is missing, or the user says "generate project graphs" or "rebuild everything" | `references/build.md` |
+| An overlay was edited by hand and the briefs need to catch up | `references/build.md`, "Briefs only" |
+| Build or refresh the feature map, repair anchors after a rename or move, or add, link, rename, merge or remove one feature | `references/feature-map.md` |
+| Sync open tasks from a tracker, or change one task in the overlay | `references/tasks.md` |
+| Fix open bugs in feature dependency order | `references/walk-bugs.md` |
+| A person wants to see the graph | `references/dashboard.md` |
+| Add LLM-written file summaries and architecture layers (costs LLM calls; only on request) | `references/intelligence.md` |
+| Which verb to use, how to read an answer's evidence, or what else is attached to a file | `references/workflow.md` |
 
 ## Flagship traversal verb: `graph_consequences(target)`
 

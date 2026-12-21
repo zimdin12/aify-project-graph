@@ -297,7 +297,7 @@ const DEFAULT_TOOL_NAMES = new Set([
 // distrust its answer. Everything else — parameter detail, resume semantics,
 // output schema, worked examples, measurement history — is already carried by
 // the skills (verified: every clause removed here appears in skill/SKILL.md,
-// skills/graph-guide, or skills/cpp-inner-loop) and is dropped from here.
+// skill/references/workflow.md, or skills/cpp-inner-loop) and is dropped from here.
 //
 // (b) is not optional. Several of these verbs answer questions where a confident
 // wrong answer deletes code — graph_callers undercounts C++ dispatch,
@@ -642,7 +642,7 @@ rl.on('line', async (line) => {
               `  2. Restart Claude Code / Codex / OpenCode from inside the target repo`,
               `     so the MCP server's process.cwd() points at it.`,
               ``,
-              `If the target repo has no graph yet, run /graph-build-all from it first.`,
+              `If the target repo has no graph yet, build it there first (graph_index, or the full build in the aify-project-graph skill).`,
             ].join('\n') }],
           } });
           return;

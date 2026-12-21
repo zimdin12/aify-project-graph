@@ -153,12 +153,14 @@ export function summariseDeployment(rows) {
 }
 
 /**
- * Where `<root>/<name>` or its SKILL.md really is, when that is outside `root` (#21); null when inside or absent.
+ * Where `<root>/<name>` or the file `rel` in it really is, when that is outside `root` (#21); null when inside or
+ * absent. Every folder on the way is checked, since a link part-way leads a write out just the same.
  * A link that resolves nowhere (dangling) is foreign too: its target is named by the link, not by this root.
  */
-export function foreignTarget(root, name) {
+export function foreignTarget(root, name, rel = 'SKILL.md') {
   const realRoot = realpathSync(root);
-  for (const path of [join(root, name), join(root, name, 'SKILL.md')]) {
+  const parts = rel.split('/');
+  for (const path of [join(root, name), ...parts.map((_, i) => join(root, name, ...parts.slice(0, i + 1)))]) {
     try { lstatSync(path); } catch { continue; } // absent: nothing here to lead anywhere
     let real;
     try { real = realpathSync(path); } catch { return resolve(root, readlinkSync(path)); }

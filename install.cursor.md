@@ -125,6 +125,8 @@ for dir in "$CLONE_PATH/integrations/cursor/skills"/*/; do
 done
 ```
 
+Upgrading from a version that shipped separate `graph-*` skills? Copying does not remove the old folders. `node "$CLONE_PATH/scripts/deploy-skills.mjs"` installs the current skills into every runtime folder on this machine and removes an old copy only when its files equal a version this repo shipped; anything else is left and reported.
+
 ## Step 4b — install the refresh hooks
 
 Hooks are per-clone and are NOT carried by `git clone` — install them in each repo you work in, on each machine:

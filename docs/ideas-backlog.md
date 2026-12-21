@@ -118,9 +118,9 @@ independent of adoption.
 > *"Scanning and filling some parts of the project could be a subagent with a skill or
 > something."*
 
-A different thing from `ask_graph`, and further along than it looks: `/graph-build-
-functionality`, `/graph-build-intelligence` and `/graph-build-tasks` are already
-LLM-authoring steps done by skills. Making them subagents is mostly a packaging change.
+A different thing from `ask_graph`, and further along than it looks: the feature-map build,
+the intelligence layer and the task sync are already
+LLM-authoring steps done by the skill. Making them subagents is mostly a packaging change.
 
 ★ **But it lands on an open wound.** The overlay those skills author is exactly what Part 1
 cannot justify — four fields unanswered, nothing licensed. **Automating the production of a

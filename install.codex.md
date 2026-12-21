@@ -65,7 +65,7 @@ The registered MCP server has ONE `repoRoot` — whatever directory Codex was la
 
 What still works cross-repo:
 - **Reading static briefs** directly from `.aify-graph/brief.*.md` in the target repo. This is the recommended cross-repo path and matches the skill's "brief-first" discipline.
-- `/graph-build-all` and sibling build skills — they shell out to `scripts/graph-brief.mjs <repo>` with the target path.
+- The full build and the overlay jobs in the `aify-project-graph` skill — they shell out to `scripts/graph-brief.mjs <repo>` with the target path.
 
 Options for multi-repo teams:
 - **Per-repo launch.** Launch Codex from each repo you work in; the same MCP registration applies but verbs operate on that cwd.
@@ -100,7 +100,9 @@ for dir in "$CLONE_PATH/integrations/codex/skills"/*/; do
 done
 ```
 
-The skills are available after the MCP server is registered in Step 2. They cover the same workflows as the Claude Code set: `graph-build-all`, `graph-build-briefs`, `graph-build-functionality`, `graph-build-tasks`, `graph-feature-edit`, `graph-task-edit`, `graph-anchor-drift`, `graph-pull-context`, `graph-walk-bugs`, `graph-dashboard`, and `graph-guide`. Codex doesn't expose them as slash commands the same way Claude Code does, but the agent reads them when relevant tasks come up.
+The skills are available after the MCP server is registered in Step 2. They cover the same workflows as the Claude Code set. The core `aify-project-graph` skill holds the steps for building the graph, the feature map, the task overlay, the bug walk and the dashboard under `references/`; the agent reads the matching file when the task comes up.
+
+Upgrading from a version that shipped separate `graph-*` skills? Copying does not remove the old folders. `node "$CLONE_PATH/scripts/deploy-skills.mjs"` installs the current skills into every runtime folder on this machine and removes an old copy only when its files equal a version this repo shipped; anything else is left and reported.
 
 ## Step 3b — install the refresh hooks
 
@@ -116,7 +118,7 @@ Verify with `graph_health` → `refreshMechanism.state` should read `ok` after y
 
 Tell the user (paraphrase is fine):
 
-> Install done. **Restart Codex** so the MCP server loads. In any repo, first make sure `.gitignore` contains `.aify-graph/` and add local scratch/build patterns to `.aifyignore` when needed (`build-linux-techlead`, `generated/**`, `*.tmp.cpp`). Then say "generate project graphs" so the installed `graph-build-all` skill builds the graph, briefs, and functionality overlay. For the manual static-brief fallback, run:
+> Install done. **Restart Codex** so the MCP server loads. In any repo, first make sure `.gitignore` contains `.aify-graph/` and add local scratch/build patterns to `.aifyignore` when needed (`build-linux-techlead`, `generated/**`, `*.tmp.cpp`). Then say "generate project graphs" so the installed `aify-project-graph` skill builds the graph, briefs, and functionality overlay. For the manual static-brief fallback, run:
 >
 > ```bash
 > node ~/.codex/plugins/aify-project-graph/scripts/graph-brief.mjs /path/to/your/repo
@@ -135,7 +137,7 @@ Tell the user (paraphrase is fine):
 graph_health()
 ```
 
-Returns a trust/indexing summary. If no graph exists yet, call `graph_index(force=true)` or ask the agent to "generate project graphs" so the installed `graph-build-all` skill handles the full setup.
+Returns a trust/indexing summary. If no graph exists yet, call `graph_index(force=true)` or ask the agent to "generate project graphs" so the installed `aify-project-graph` skill handles the full setup.
 
 ## Troubleshooting
 

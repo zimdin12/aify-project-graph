@@ -715,7 +715,7 @@ async function graphPacketInner({ repoRoot, target, mode = 'orient', budget = nu
         // Named as a possibility, not asserted as the cause — the reader knows which of the
         // two they typed, and this tool does not.
         : [`HINT: no feature overlay exists here, so if "${target}" is a FEATURE id it cannot`
-          + ' resolve — run /graph-build-functionality. If it was meant to be a symbol, it is'
+          + ' resolve — build the feature map (aify-project-graph skill, references/feature-map.md). If it was meant to be a symbol, it is'
           + ' not in the graph under that name.']),
       `HINT: list features in .aify-graph/functionality.json or tasks in .aify-graph/tasks.json`,
       `HINT: try the explicit form 'feature:<id>' or 'task:<id>'`,

@@ -15,7 +15,7 @@
 // skill AT ALL. Exempting it meant every description improvement stranded in the canonical tree
 // while `sync-skills.mjs --check` reported "skills in sync" and exited 0. Measured: 3 of 16 skills
 // carried a materially better description in claude-code than in codex/cursor/hermes —
-// graph-anchor-drift and graph-pull-context had been rewritten to name their failure mode, and the
+// two of them had been rewritten to name their failure mode, and the
 // other three trees still shipped the older generic text.
 //
 // ⇒ THE BODY IS NOT THE ONLY CONTRACT. The description is the reach surface, so it is asserted
@@ -93,6 +93,18 @@ describe('shipped integration skills', () => {
       expect(bodyOf(readNormalized(join(INTEGRATIONS, rt, 'skill', 'SKILL.md'))), `${rt} main skill body`)
         .toBe(canonicalBody);
     }
+  });
+
+  // SKILL.md points into references/, so a stale reference is a stale skill.
+  it('every other shipped file is byte-identical across runtimes', () => {
+    const others = allShippedMarkdown().map((p) => p.slice(INTEGRATIONS.length + 1).replace(/\\/g, '/'))
+      .filter((r) => r.startsWith(`${CANONICAL}/`) && !r.endsWith('/SKILL.md')).map((r) => r.slice(CANONICAL.length + 1));
+    expect(others).toContain('skill/references/build.md');
+    const drifted = others.flatMap((rel) => RUNTIMES.filter((rt) => {
+      const file = join(INTEGRATIONS, rt, rel);
+      return !existsSync(file) || readFileSync(file, 'utf8') !== readFileSync(join(INTEGRATIONS, CANONICAL, rel), 'utf8');
+    }).map((rt) => `${rt}/${rel}`));
+    expect(drifted, 'run: node scripts/sync-skills.mjs').toEqual([]);
   });
 
   // The actual 2026-07-11 defect: a quoting escape leaked into rendered prose,
@@ -175,7 +187,8 @@ describe('the description is synced too, not just the body', () => {
         found += 1;
       }
     }
-    expect(found, 'no docs examined — the enumeration is broken').toBeGreaterThan(40);
+    expect(shippedDocs().length, 'the core skill and at least one other').toBeGreaterThan(1);
+    expect(found, 'a runtime is missing a doc').toBe(RUNTIMES.length * shippedDocs().length);
   });
 
   it('⛔ every runtime ships the SAME description as the canonical tree', () => {

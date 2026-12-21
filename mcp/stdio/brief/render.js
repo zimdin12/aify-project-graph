@@ -358,7 +358,7 @@ export function renderAgentMarkdown(data) {
     const featBroken = data.overlayHealth?.broken?.length || 0;
     if (lint.length || (featTotal > 0 && featBroken === featTotal)) {
       const detail = lint[0] || `all ${featTotal} features resolve 0 anchors against the current graph`;
-      lines.push(`⚠ OVERLAY DEGRADED: ${featBroken}/${featTotal} features resolve no anchors — ${detail}. The FEATURE map below is unreliable; migrate functionality.json (schema: docs/schemas/functionality.schema.json) or run /graph-build-functionality.`);
+      lines.push(`⚠ OVERLAY DEGRADED: ${featBroken}/${featTotal} features resolve no anchors — ${detail}. The FEATURE map below is unreliable; migrate functionality.json (schema: docs/schemas/functionality.schema.json) or rebuild the map (aify-project-graph skill, references/feature-map.md).`);
     }
   }
   if (entries.length) {
@@ -724,7 +724,7 @@ export function renderJson(data, repoRoot) {
     overlayQuality, dirtySeams,
   } = data;
   // Pre-compute tasks-by-feature so programmatic consumers of brief.json
-  // (e.g. /graph-walk-bugs, future graph-lint) don't need to re-parse
+  // (e.g. the bug walk, future graph-lint) don't need to re-parse
   // tasks.json and re-apply the open/attribution filter. Echoes PM
   // feedback 2026-04-21: "per-feature task counts are only in brief.plan.md
   // (rendered) and have to be recomputed from tasks.json by any consumer."
@@ -813,7 +813,7 @@ export function renderJson(data, repoRoot) {
           resolved_anchors: v.resolved,
           anchor_health: `${v.totalResolved}/${v.totalDeclared}`,
           // Pre-materialized task binding so programmatic consumers (e.g.
-          // /graph-walk-bugs) don't re-parse tasks.json. Capped at 10 per
+          // the bug walk) don't re-parse tasks.json. Capped at 10 per
           // feature to keep brief.json size bounded on task-heavy repos;
           // task_count reports the true total.
           task_count: featureTasks.length,
