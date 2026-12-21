@@ -11,28 +11,16 @@
 // 2. PRESENCE AT A COMMIT. `gone` was decided by listing the working tree. Queued calls read the commit (`git show
 //    <head>:<path>`, amendment 2), so the tree is the wrong place to ask. Presence is now an injectable instrument;
 //    the listing stays the default, so a sweep is unchanged.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { describe, it, expect } from 'vitest';
 import { resolveAnchor } from '../../../scripts/lib/anchor-resolver.mjs';
 
 const COMPLETE = Object.freeze({ parseHadError: false, depthCapFired: false, depthCap: 80 });
-let repoRoot;
-beforeEach(async () => {
-  repoRoot = await mkdtemp(join(tmpdir(), 'apg-ambiguity-'));
-  await mkdir(join(repoRoot, 'src'), { recursive: true });
-  await writeFile(join(repoRoot, 'src', 'two.js'), 'class A { run() {} }\nclass B { run() {} }\n');
-});
-afterEach(async () => {
-  if (repoRoot) { try { await rm(repoRoot, { recursive: true, force: true }); } catch { /* win lock */ } }
-  repoRoot = undefined;
-});
 
 const fn = (label, qname, line) => ({ type: 'Function', label, start_line: line, structural_fp: `S-${qname}`, dependency_fp: `D-${qname}`, extra: { qname } });
 const deps = (symbols, over = {}) => ({
   languageOf: (rel) => { if (rel.endsWith('.js')) return { name: 'javascript' }; throw new Error('none'); },
   isDocument: () => false,
+  isPresent: () => true,
   readSource: () => 'source',
   extract: () => ({ nodes: [{ type: 'File', label: 'two.js' }, ...symbols], coverage: COMPLETE }),
   fileFingerprint: () => 'FILE-FP',
@@ -41,7 +29,7 @@ const deps = (symbols, over = {}) => ({
 });
 const TWO_RUNS = [fn('run', 'A.run', 1), fn('run', 'B.run', 2)];
 const resolve = (name, symbols, over) => resolveAnchor({
-  repoRoot, deps: deps(symbols, over), item: { watchId: 'w', anchor: { path: 'src/two.js', name, kind: 'symbol' }, stamp: null },
+  deps: deps(symbols, over), item: { watchId: 'w', anchor: { path: 'src/two.js', name, kind: 'symbol' }, stamp: null },
 });
 
 describe('an anchor that names more than one symbol', () => {
@@ -69,24 +57,15 @@ describe('an anchor that names more than one symbol', () => {
   });
 });
 
-describe('presence can be asked of something other than the working tree', () => {
-  it('★★★ an injected isPresent decides gone, and the evidence names where it looked', () => {
-    // The file IS on disk here. Only the injected instrument says it is absent, so a `gone` proves the injection
-    // was used rather than the listing.
+describe('presence is whatever the reader says', () => {
+  it('★★★ an absent path is gone, and the evidence names where it looked', () => {
     const out = resolve('run', TWO_RUNS, { isPresent: () => false, where: 'commit abc123' });
     expect(out.kind).toBe('result');
     expect(out.row.status).toBe('gone');
     expect(out.row.evidence).toContain('commit abc123');
   });
 
-  it('★★★ CONTROL: an injected isPresent that says present is believed even with no file on disk', () => {
-    const out = resolve('B.run', TWO_RUNS, { isPresent: () => true, where: 'commit abc123' });
-    expect(out.kind).toBe('result');
-    expect(out.row.status).toBe('restamp');
-    const gonePath = resolveAnchor({
-      repoRoot, deps: deps(TWO_RUNS, { isPresent: () => true, where: 'commit abc123' }),
-      item: { watchId: 'w', anchor: { path: 'src/not-on-disk.js', name: 'B.run', kind: 'symbol' }, stamp: null },
-    });
-    expect(gonePath.row.status, 'the listing would have said gone; the injection said present').toBe('restamp');
+  it('★★★ CONTROL: the same symbol in a present path is not gone', () => {
+    expect(resolve('B.run', TWO_RUNS, { where: 'commit abc123' }).row.status).toBe('restamp');
   });
 });

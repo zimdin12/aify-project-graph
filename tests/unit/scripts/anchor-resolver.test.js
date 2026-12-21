@@ -18,30 +18,14 @@
 // extractor or the doc scanner. Those were measured separately and live, with positive and negative controls,
 // in `docs/evidence/dashboard-seam-2026-09-30/anchor-facts-probe.mjs` — including the mutation that says the
 // fingerprint is not simply constant. A hermetic test of a routing decision cannot establish either.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { describe, it, expect } from 'vitest';
 import {
-  resolveAnchor, splitBatch, docLinkSet, presentWithExactCase,
+  resolveAnchor, splitBatch, docLinkSet,
   STAMP_VERSIONS, UNWATCHED_REASONS,
 } from '../../../scripts/lib/anchor-resolver.mjs';
 
-let repoRoot;
-
-beforeEach(async () => {
-  repoRoot = await mkdtemp(join(tmpdir(), 'apg-anchor-'));
-  await mkdir(join(repoRoot, 'src'), { recursive: true });
-  await writeFile(join(repoRoot, 'src', 'code.js'), 'export function a() { return 1; }\n');
-  await writeFile(join(repoRoot, 'src', 'consts.js'), 'export const TABLE = [1, 2, 3];\n');
-  await writeFile(join(repoRoot, 'README.md'), '# doc\n\nsee [x](src/code.js)\n');
-  await writeFile(join(repoRoot, '.gitattributes'), '* text=auto\n');
-});
-
-afterEach(async () => {
-  if (repoRoot) { try { await rm(repoRoot, { recursive: true, force: true }); } catch { /* win lock */ } }
-  repoRoot = undefined;
-});
+// What the source holds, spelled exactly. The commit reader's own exact-case answer is tested in provider-runtime.test.js.
+const HELD = Object.freeze(['src/code.js', 'src/consts.js', 'README.md', '.gitattributes', 'ui/StateCard.svelte']);
 
 // The fake deps. Each one is a NAMED WORLD rather than a mock with behaviour scattered through the arms, so
 // an arm's expectation can be read against the world it ran in.
@@ -61,6 +45,7 @@ function deps({
       throw new Error(`No language config found for ${rel}`);
     },
     isDocument: (rel) => rel.endsWith('.md'),
+    isPresent: (rel) => HELD.includes(rel),
     readSource: () => source,
     extract: ({ relPath }) => ({
       nodes: [
@@ -89,7 +74,7 @@ const moduleItem = (over = {}) => ({
 
 describe('resolveAnchor decides only what it observed', () => {
   it('★★★ a NULL baseline is `restamp`, never `changed`', () => {
-    const out = resolveAnchor({ repoRoot, item: moduleItem({ stamp: null }), deps: deps() });
+    const out = resolveAnchor({ item: moduleItem({ stamp: null }), deps: deps() });
     expect(out.kind).toBe('result');
     // ⛔ THE WHOLE POINT. With seven anchors and no stamps, `changed` would mark all seven on the first
     // sweep and tell an operator the entire repository moved while nothing did.
@@ -100,7 +85,7 @@ describe('resolveAnchor decides only what it observed', () => {
 
   it('★★★ an UNCOMPARABLE stamp version is `restamp`, and says so', () => {
     const item = moduleItem({ stamp: { hash: 'FP1', stampVersion: 'apg-something-older', commit: 'abc' } });
-    const out = resolveAnchor({ repoRoot, item, deps: deps() });
+    const out = resolveAnchor({ item, deps: deps() });
     // Note the hash MATCHES here. Only the version differs, so a provider comparing hashes alone would say
     // `unchanged` about two values that were never comparable.
     expect(out.row.status).toBe('restamp');
@@ -109,14 +94,12 @@ describe('resolveAnchor decides only what it observed', () => {
 
   it('★★★ an equal stamp is `unchanged` and a different one is `changed`', () => {
     const same = resolveAnchor({
-      repoRoot,
       item: moduleItem({ stamp: { hash: 'FP1', stampVersion: STAMP_VERSIONS.code, commit: 'abc' } }),
       deps: deps({ fp: 'FP1' }),
     });
     expect(same.row.status).toBe('unchanged');
 
     const moved = resolveAnchor({
-      repoRoot,
       item: moduleItem({ stamp: { hash: 'FP_OLD', stampVersion: STAMP_VERSIONS.code, commit: 'abc' } }),
       deps: deps({ fp: 'FP_NEW' }),
     });
@@ -128,22 +111,10 @@ describe('resolveAnchor decides only what it observed', () => {
 
   it('★★★ a file absent from the tree is `gone`, decided by the filesystem', () => {
     const item = moduleItem({ anchor: { path: 'src/deleted.js', name: 'deleted', kind: 'module' } });
-    const out = resolveAnchor({ repoRoot, item, deps: deps() });
+    const out = resolveAnchor({ item, deps: deps() });
     expect(out.row.status).toBe('gone');
     // ⚠ And it carries no stamp: there is nothing present to stamp.
     expect(out.row.stamp).toBeUndefined();
-  });
-
-  it('★★★ a WRONG-CASE path is `gone` — the case-insensitive filesystem must not answer this', () => {
-    // ⛔ THE LIVE PHANTOM THIS REPO SHIPPED. `existsSync('src/CODE.js')` returns TRUE on Windows while the
-    // file is `src/code.js`, so a stale anchor spelling would report `unchanged` forever.
-    //
-    // POSITIVE CONTROL FIRST, so the negative below is about case and not about a broken checker.
-    expect(presentWithExactCase(repoRoot, 'src/code.js'), 'the real spelling must be PRESENT').toBe(true);
-    expect(presentWithExactCase(repoRoot, 'src/CODE.js'), 'the wrong case must be ABSENT').toBe(false);
-
-    const item = moduleItem({ anchor: { path: 'src/CODE.js', name: 'code', kind: 'module' } });
-    expect(resolveAnchor({ repoRoot, item, deps: deps() }).row.status).toBe('gone');
   });
 });
 
@@ -156,7 +127,7 @@ describe('the three coverage paths are all asked before an absence is reported',
       anchor: { project: 'p', path: 'README.md', name: 'readme', kind: 'module' },
       stamp: null,
     };
-    const out = resolveAnchor({ repoRoot, item, deps: deps() });
+    const out = resolveAnchor({ item, deps: deps() });
     expect(out.kind, 'a covered document must NOT be reported as unwatched').toBe('result');
     expect(out.row.status).toBe('restamp');
     // ⭐ And it stamps with the DOC version, in the same batch as code anchors — their stamps table is keyed
@@ -172,7 +143,6 @@ describe('the three coverage paths are all asked before an absence is reported',
     // author wrote, and a provider that supports only the ones it guessed refuses real anchors. This arm
     // came from a DRY RUN against the live set, not from re-reading my own code.
     const asFile = resolveAnchor({
-      repoRoot,
       item: { watchId: 'w-f', anchor: { path: 'src/code.js', name: 'code', kind: 'file' }, stamp: null },
       deps: deps(),
     });
@@ -181,7 +151,6 @@ describe('the three coverage paths are all asked before an absence is reported',
 
     // A DOCUMENT anchored as kind "file" must still route to the doc path — this is the live AGENTS.md case.
     const asDoc = resolveAnchor({
-      repoRoot,
       item: { watchId: 'w-d', anchor: { path: 'README.md', name: 'readme', kind: 'file' }, stamp: null },
       deps: deps(),
     });
@@ -192,7 +161,6 @@ describe('the three coverage paths are all asked before an absence is reported',
     // an unknown kind will arrive one day; guessing "probably the whole file" would publish a verdict for an
     // anchor whose author meant something else.
     const unknown = resolveAnchor({
-      repoRoot,
       item: { watchId: 'w-u', anchor: { path: 'src/code.js', name: 'code', kind: 'paragraph' }, stamp: null },
       deps: deps(),
     });
@@ -209,36 +177,32 @@ describe('a whole-file anchor in a language with no extractor is watched by its 
   const svelte = (stamp, kind = 'file') => ({
     watchId: 'w-svelte', anchor: { project: 'p', path: 'ui/StateCard.svelte', name: 'StateCard', kind }, stamp,
   });
-  beforeEach(async () => {
-    await mkdir(join(repoRoot, 'ui'), { recursive: true });
-    await writeFile(join(repoRoot, 'ui', 'StateCard.svelte'), '<p>state</p>\n');
-  });
 
   it('★★★ first sweep baselines, an unedited file is `unchanged`, an edited one is `changed`', () => {
-    const first = resolveAnchor({ repoRoot, item: svelte(null), deps: deps({ source: '<p>state</p>\n' }) });
+    const first = resolveAnchor({ item: svelte(null), deps: deps({ source: '<p>state</p>\n' }) });
     expect(first.kind, 'the anchor must be watched, not refused').toBe('result');
     expect(first.row.status).toBe('restamp');
     expect(first.row.stamp.stampVersion).toBe(STAMP_VERSIONS.content);
     const stored = { ...first.row.stamp, commit: 'c1' };
 
     // ⛔ BOTH DIRECTIONS. A stamp that never moved would pass the first; one that always moved, the second.
-    const same = resolveAnchor({ repoRoot, item: svelte(stored), deps: deps({ source: '<p>state</p>\n' }) });
+    const same = resolveAnchor({ item: svelte(stored), deps: deps({ source: '<p>state</p>\n' }) });
     expect(same.row.status).toBe('unchanged');
-    const edited = resolveAnchor({ repoRoot, item: svelte(stored), deps: deps({ source: '<p>health</p>\n' }) });
+    const edited = resolveAnchor({ item: svelte(stored), deps: deps({ source: '<p>health</p>\n' }) });
     expect(edited.row.status).toBe('changed');
   });
 
   it('★★★ CRLF and LF of the same text are the same content', () => {
     // ⛔ The sweep reads a commit (LF from git) and the reconfirm may read the working tree (CRLF under
     // autocrlf). Hashing raw bytes would report `changed` for a file nobody edited.
-    const lf = resolveAnchor({ repoRoot, item: svelte(null), deps: deps({ source: 'a\nb\n' }) });
+    const lf = resolveAnchor({ item: svelte(null), deps: deps({ source: 'a\nb\n' }) });
     const stored = { ...lf.row.stamp, commit: 'c1' };
-    const crlf = resolveAnchor({ repoRoot, item: svelte(stored), deps: deps({ source: 'a\r\nb\r\n' }) });
+    const crlf = resolveAnchor({ item: svelte(stored), deps: deps({ source: 'a\r\nb\r\n' }) });
     expect(crlf.row.status).toBe('unchanged');
   });
 
   it('★★★ a SYMBOL anchor in that file still refuses: naming a symbol needs a parser', () => {
-    const out = resolveAnchor({ repoRoot, item: svelte(null, 'symbol'), deps: deps() });
+    const out = resolveAnchor({ item: svelte(null, 'symbol'), deps: deps() });
     expect(out.kind).toBe('unwatched');
     expect(out.row.reason).toBe(UNWATCHED_REASONS.unsupported_anchor_kind);
   });
@@ -257,7 +221,7 @@ describe('a symbol anchor reports the population before the verdict', () => {
     // says NOTHING about existence. A CHECK THAT CANNOT TELL WHICH OF TWO WORLDS IT IS IN MUST NOT REPORT
     // EITHER — reporting `gone` asserts a deletion that never happened.
     const out = resolveAnchor({
-      repoRoot, item: symbolItem('src/consts.js', 'TABLE'), deps: deps({ symbols: null }),
+      item: symbolItem('src/consts.js', 'TABLE'), deps: deps({ symbols: null }),
     });
     expect(out.kind).toBe('unwatched');
     expect(out.row.reason).toBe(UNWATCHED_REASONS.symbol_kind_not_modelled);
@@ -268,7 +232,6 @@ describe('a symbol anchor reports the population before the verdict', () => {
     // symbol anchor would pass it. This is the same fake deps with a NON-EMPTY symbol list, so the pair
     // separates "the instrument was silent" from "the instrument spoke and said no".
     const out = resolveAnchor({
-      repoRoot,
       item: symbolItem('src/code.js', 'vanished'),
       deps: deps({ symbols: [{ type: 'Function', label: 'a', structural_fp: 's', dependency_fp: 'd' }] }),
     });
@@ -279,7 +242,6 @@ describe('a symbol anchor reports the population before the verdict', () => {
 
   it('★★★ a found symbol is stamped on its own shape, and says the body is not hashed', () => {
     const out = resolveAnchor({
-      repoRoot,
       item: symbolItem('src/code.js', 'a'),
       deps: deps({ symbols: [{ type: 'Function', label: 'a', structural_fp: 's', dependency_fp: 'd' }] }),
     });
@@ -304,7 +266,7 @@ describe('a symbol anchor reports the population before the verdict', () => {
   });
 
   it('★★★ a symbol anchor on a NON-CODE file refuses instead of guessing', () => {
-    const out = resolveAnchor({ repoRoot, item: symbolItem('README.md', 'heading'), deps: deps() });
+    const out = resolveAnchor({ item: symbolItem('README.md', 'heading'), deps: deps() });
     expect(out.kind).toBe('unwatched');
     expect(out.row.reason).toBe(UNWATCHED_REASONS.unsupported_anchor_kind);
   });
@@ -321,7 +283,7 @@ describe('an extraction that cannot say it is complete gets no verdict', () => {
     // ⚠ The stamp MATCHES here on purpose. A resolver that ignored coverage would answer `unchanged` — the
     // partial instrument agreeing with its own partial view, which is the laundering this arm exists to catch.
     const out = resolveAnchor({
-      repoRoot, item, deps: deps({ fp: 'FP1', coverage: { ...COMPLETE, parseHadError: true } }),
+      item, deps: deps({ fp: 'FP1', coverage: { ...COMPLETE, parseHadError: true } }),
     });
     expect(out.kind, 'a partial parse must not produce a verdict').toBe('unwatched');
     expect(out.row.reason).toBe(UNWATCHED_REASONS.unparseable);
@@ -329,7 +291,7 @@ describe('an extraction that cannot say it is complete gets no verdict', () => {
 
   it('★★★ a DEPTH-CAP bail is `extraction_truncated`, never a verdict', () => {
     const out = resolveAnchor({
-      repoRoot, item, deps: deps({ fp: 'FP1', coverage: { ...COMPLETE, depthCapFired: true } }),
+      item, deps: deps({ fp: 'FP1', coverage: { ...COMPLETE, depthCapFired: true } }),
     });
     expect(out.kind).toBe('unwatched');
     expect(out.row.reason).toBe(UNWATCHED_REASONS.extraction_truncated);
@@ -338,7 +300,7 @@ describe('an extraction that cannot say it is complete gets no verdict', () => {
   it('★★★ a MISSING coverage report FAILS CLOSED as `coverage_unknown`', () => {
     // ⛔ `coverage?.parseHadError` on an absent field is `undefined`, which reads as "no error". A guard that
     // passes when its input is missing is decoration, so absence refuses.
-    const out = resolveAnchor({ repoRoot, item, deps: deps({ fp: 'FP1', coverage: null }) });
+    const out = resolveAnchor({ item, deps: deps({ fp: 'FP1', coverage: null }) });
     expect(out.kind).toBe('unwatched');
     expect(out.row.reason).toBe(UNWATCHED_REASONS.coverage_unknown);
   });
@@ -346,7 +308,7 @@ describe('an extraction that cannot say it is complete gets no verdict', () => {
   it('★★★ INSTRUMENT CONTROL — the SAME world with a complete report DOES get a verdict', () => {
     // ⛔ WITHOUT THIS THE THREE ARMS ABOVE PROVE NOTHING: a resolver that refused every code anchor would pass
     // all three. Same item, same fingerprint, same stamp; only `coverage` differs, and now it must be answered.
-    const out = resolveAnchor({ repoRoot, item, deps: deps({ fp: 'FP1', coverage: COMPLETE }) });
+    const out = resolveAnchor({ item, deps: deps({ fp: 'FP1', coverage: COMPLETE }) });
     expect(out.kind).toBe('result');
     expect(out.row.status).toBe('unchanged');
   });
@@ -355,7 +317,6 @@ describe('an extraction that cannot say it is complete gets no verdict', () => {
     // The doc path reads references with its own scanner and never calls `extract`, so an extractor that could
     // not report coverage must not take a covered document down with it.
     const out = resolveAnchor({
-      repoRoot,
       item: { watchId: 'w-doc', anchor: { path: 'README.md', name: 'r', kind: 'file' }, stamp: null },
       deps: deps({ coverage: null }),
     });
@@ -395,7 +356,7 @@ describe('the batch proves its own completeness', () => {
       watchId: 'w', anchor: { path: 'x', name: 'x', kind: 'nonsense-kind' }, stamp: null,
     };
     // This kind is genuinely unsupported, so it must come back as a REASON that exists...
-    expect(resolveAnchor({ repoRoot, item, deps: deps() }).row.reason)
+    expect(resolveAnchor({ item, deps: deps() }).row.reason)
       .toBe(UNWATCHED_REASONS.unsupported_anchor_kind);
     // ...and every reason the module can emit must be a non-empty string, derived from the table itself
     // rather than from a list repeated here.

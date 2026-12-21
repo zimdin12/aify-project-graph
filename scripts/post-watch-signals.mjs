@@ -3,7 +3,8 @@
 //
 //   node scripts/post-watch-signals.mjs --dry-run      # read the set, resolve and print; reserve and send nothing
 //   node scripts/post-watch-signals.mjs                # reserve a sweep, resolve against it, print, then post
-//   ... --allow-dirty                                  # post even with uncommitted changes (refused by default)
+//
+// Every anchor is read from the commit the sweep reserves, so uncommitted and untracked files change nothing.
 //
 // A real run is a SWEEP (the dashboard's step 3): it reserves before measuring, measures the set the reservation
 // returns, and posts with the sweep's id, so the service can order this reporter's reports. The first
@@ -12,7 +13,8 @@
 // Exit codes (scripts/lib/sweep-outcome.mjs EXIT; the aify-env schedule acts on them, agreed 2026-10-19):
 //   0 applied or repeat · 1 a bug here: incomplete batch, bad argument, missing setting or unrecognised answer ·
 //   2 stale baseline or revision: run again now, which reserves afresh · 3 stale sweep: a later sweep of this
-//   reporter was applied first, this one was kept as history and changed nothing · 4 uncommitted changes ·
+//   reporter was applied first, this one was kept as history and changed nothing ·
+//   4 is not used (it meant uncommitted changes, which no longer stop a sweep) ·
 //   5 no answer, or the service busy or failing (5xx, 429): try again later · 6 refused, and running again at this
 //   head cannot fix it; the last line reads `REFUSED <status> <code>: <the service's text>`.
 //
@@ -30,23 +32,22 @@
 // the "page full of real signals becomes clean in one click" failure the per-anchor rule exists to prevent.
 // ⇒ So an anchor with no baseline reports `restamp` on every sweep. A baseline comes only from a person naming the
 // anchor to `scripts/reconfirm-anchor.mjs`; after that, `unchanged` and `changed` are reachable.
-import { resolveAnchor, splitBatch } from './lib/anchor-resolver.mjs';
+import { anchoredPaths, resolveAnchor, splitBatch } from './lib/anchor-resolver.mjs';
 import { DashboardSignalsClient, SignalsRefused, isNoAnswer } from './lib/dashboard-signals-client.mjs';
 import { EXIT, outcomeOfPost, outcomeOfRefusal, outcomeOfNoAnswer } from './lib/sweep-outcome.mjs';
-import { makeInstruments, readProviderConfig, headOf, dirtyCountOf, dirtyRefusal } from './lib/provider-runtime.mjs';
+import { makeInstruments, readProviderConfig, headOf } from './lib/provider-runtime.mjs';
 
 // The repository is the working directory, so pointing this at a scratch repo is `cd` and nothing else.
 const repoRoot = process.cwd();
 
 async function main() {
   const args = process.argv.slice(2);
-  const unknown = args.filter((a) => a !== '--dry-run' && a !== '--allow-dirty');
+  const unknown = args.filter((a) => a !== '--dry-run');
   if (unknown.length > 0) {
     console.error(`unknown argument(s): ${unknown.join(' ')}`);
     process.exit(EXIT.failed);
   }
   const dryRun = args.includes('--dry-run');
-  const allowDirty = args.includes('--allow-dirty');
   const client = new DashboardSignalsClient(readProviderConfig());
   console.log(`endpoint      ${client.describe()}`);
   console.log(`reporter      ${client.reporterId}`);
@@ -54,14 +55,6 @@ async function main() {
   // 0. The commit, BEFORE anything is measured. Read after measuring, a commit landing mid-sweep labelled the
   //    batch with code it never read. Sweep identity reserves against this head, so it has to be known first.
   const commit = headOf(repoRoot);
-  const dirty = dirtyCountOf(repoRoot);
-  // Non-content anchors still read the working tree, although the batch names the commit. Refused
-  //    unless --allow-dirty. A dry run sends nothing, so it only warns.
-  const refusal = dirtyRefusal({ dirty, allowDirty, act: 'sweep' });
-  if (refusal !== null && !dryRun) {
-    console.error(`\nNOTHING SENT: ${refusal}`);
-    process.exit(EXIT.dirty);
-  }
 
   // 1. Reserve a sweep, and measure the set it returns. The revision and predecessor it returns are posted back
   //    unchanged, or the post is refused as inconsistent. A dry run reads the set instead: a reservation adopts
@@ -82,9 +75,9 @@ async function main() {
   }
   console.log(`watch set     revision ${set.watchRevision}, ${set.items.length} items`);
 
-  // 2. Only reserved whole-file content observations read the commit. Other anchors retain their working-tree readers.
-  const instruments = makeInstruments(repoRoot, dryRun ? {} : { contentAt: commit });
-  const resolved = set.items.map((item) => resolveAnchor({ repoRoot, item, deps: instruments }));
+  // 2. Every anchor is measured at that commit, whatever the folder holds by now.
+  const instruments = makeInstruments(repoRoot, { at: commit, paths: anchoredPaths(set.items) });
+  const resolved = set.items.map((item) => resolveAnchor({ item, deps: instruments }));
 
   // 3. Prove the batch covers the set BEFORE sending it. Their `incomplete_batch` refusal is the backstop;
   //    relying on a backstop to find your own gaps is how a partial sweep ships.
@@ -108,8 +101,7 @@ async function main() {
     console.log(`             ${row.reason.slice(0, 96)}`);
   }
   console.log('');
-  console.log(`head          ${commit}${dirty > 0 ? `  ⚠ ${dirty} uncommitted path(s) — the sweep read the TREE, the batch names the COMMIT` : ''}`);
-  if (refusal !== null) console.log(`              ⚠ a real run would refuse: ${refusal}`);
+  console.log(`head          ${commit}`);
   console.log(`batch         ${batch.results.length} results, ${batch.unwatched.length} unwatched, ${set.items.length} watched`);
 
   if (dryRun) {

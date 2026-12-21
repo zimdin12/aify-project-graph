@@ -16,29 +16,17 @@
 // The fields are ADDITIVE: `cause` beside a restamp's prose, `reasonCode` beside an unwatched reason. Neither enters
 // the dashboard's observation identity (built from `detailFor(status, head, evidence, trust)` and the unwatched
 // reason), so adding them re-applies nothing.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { describe, it, expect } from 'vitest';
 import {
   resolveAnchor, restampCause, STAMP_VERSIONS, UNWATCHED_REASONS,
 } from '../../../scripts/lib/anchor-resolver.mjs';
 
 const COMPLETE = Object.freeze({ parseHadError: false, depthCapFired: false, depthCap: 80 });
-let repoRoot;
-beforeEach(async () => {
-  repoRoot = await mkdtemp(join(tmpdir(), 'apg-causes-'));
-  await mkdir(join(repoRoot, 'src'), { recursive: true });
-  await writeFile(join(repoRoot, 'src', 'proof.js'), 'export function alpha() { return 1; }\n');
-});
-afterEach(async () => {
-  if (repoRoot) { try { await rm(repoRoot, { recursive: true, force: true }); } catch { /* win lock */ } }
-  repoRoot = undefined;
-});
 
 const deps = {
   languageOf: (rel) => { if (rel.endsWith('.js')) return { name: 'javascript' }; throw new Error('none'); },
   isDocument: () => false,
+  isPresent: () => true,
   readSource: () => 'source',
   extract: () => ({
     nodes: [
@@ -51,7 +39,7 @@ const deps = {
   docReferences: () => [],
 };
 const symbol = (stamp) => resolveAnchor({
-  repoRoot, deps, item: { watchId: 'w', anchor: { path: 'src/proof.js', name: 'alpha', kind: 'symbol' }, stamp },
+  deps, item: { watchId: 'w', anchor: { path: 'src/proof.js', name: 'alpha', kind: 'symbol' }, stamp },
 });
 // The hash the resolver really produces for this anchor, taken from a first look rather than hard-coded.
 const liveHash = () => symbol(null).row.stamp.hash;
@@ -123,7 +111,7 @@ describe('an unwatched row keeps its typed reason', () => {
     const kinds = { unsupported_anchor_kind: { path: 'src/proof.js', name: 'x', kind: 'paragraph' },
       no_path: { path: '', name: 'x', kind: 'symbol' } };
     for (const [expected, anchor] of Object.entries(kinds)) {
-      const out = resolveAnchor({ repoRoot, deps, item: { watchId: 'w', anchor, stamp: null } });
+      const out = resolveAnchor({ deps, item: { watchId: 'w', anchor, stamp: null } });
       expect(out.kind).toBe('unwatched');
       expect(out.row.reasonCode).toBe(expected);
       expect(out.row.reason, 'the prose still travels beside the code').toBe(UNWATCHED_REASONS[expected]);

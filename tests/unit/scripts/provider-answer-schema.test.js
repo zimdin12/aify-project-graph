@@ -28,7 +28,7 @@ const deps = {
   where: 'commit c',
 };
 const ask = (call, args) => answerRequest({
-  request: { call, args }, resolveItem: (item) => resolveAnchor({ repoRoot: '/unused', item, deps }), head: HEAD,
+  request: { call, args }, resolveItem: (item) => resolveAnchor({ item, deps }), head: HEAD,
 });
 const errorsOf = (answer) => (validate(answer) ? [] : validate.errors.map((e) => `${e.instancePath} ${e.message}`));
 

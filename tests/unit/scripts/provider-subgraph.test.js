@@ -195,7 +195,7 @@ describe('reading a real index', () => {
     expect(anchors.filter((a) => a.kind === 'file').length).toBeGreaterThan(0);
     expect(anchors.filter((a) => a.kind === 'symbol' && a.path === 'src/twins.js' && a.name.endsWith('run')).length).toBe(2);
     for (const anchor of anchors) {
-      const verdict = resolveAnchor({ repoRoot, item: { watchId: 'w', anchor, stamp: null }, deps });
+      const verdict = resolveAnchor({ item: { watchId: 'w', anchor, stamp: null }, deps });
       expect(verdict.kind, JSON.stringify(anchor)).not.toBe('unwatched');
       expect(verdict.row.status, JSON.stringify(anchor)).not.toBe('gone');
     }

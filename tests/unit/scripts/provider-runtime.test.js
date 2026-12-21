@@ -8,16 +8,16 @@
 //    name is now derived from hostname, platform (WSL told apart from Linux) and the install path, hashed so no
 //    path reaches a card. Their limit: at most 128 characters, printable, no control characters.
 //
-// 2. A sweep reads the working TREE and its batch names the COMMIT. With uncommitted edits those differ, and the
-//    service cannot see the tree, so a dirty run is refused unless the caller says --allow-dirty. That goes for
-//    reconfirm too, where it matters more: a baseline taken from uncommitted code persists.
+// 2. A batch names a COMMIT, so a sweep and a reconfirm read that commit and never the folder. They used to read the
+//    folder and refuse to run with anything uncommitted, which stopped one project's sweeps for 12 days.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  deriveReporterId, readProviderConfig, dirtyRefusal, makeInstruments, REPORTER_ID_MAX,
+  deriveReporterId, readProviderConfig, makeInstruments, REPORTER_ID_MAX,
 } from '../../../scripts/lib/provider-runtime.mjs';
 
 const WIN = Object.freeze({ hostname: 'HostA-PC', platform: 'win32', isWsl: false, installPath: 'C:\\Users\\a\\.claude\\plugins\\aify-project-graph' });
@@ -90,7 +90,7 @@ describe('the host key is derived the way aify-env names the machine', () => {
   });
 });
 
-describe('instruments can read a COMMIT instead of the working tree', () => {
+describe('instruments read a COMMIT, not the working tree', () => {
   // Queued calls read the commit (`git show <head>:<path>`, amendment 2 of DESIGN-GRAPHS), so a developer's
   // uncommitted edits neither change the answer nor make the call fail.
   let repo;
@@ -113,8 +113,8 @@ describe('instruments can read a COMMIT instead of the working tree', () => {
   it('★★★ readSource returns the COMMITTED content, not the edited tree', () => {
     const at = makeInstruments(repo, { at: head });
     expect(at.readSource('src/a.js')).toContain('return 1;');
-    // CONTROL: the default instruments read the tree, so the two really differ here.
-    expect(makeInstruments(repo).readSource('src/a.js')).toContain('return 999;');
+    // CONTROL: the folder really does hold something else.
+    expect(readFileSync(join(repo, 'src', 'a.js'), 'utf8')).toContain('return 999;');
   });
 
   it('★★★ isPresent answers for the commit: a file deleted from the tree is still present', () => {
@@ -123,34 +123,19 @@ describe('instruments can read a COMMIT instead of the working tree', () => {
     expect(at.where).toContain(head.slice(0, 12));
   });
 
-  it('★★★ CONTROL: absent at the commit is absent: untracked, wrong case, a directory, nonsense', () => {
+  it('★★★ CONTROL: absent at the commit is absent: untracked, wrong case, nonsense', () => {
     const at = makeInstruments(repo, { at: head });
     expect(at.isPresent('src/untracked.js'), 'only in the tree').toBe(false);
     expect(at.isPresent('src/A.js'), 'wrong case').toBe(false);
-    expect(at.isPresent('src/dir'), 'a directory is not a file').toBe(false);
     expect(at.isPresent('src/nope.js')).toBe(false);
   });
 
-  it('★★★ the default instruments do not inject presence, so a sweep still lists the tree', () => {
-    expect(makeInstruments(repo).isPresent).toBeUndefined();
-  });
-});
-
-describe('a dirty tree is refused unless the caller says otherwise', () => {
-  it('★★★ uncommitted paths refuse, and the refusal says why and how to override', () => {
-    const refusal = dirtyRefusal({ dirty: 3, allowDirty: false, act: 'sweep' });
-    expect(refusal).toMatch(/3 uncommitted path/u);
-    expect(refusal).toMatch(/--allow-dirty/u);
+  it('★★★ a folder is there without being a file, so it is refused rather than called absent', () => {
+    expect(() => makeInstruments(repo, { at: head }).isPresent('src/dir')).toThrow(/not a file/u);
+    expect(() => makeInstruments(repo, { at: head, paths: ['src/dir'] }).isPresent('src/dir')).toThrow(/not a file/u);
   });
 
-  it('★★★ CONTROL: a clean tree, or an explicit --allow-dirty, is not refused', () => {
-    // Without these the refusal above proves nothing: a function that refused everything would pass it.
-    expect(dirtyRefusal({ dirty: 0, allowDirty: false, act: 'sweep' })).toBeNull();
-    expect(dirtyRefusal({ dirty: 3, allowDirty: true, act: 'sweep' })).toBeNull();
-  });
-
-  it('★★★ a missing count is refused, not read as clean', () => {
-    // A guard that passes when its input is missing is decoration.
-    expect(dirtyRefusal({ dirty: undefined, allowDirty: false, act: 'reconfirm' })).toMatch(/could not/u);
+  it('★★★ no commit named is an error, not a reason to read the folder', () => {
+    expect(() => makeInstruments(repo, {})).toThrow(/needs the commit/u);
   });
 });

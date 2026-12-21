@@ -14,28 +14,16 @@
 // fixed here as well, because a false quiet is wrong for a person reading it too. The `gone` text is KEPT as it
 // is: its count is the population beside the verdict (asserted in anchor-resolver.test.js), the noise is in the
 // safe direction, and the dashboard keys a gone finding on status + anchor + baseline, never on the text.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { describe, it, expect } from 'vitest';
 import { resolveAnchor, STAMP_VERSIONS } from '../../../scripts/lib/anchor-resolver.mjs';
 
 const COMPLETE = Object.freeze({ parseHadError: false, depthCapFired: false, depthCap: 80 });
-let repoRoot;
-beforeEach(async () => {
-  repoRoot = await mkdtemp(join(tmpdir(), 'apg-stability-'));
-  await mkdir(join(repoRoot, 'src'), { recursive: true });
-  await writeFile(join(repoRoot, 'src', 'proof.js'), 'export function alpha() { return 1; }\n');
-});
-afterEach(async () => {
-  if (repoRoot) { try { await rm(repoRoot, { recursive: true, force: true }); } catch { /* win lock */ } }
-  repoRoot = undefined;
-});
 
 /** `alpha`'s dependency fingerprint, plus any unrelated symbols the file also holds. */
 const depsWith = ({ alphaDeps = 'D1', others = [] } = {}) => ({
   languageOf: (rel) => { if (rel.endsWith('.js')) return { name: 'javascript' }; throw new Error('none'); },
   isDocument: () => false,
+  isPresent: () => true,
   readSource: () => 'source',
   extract: () => ({
     nodes: [
@@ -49,7 +37,7 @@ const depsWith = ({ alphaDeps = 'D1', others = [] } = {}) => ({
   docReferences: () => [],
 });
 const resolve = (name, stamp, deps) => resolveAnchor({
-  repoRoot, deps, item: { watchId: 'w', anchor: { path: 'src/proof.js', name, kind: 'symbol' }, stamp },
+  deps, item: { watchId: 'w', anchor: { path: 'src/proof.js', name, kind: 'symbol' }, stamp },
 });
 const BASELINE = Object.freeze({ hash: 'BASELINE-HASH', stampVersion: STAMP_VERSIONS.symbol, commit: 'c1' });
 

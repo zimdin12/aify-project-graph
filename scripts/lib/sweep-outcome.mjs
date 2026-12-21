@@ -10,8 +10,8 @@
 // key was retried for ever and a dashboard restart read as a bug. Each code now names one thing to do:
 //   2 run again now · 5 back off and try again · 6 stop this head; running again cannot fix it
 
-/** Exit codes, shared with the header of scripts/post-watch-signals.mjs. */
-export const EXIT = Object.freeze({ ok: 0, failed: 1, reread: 2, stale: 3, dirty: 4, unavailable: 5, refused: 6 });
+/** Exit codes, shared with the header of scripts/post-watch-signals.mjs. 4 meant uncommitted changes; do not reuse it. */
+export const EXIT = Object.freeze({ ok: 0, failed: 1, reread: 2, stale: 3, unavailable: 5, refused: 6 });
 
 /** The service busy or failing: nothing about this sweep was judged, so the same sweep can be tried later. */
 function unavailableStatus(status) {

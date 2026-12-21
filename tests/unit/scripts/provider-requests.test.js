@@ -26,7 +26,7 @@ const deps = {
   isPresent: (rel) => Object.hasOwn(FILES, rel),
   where: `commit ${HEAD.slice(0, 12)}`,
 };
-const resolveItem = (item) => resolveAnchor({ repoRoot: '/unused', item, deps });
+const resolveItem = (item) => resolveAnchor({ item, deps });
 const ask = (call, args) => answerRequest({ request: { call, args }, resolveItem, head: HEAD });
 const anchor = (name, path = 'src/a.js', kind = 'symbol') => ({ path, name, kind });
 

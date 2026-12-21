@@ -123,20 +123,19 @@ it('witnesses only a complete regular blob with strict UTF-8 at the requested fu
     git('update-index', '--add', '--cacheinfo', `120000,${oid},link.svelte`);
     git('update-index', '--add', '--cacheinfo', `160000,${head},gitlink.svelte`);
     const reserved = commit();
-    const run = (path, opts) => resolveAnchor({ repoRoot: root, item: item('w', path), deps: makeInstruments(root, opts) });
-    const good = run('item.svelte', { contentAt: reserved });
+    const run = (path, opts) => resolveAnchor({ item: item('w', path), deps: makeInstruments(root, opts) });
+    const good = run('item.svelte', { at: reserved });
     expect(good.row.stamp).toEqual({ stampVersion: version, hash: hash(content) });
     expect(good.row.stampWitness).toEqual(witness(reserved));
-    const legacy = run('item.svelte', {});
-    expect(legacy.row.stamp).toEqual(good.row.stamp);
-    expect(legacy.row.stampWitness).toBeUndefined();
     for (const path of ['bad.svelte', 'link.svelte', 'gitlink.svelte', '../item.svelte']) {
-      const invalid = run(path, { contentAt: reserved });
-      expect(invalid).toMatchObject({ kind: 'unwatched', row: { reasonCode: 'source_unreadable' } });
-      expect(invalid.row.stampWitness).toBeUndefined();
+      for (const paths of [undefined, [path]]) {
+        const invalid = run(path, { at: reserved, paths });
+        expect(invalid).toMatchObject({ kind: 'unwatched', row: { reasonCode: 'source_unreadable' } });
+        expect(invalid.row.stampWitness).toBeUndefined();
+      }
     }
-    expect(run('item.svelte', { contentAt: reserved.slice(0, 7) }).kind).toBe('unwatched');
-    expect(run('item.svelte', { contentAt: '0'.repeat(reserved.length) }).kind).toBe('unwatched');
+    expect(run('item.svelte', { at: reserved.slice(0, 7) }).kind).toBe('unwatched');
+    expect(run('item.svelte', { at: '0'.repeat(reserved.length) }).kind).toBe('unwatched');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

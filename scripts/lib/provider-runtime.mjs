@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { hostname } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { extractFile } from '../../mcp/stdio/ingest/extractors/generic.js';
@@ -14,75 +14,151 @@ import { getLanguageConfig } from '../../mcp/stdio/ingest/languages/index.js';
 import { fileStructuralFingerprint } from '../../mcp/stdio/ingest/fingerprint.js';
 import { scanDocReferences } from '../../mcp/stdio/analysis/doc-links.js';
 import { isDocument } from '../../mcp/stdio/ingest/sweep.js';
+import { SIZE_CAP_BYTES } from './anchor-resolver.mjs';
 import { repoRelativeProblem } from './provider-paths.mjs';
 
 /**
- * The real instruments, wired to the resolver's injection points, for one repository.
+ * The real instruments, wired to the resolver's injection points, reading one COMMIT of one repository.
  *
  * ⚠ EVERY ONE OF THESE IS THE PRODUCTION PATH, not a re-implementation. `isDocument` is imported from
- * `sweep.js` — where the indexer's own copy lives — rather than re-listing document extensions here, because
- * a second list is a defect with a delay on it. (`presentWithExactCase` is the one deliberate exception, and
- * the resolver says why.)
+ * `sweep.js`, where the indexer's own copy lives, because a second list of document extensions is a defect
+ * with a delay on it.
  *
- * The repository is a parameter rather than `process.cwd()` read here, so a caller decides what it points at
- * and a test can point it at a scratch tree.
+ * ⛔ THE COMMIT, NEVER THE FOLDER. A stamp names a commit, so it is read from that commit. The sweep used to read
+ * the folder and refuse to run when anything was uncommitted: one untracked folder stopped a project's sweeps for
+ * 12 days, and a real project has such files most of the time.
+ *
+ * @param at    the commit to read
+ * @param paths every file the caller will ask about. Given, they are read at once with a fixed number of git
+ *              processes; without it, each file is looked up as it is asked for, two processes at a time.
  */
-export function makeInstruments(repoRoot, { at, contentAt } = {}) {
-  const shared = {
+export function makeInstruments(repoRoot, { at, paths }) {
+  if (typeof at !== 'string' || at === '') throw new Error('makeInstruments needs the commit to read');
+  return {
     languageOf: (relPath) => getLanguageConfig(relPath),
     isDocument: (relPath) => isDocument(relPath),
     extract: ({ relPath, source, config }) => extractFile({ filePath: relPath, source, config }),
     fileFingerprint: (extracted) => fileStructuralFingerprint(extracted),
     docReferences: (source) => scanDocReferences(source),
+    ...commitSource(repoRoot, at, paths),
   };
-  if (at === undefined) {
-    // The working tree. Presence is left to the resolver's own segment-by-segment listing.
-    const working = { ...shared, readSource: (relPath) => readFileSync(join(repoRoot, relPath), 'utf8') };
-    if (contentAt === undefined) return working;
-    return { ...working, observeContent: commitSource(repoRoot, contentAt).observeContent };
-  }
-  return { ...shared, ...commitSource(repoRoot, at) };
 }
 
-function commitSource(repoRoot, at) {
-  const git = (args, encoding = 'utf8') => execFileSync('git', ['-C', repoRoot, ...args], {
-    encoding, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024,
+// Paths are relative to `repoRoot`, which may be a folder inside a repository: `ls-tree` without `--full-tree` reads
+// them that way, where a `<commit>:<path>` name would not.
+function commitSource(repoRoot, at, paths) {
+  const git = (args, options) => execFileSync('git', ['-C', repoRoot, ...args], {
+    encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024, ...options,
   });
-  const gitPath = (relPath) => String(relPath).replaceAll('\\', '/');
   let pinned;
   const commit = () => (pinned ??= git(['rev-parse', '--verify', '--end-of-options', `${at}^{commit}`]).trim());
-  const lookup = (path, head) => exactTreeEntry(
-    git(['--literal-pathspecs', 'ls-tree', '-z', '--full-tree', head, '--', path]), path,
-  );
+  // A git failure here throws out of makeInstruments: a commit that cannot be read is not a verdict on each anchor.
+  const { entryAt, bytesOf } = paths === undefined ? oneAtATime(git, commit) : allAtOnce(git, commit(), paths);
+  // Null when the commit holds no such path. A folder or a submodule is there without being a file, so it throws:
+  // answering "absent" for it would report a deletion that never happened.
+  const fileAt = (relPath) => {
+    const path = String(relPath).replaceAll('\\', '/');
+    if (repoRelativeProblem(path) !== null) throw new Error('not a repository-relative path');
+    const entry = entryAt(path);
+    if (entry !== null && entry.type !== 'blob') throw new Error('the path is not a file at this commit');
+    return entry;
+  };
   return {
-    readSource: (relPath) => git(['cat-file', 'blob', `${commit()}:${gitPath(relPath)}`]),
-    isPresent: (relPath) => lookup(gitPath(relPath), commit())?.type === 'blob',
+    readSource: (relPath) => {
+      const entry = fileAt(relPath);
+      if (entry === null) throw new Error('the file is not in this commit');
+      return bytesOf(entry).toString('utf8');
+    },
+    isPresent: (relPath) => fileAt(relPath) !== null,
     observeContent: (path) => {
       if (repoRelativeProblem(path) !== null) throw new Error('invalid content path');
       const head = commit();
       if (head !== at || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(head)) {
         throw new Error('content observation requires the full reserved commit');
       }
-      const entry = lookup(path, head);
+      const entry = fileAt(path);
       if (entry === null) return null;
-      if (entry.type !== 'blob' || !/^100(?:644|755)$/u.test(entry.mode)) {
-        throw new Error('not a regular blob with a full object ID');
-      }
-      const bytes = git(['cat-file', 'blob', entry.oid], 'buffer');
-      return { source: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes), commit: head };
+      if (!/^100(?:644|755)$/u.test(entry.mode)) throw new Error('not a regular file');
+      return { source: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytesOf(entry)), commit: head };
     },
     where: `commit ${String(at).slice(0, 12)}`,
   };
 }
 
+/** Two git processes per file: right for a request that names a few anchors. */
+function oneAtATime(git, commit) {
+  return {
+    entryAt: (path) => exactTreeEntry(
+      git(['--literal-pathspecs', 'ls-tree', '-z', commit(), '--', path]), path,
+    ),
+    bytesOf: ({ oid }) => git(['cat-file', 'blob', oid], { encoding: 'buffer' }),
+  };
+}
+
+/** Three git processes for any number of files: the commit's tree, the wanted blobs' sizes, then their bytes. */
+function allAtOnce(git, head, paths) {
+  const tree = new Map();
+  for (const record of git(['ls-tree', '-r', '-t', '-z', head]).split('\0').slice(0, -1)) {
+    const row = parseTreeRecord(record);
+    tree.set(row.path, row);
+  }
+  if (tree.size === 0) throw new Error(`git listed nothing at ${head}`);
+  const wanted = new Set(paths.map((path) => tree.get(String(path).replaceAll('\\', '/')))
+    .filter((entry) => entry?.type === 'blob').map((entry) => entry.oid));
+  const ask = (format, oids, options) => git(['cat-file', format], {
+    input: Buffer.from(oids.map((oid) => `${oid}\n`).join('')), ...options,
+  });
+  const sizes = new Map(wanted.size === 0 ? [] : ask('--batch-check', [...wanted]).trimEnd().split('\n').map((line) => {
+    const row = /^([a-f0-9]+) blob (\d+)$/u.exec(line);
+    if (!row) throw new Error('git could not size a blob its own tree names');
+    return [row[1], Number(row[2])];
+  }));
+  // A file over the cap is refused by its size, so an anchored video is never read into memory.
+  const readable = [...sizes].filter(([, size]) => size <= SIZE_CAP_BYTES);
+  const total = readable.reduce((sum, [oid, size]) => sum + size + oid.length + 32, 0);
+  const blobs = readable.length === 0 ? new Map()
+    : parseBlobs(ask('--batch', readable.map(([oid]) => oid), { encoding: 'buffer', maxBuffer: total }), readable);
+  return {
+    entryAt: (path) => tree.get(path) ?? null,
+    bytesOf: ({ oid }) => {
+      if (sizes.get(oid) > SIZE_CAP_BYTES) throw Object.assign(new Error('over the size cap'), { reasonCode: 'too_large' });
+      if (!blobs.has(oid)) throw new Error('this file was not among the paths read');
+      return blobs.get(oid);
+    },
+  };
+}
+
+// `<oid> blob <size>\n<bytes>\n` per object, in the order asked. Anything else means the bytes cannot be trusted.
+function parseBlobs(output, asked) {
+  const blobs = new Map();
+  let at = 0;
+  for (const [oid, size] of asked) {
+    const header = Buffer.from(`${oid} blob ${size}\n`);
+    const start = at + header.length;
+    if (!output.subarray(at, start).equals(header) || output[start + size] !== 0x0a) {
+      throw new Error('git returned a blob stream that does not match what was asked');
+    }
+    blobs.set(oid, output.subarray(start, start + size));
+    at = start + size + 1;
+  }
+  if (at !== output.length) throw new Error('git returned more blobs than were asked for');
+  return blobs;
+}
+
 // Empty output from a successful lookup is absence. A failed Git command or unexpected output
-// cannot establish it. Retain the existing blob-only test, including its symlink policy.
+// cannot establish it.
 function exactTreeEntry(output, path) {
   if (output === '') return null;
   // A single record has exactly one NUL, at the end. The requested path must be that record's path.
-  const row = /^([0-7]{6}) (blob|tree|commit) ([a-f0-9]+)\t([^\0]+)\0$/u.exec(output);
-  if (!row || row[4] !== path) throw new Error('invalid exact Git tree lookup result');
-  return { mode: row[1], type: row[2], oid: row[3] };
+  const entry = output.endsWith('\0') ? parseTreeRecord(output.slice(0, -1)) : null;
+  if (entry?.path !== path) throw new Error('invalid exact Git tree lookup result');
+  return entry;
+}
+
+function parseTreeRecord(record) {
+  const row = /^([0-7]{6}) (blob|tree|commit) ([a-f0-9]+)\t([^\0]+)$/u.exec(record);
+  if (!row) throw new Error('invalid Git tree record');
+  return { mode: row[1], type: row[2], oid: row[3], path: row[4] };
 }
 
 /**
@@ -166,28 +242,7 @@ export function machineFacts() {
   };
 }
 
-/**
- * Whether a run must stop because the tree is not the commit it would name. Returns the refusal, or null.
- *
- * ⛔ A MISSING COUNT IS A REFUSAL, NOT A CLEAN TREE. A guard that passes when its input is missing is decoration.
- */
-export function dirtyRefusal({ dirty, allowDirty, act }) {
-  if (allowDirty) return null;
-  if (!Number.isInteger(dirty) || dirty < 0) {
-    return `could not count uncommitted paths, so this ${act} cannot say which code it read; refusing`;
-  }
-  if (dirty === 0) return null;
-  return `${dirty} uncommitted path(s): this ${act} would read the TREE but name the COMMIT, and the `
-    + 'dashboard cannot see the difference. Commit or stash, or pass --allow-dirty to proceed knowingly';
-}
-
 /** The commit a run describes. ⛔ The COMMIT, because the tree can move under a long run. */
 export function headOf(repoRoot) {
   return execFileSync('git', ['-C', repoRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-}
-
-/** How many paths differ from that commit. Reported, never corrected — the caller decides what it means. */
-export function dirtyCountOf(repoRoot) {
-  const out = execFileSync('git', ['-C', repoRoot, 'status', '--porcelain'], { encoding: 'utf8' });
-  return out.split('\n').filter((l) => l.trim() !== '').length;
 }

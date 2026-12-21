@@ -11,32 +11,20 @@
 //      this exists for would fail at its step (e) looking like the SERVICE's bug. The round-trip arm is that.
 //
 // And it must never be a sweep: `parseReconfirmArgs` refuses to run without anchors named one by one.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { describe, it, expect } from 'vitest';
 import { resolveAnchor, STAMP_VERSIONS } from '../../../scripts/lib/anchor-resolver.mjs';
 import { planReconfirm, parseReconfirmArgs, RECONFIRM_REFUSALS } from '../../../scripts/lib/reconfirm-plan.mjs';
 
 const HEAD = 'a'.repeat(40);
 const COMPLETE = Object.freeze({ parseHadError: false, depthCapFired: false, depthCap: 80 });
 
-let repoRoot;
-beforeEach(async () => {
-  repoRoot = await mkdtemp(join(tmpdir(), 'apg-reconfirm-'));
-  await mkdir(join(repoRoot, 'src'), { recursive: true });
-  await writeFile(join(repoRoot, 'src', 'proof.js'), 'export function alpha() { return 1; }\n');
-});
-afterEach(async () => {
-  if (repoRoot) { try { await rm(repoRoot, { recursive: true, force: true }); } catch { /* win lock */ } }
-  repoRoot = undefined;
-});
 
 // The resolver's real decision code, with the extractor faked to a controllable symbol shape.
 function deps({ structural = 'S1', dependency = 'D1' } = {}) {
   return {
     languageOf: (rel) => { if (rel.endsWith('.js')) return { name: 'javascript' }; throw new Error('none'); },
     isDocument: () => false,
+    isPresent: () => true,
     readSource: () => 'source',
     extract: () => ({
       nodes: [
@@ -104,14 +92,14 @@ describe('planReconfirm refuses where there is nothing to vouch for', () => {
 describe('⭐ a baseline set by reconfirm is one the sweep recognises', () => {
   it('★★★ ROUND TRIP: reconfirm the resolved stamp, and the next sweep of the same code says `unchanged`', () => {
     // First look: no baseline, so the sweep says `restamp` and carries the stamp it would compare against.
-    const first = resolveAnchor({ repoRoot, item: symbolItem(null), deps: deps() });
+    const first = resolveAnchor({ item: symbolItem(null), deps: deps() });
     expect(first.row.status).toBe('restamp');
     const plan = planReconfirm(first, { head: HEAD });
     expect(plan.ok).toBe(true);
 
     // The service stores exactly what was sent and hands it back on the next watch-set read.
     const stored = { hash: plan.stamp.hash, stampVersion: plan.stamp.stampVersion, commit: plan.stamp.commit };
-    const second = resolveAnchor({ repoRoot, item: symbolItem(stored), deps: deps() });
+    const second = resolveAnchor({ item: symbolItem(stored), deps: deps() });
     // ⛔ THE ASSERTION THE LIVE PROOF'S STEP (e) DEPENDS ON. If reconfirm and sweep computed different stamps,
     // this would say `restamp` (version) or `changed` (hash) about code that did not move.
     expect(second.row.status, 'the sweep must recognise the baseline reconfirm just set').toBe('unchanged');
@@ -121,10 +109,10 @@ describe('⭐ a baseline set by reconfirm is one the sweep recognises', () => {
   it('★★★ NEGATIVE CONTROL — the same baseline against MOVED code says `changed`', () => {
     // ⛔ Without this the round trip proves nothing: a sweep that always said `unchanged` would pass it. Here the
     // function starts referencing something new — step (d) of the proof — and the dependency shape moves.
-    const first = resolveAnchor({ repoRoot, item: symbolItem(null), deps: deps({ dependency: 'D1' }) });
+    const first = resolveAnchor({ item: symbolItem(null), deps: deps({ dependency: 'D1' }) });
     const plan = planReconfirm(first, { head: HEAD });
     const stored = { ...plan.stamp };
-    const after = resolveAnchor({ repoRoot, item: symbolItem(stored), deps: deps({ dependency: 'D2-now-calls-gamma' }) });
+    const after = resolveAnchor({ item: symbolItem(stored), deps: deps({ dependency: 'D2-now-calls-gamma' }) });
     expect(after.row.status).toBe('changed');
   });
 });
@@ -142,15 +130,12 @@ describe('parseReconfirmArgs refuses to be a sweep', () => {
   });
 
   it('★★★ each named anchor is collected, in order — the positive control for the refusals above', () => {
-    expect(parseReconfirmArgs(['--watch', 'w-alpha'])).toEqual({ watchIds: ['w-alpha'], dryRun: false, allowDirty: false });
+    expect(parseReconfirmArgs(['--watch', 'w-alpha'])).toEqual({ watchIds: ['w-alpha'], dryRun: false });
     expect(parseReconfirmArgs(['--watch', 'w-alpha', '--watch', 'w-beta', '--dry-run']))
-      .toEqual({ watchIds: ['w-alpha', 'w-beta'], dryRun: true, allowDirty: false });
+      .toEqual({ watchIds: ['w-alpha', 'w-beta'], dryRun: true });
   });
 
-  it('★★★ --allow-dirty is collected, and is OFF unless named', () => {
-    // A baseline taken from uncommitted code persists under a commit that does not hold it, so the default
-    // must be to refuse (`dirtyRefusal` in provider-runtime.mjs), and only an explicit flag may override it.
-    expect(parseReconfirmArgs(['--watch', 'w-alpha', '--allow-dirty']).allowDirty).toBe(true);
-    expect(parseReconfirmArgs(['--watch', 'w-alpha']).allowDirty).toBe(false);
+  it('★★★ --allow-dirty is gone: a baseline is read from the commit, so there is nothing to allow', () => {
+    expect(() => parseReconfirmArgs(['--watch', 'w-alpha', '--allow-dirty'])).toThrow(/unknown argument/u);
   });
 });

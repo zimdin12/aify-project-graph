@@ -15,8 +15,16 @@ Dates are ISO 8601 (YYYY-MM-DD).
   disk whether a file exists once per unresolved reference, on reading files the sweep then declined, and on starting git
   14 times (now 10, or 9 on a skip). A skipped refresh still records the new commit and still updates the briefs.
 
+- **The dashboard sweep and `reconfirm-anchor` read every anchor from the commit, never the folder.** Uncommitted and
+  untracked files no longer stop a sweep (it used to exit 4), and `--allow-dirty` is gone from both commands. One
+  untracked folder had stopped a project's sweeps for 12 days. A sweep reads all its files with four git starts instead
+  of up to three per anchor: 265 anchors went from 16.0 s to 0.9 s on one repository, with the same answers.
+
 ### Fixed
 
+- **An anchor on a folder is refused, not reported as gone**, in a queued code question and in a sweep. The folder is
+  there; it is not a file.
+- **An anchored file over the size cap says `too_large`** when no parser covers it. It said the file could not be read.
 - **Documents keep the link from their folder.** A full rebuild, or an edit to the document, deleted it, and a later
   refresh put it back. An existing graph gets its missing links on its next refresh that is not skipped.
 - **`[""]` in an optional list means "left out"**, like `[]`. `graph_find` with `layers: [""]` searched nothing.

@@ -8,7 +8,7 @@
 
 /** Why a reconfirm is refused. Each names what is missing, in words an operator can act on. */
 export const RECONFIRM_REFUSALS = Object.freeze({
-  gone: 'the anchored target is not in the working tree, so there is nothing to take a baseline of — '
+  gone: 'the anchored target is not in the commit, so there is nothing to take a baseline of — '
     + 'reconfirming would store a stamp that no later sweep can ever compare against',
   unwatched: 'this provider could not vouch for the anchor (see its reason), so it will not write a baseline '
     + 'for it — a baseline is a claim about what was seen, and nothing was seen',
@@ -22,7 +22,7 @@ export const RECONFIRM_REFUSALS = Object.freeze({
  * Decide one anchor's reconfirm.
  *
  * @param resolved the `{ kind, row }` that `resolveAnchor` returned for this anchor
- * @param head     the commit the working tree was read at
+ * @param head     the commit the anchor was read at
  * @returns `{ ok: true, watchId, stamp }` or `{ ok: false, watchId, refusal, reason }`
  */
 export function planReconfirm(resolved, { head }) {
@@ -57,10 +57,8 @@ export function planReconfirm(resolved, { head }) {
 export function parseReconfirmArgs(argv) {
   const watchIds = [];
   let dryRun = false;
-  let allowDirty = false;
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--dry-run') dryRun = true;
-    else if (argv[i] === '--allow-dirty') allowDirty = true;
     else if (argv[i] === '--watch') {
       const value = argv[i + 1];
       if (typeof value !== 'string' || value === '' || value.startsWith('--')) {
@@ -75,5 +73,5 @@ export function parseReconfirmArgs(argv) {
   if (watchIds.length === 0) {
     throw new Error('name every anchor to reconfirm with --watch <watchId>; there is deliberately no "all"');
   }
-  return { watchIds, dryRun, allowDirty };
+  return { watchIds, dryRun };
 }

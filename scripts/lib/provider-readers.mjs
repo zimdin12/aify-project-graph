@@ -40,7 +40,7 @@ async function invokeLive({ call, ...request }) {
 export function providerReaders({ repoRoot, head, invoke = invokeLive }) {
   const instruments = makeInstruments(repoRoot, { at: head });
   return {
-    resolveItem: (item) => resolveAnchor({ repoRoot, item, deps: instruments }),
+    resolveItem: (item) => resolveAnchor({ item, deps: instruments }),
     readImpact: (request) => readImpact({ repoRoot, request, head }),
     readSubgraph: (request) => readSubgraph({ repoRoot, request, head }),
     readLookup: (call, request) => readLookup({ call, repoRoot, request, head }),

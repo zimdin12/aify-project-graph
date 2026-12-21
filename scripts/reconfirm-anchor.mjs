@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Take a new baseline for NAMED anchors, and settle their marks.
 //
-//   node scripts/reconfirm-anchor.mjs --watch <watchId> [--watch <watchId> ...] [--dry-run] [--allow-dirty]
+//   node scripts/reconfirm-anchor.mjs --watch <watchId> [--watch <watchId> ...] [--dry-run]
 //
-// Exit codes: 1 bad argument or error, 2 refused by the service, 3 a named anchor cannot be vouched for,
-// 4 uncommitted changes (refused unless --allow-dirty).
+// Exit codes: 1 bad argument or error, 2 refused by the service, 3 a named anchor cannot be vouched for.
+//
+// The baseline is read from HEAD's commit, as the sweep's stamps are. An uncommitted edit is not in it: commit first.
 //
 // Configuration is the sweep's, from the environment (see `scripts/lib/provider-runtime.mjs`); the repository
 // is the working directory.
@@ -15,47 +16,40 @@
 //   - the sweep (`post-watch-signals.mjs`) never calls this, and this never sweeps;
 //   - if ANY named anchor cannot be vouched for, NOTHING is sent. A deliberate act that half-applied would
 //     leave the operator believing they had re-baselined what they named, when part of it never happened.
-import { resolveAnchor } from './lib/anchor-resolver.mjs';
+import { anchoredPaths, resolveAnchor } from './lib/anchor-resolver.mjs';
 import { DashboardSignalsClient, SignalsRefused } from './lib/dashboard-signals-client.mjs';
-import { makeInstruments, readProviderConfig, headOf, dirtyCountOf, dirtyRefusal } from './lib/provider-runtime.mjs';
+import { makeInstruments, readProviderConfig, headOf } from './lib/provider-runtime.mjs';
 import { planReconfirm, parseReconfirmArgs, RECONFIRM_REFUSALS } from './lib/reconfirm-plan.mjs';
 
 const repoRoot = process.cwd();
 
 async function main() {
   // 1. Which anchors. Refuses with no `--watch`, before anything is read or sent.
-  const { watchIds, dryRun, allowDirty } = parseReconfirmArgs(process.argv.slice(2));
+  const { watchIds, dryRun } = parseReconfirmArgs(process.argv.slice(2));
 
   const client = new DashboardSignalsClient(readProviderConfig());
   console.log(`endpoint      ${client.describe()}`);
   console.log(`reporter      ${client.reporterId}`);
 
-  // 2. The commit, and whether the tree is it. ⛔ A baseline from uncommitted code persists under a commit that
-  //    does not hold it, so that is refused unless --allow-dirty, before the service is even asked anything.
-  //    A dry run sends nothing, so it only warns.
+  // 2. The commit the baseline is taken at, before anything is measured.
   const head = headOf(repoRoot);
-  const dirty = dirtyCountOf(repoRoot);
-  const refusal = dirtyRefusal({ dirty, allowDirty, act: 'reconfirm' });
-  if (refusal !== null && !dryRun) {
-    console.error(`\nNOTHING SENT: ${refusal}`);
-    process.exit(4);
-  }
 
   // 3. The current set. Its revision is sent back unchanged: a baseline taken against a set that has since
   //    moved is refused with a 409, because the anchor it names may no longer be the one the set holds.
   const set = await client.readWatchSet();
   console.log(`watch set     revision ${set.watchRevision}, ${set.items.length} items`);
-  console.log(`head          ${head}${dirty > 0 ? `  ⚠ ${dirty} uncommitted path(s) — the baseline reads the TREE, the stamp names the COMMIT` : ''}`);
-  if (refusal !== null) console.log(`              ⚠ a real run would refuse: ${refusal}`);
+  console.log(`head          ${head}`);
 
   // 4. Resolve each NAMED anchor with the same resolver the sweep uses, and decide.
   const byId = new Map(set.items.map((item) => [item.watchId, item]));
+  const named = watchIds.map((watchId) => byId.get(watchId)).filter((item) => item !== undefined);
+  const instruments = makeInstruments(repoRoot, { at: head, paths: anchoredPaths(named) });
   const plans = watchIds.map((watchId) => {
     const item = byId.get(watchId);
     if (item === undefined) {
       return { ok: false, watchId, refusal: 'not_watched', reason: RECONFIRM_REFUSALS.not_watched };
     }
-    return planReconfirm(resolveAnchor({ repoRoot, item, deps: makeInstruments(repoRoot) }), { head });
+    return planReconfirm(resolveAnchor({ item, deps: instruments }), { head });
   });
 
   console.log('');

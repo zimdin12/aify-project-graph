@@ -23,8 +23,6 @@
 // consulting that list would find it empty and conclude coverage. ⇒ Every reason below is derived HERE, from
 // the thing that decides, never from a record of what was decided.
 
-import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 
 /**
@@ -100,7 +98,7 @@ export const UNWATCHED_REASONS = Object.freeze({
 });
 
 // The extraction cap the orchestrator enforces. Named once so the reason string and the check cannot disagree.
-const SIZE_CAP_BYTES = 1_000_000;
+export const SIZE_CAP_BYTES = 1_000_000;
 
 /**
  * Anchor kinds that mean "the whole file".
@@ -171,32 +169,6 @@ export const EXTRACTED_TRUST = Object.freeze({ provenance: 'EXTRACTED', exhausti
 // EXTRACTION, not the previous hash. So it is left empty rather than padded with a path or a digest, which
 // would put a plausible-looking list in front of an operator that named nothing.
 
-
-/**
- * Is this path present, spelled EXACTLY as given?
- *
- * ⛔ NOT `existsSync`: on Windows it is CASE-INSENSITIVE, so after `git mv middle.js Middle.js` it answers
- * TRUE for the stale spelling, which is how a live phantom survived in this repo until 27c5c422. Comparing
- * each segment against its parent's LISTING cannot be fooled by anything the filesystem merely resolves,
- * because resolution is exactly what a listing does not do.
- *
- * ⚠ Deliberately NOT imported from the freshness layer: this is the provider's independent check on the same
- * question the indexer answers, and a shared implementation cannot disagree with itself. Duplication for
- * independence is not duplication — the test is "would you still want the second one if the first were
- * correct", and here the answer is yes.
- */
-export function presentWithExactCase(repoRoot, relPath) {
-  const segments = String(relPath).split(/[\\/]+/u).filter((s) => s && s !== '.');
-  if (segments.length === 0) throw new Error('no file path to look up');
-  let parent = repoRoot;
-  for (const segment of segments) {
-    // A successful listing can establish a miss. A listing error must reach the resolver.
-    if (!readdirSync(parent).includes(segment)) return false;
-    parent = join(parent, segment);
-  }
-  return true;
-}
-
 /**
  * The set of things a document points at, order-insensitive and position-free.
  *
@@ -209,28 +181,35 @@ export function docLinkSet(references) {
   return [...new Set((references ?? []).filter((r) => !r.fenced).map((r) => String(r.written)))].sort();
 }
 
+const pathOf = (anchor) => (typeof anchor?.path === 'string' ? anchor.path.trim() : '');
+
+/** Every path `resolveAnchor` will ask about for these items, so a reader can fetch them together. */
+export function anchoredPaths(items) {
+  return [...new Set(items.map((item) => pathOf(item.anchor)).filter((path) => path !== ''))];
+}
+
 /**
  * Resolve one anchor. Returns `{ kind: 'result', row }` or `{ kind: 'unwatched', row }` — never both, never
  * neither, because the seam requires every watchId to appear exactly once across its two arrays.
  *
  * @param deps.languageOf      (relPath) => config, throwing when there is no code extractor
  * @param deps.isDocument      (relPath) => boolean, the SAME predicate the indexer uses
+ * @param deps.isPresent       (relPath) => boolean, throwing when it cannot tell
  * @param deps.readSource      (relPath) => string
  * @param deps.extract         ({ relPath, source, config }) => extracted
  * @param deps.fileFingerprint (extracted) => string
  * @param deps.docReferences   (source) => [{ written, fenced }]
  */
-export function resolveAnchor({ repoRoot, item, deps }) {
+export function resolveAnchor({ item, deps }) {
   const { watchId, anchor, stamp } = item;
-  const relPath = typeof anchor?.path === 'string' ? anchor.path.trim() : '';
+  const relPath = pathOf(anchor);
   const kind = anchor?.kind;
 
   if (relPath === '') return unwatched(watchId, 'no_path');
   const wholeFile = WHOLE_FILE_KINDS.includes(kind);
   if (!wholeFile && kind !== 'symbol') return unwatched(watchId, 'unsupported_anchor_kind');
 
-  // The sweep can supply a commit reader specifically for content-only whole-file anchors.
-  // Select it before asking whether the working tree contains the file.
+  // A file no parser covers is read whole, from the commit, with a witness saying so.
   let config;
   if (wholeFile && deps.observeContent) {
     config = codeConfig(deps, relPath);
@@ -238,11 +217,10 @@ export function resolveAnchor({ repoRoot, item, deps }) {
   }
 
   // ⛔ GONE IS DECIDED FIRST, AND BY THE SOURCE RATHER THAN THE GRAPH. A graph that has not been reindexed still
-  // holds nodes for a deleted file. By default the source is the working tree, listed segment by segment; a caller
-  // reading a COMMIT injects `isPresent` and `where`, because the tree is then the wrong place to ask.
+  // holds nodes for a deleted file.
   let present;
   try {
-    present = deps.isPresent === undefined ? presentWithExactCase(repoRoot, relPath) : deps.isPresent(relPath);
+    present = deps.isPresent(relPath);
   } catch {
     return unwatched(watchId, 'source_unreadable');
   }
@@ -250,18 +228,15 @@ export function resolveAnchor({ repoRoot, item, deps }) {
   if (!present) {
     return decide(watchId, stamp, STAMP_VERSIONS[kind === 'symbol' ? 'symbol' : 'code'], null, {
       gone: true,
-      evidence: deps.isPresent
-        ? `${relPath} is not present in ${deps.where ?? 'the source this provider was given'}, spelled exactly`
-        : `${relPath} is not present in the working tree — checked segment by segment against each `
-          + 'parent directory listing, not with a case-insensitive existence test',
+      evidence: `${relPath} is not present in ${deps.where ?? 'the source this provider was given'}, spelled exactly`,
     });
   }
 
   let source;
   try {
     source = deps.readSource(relPath);
-  } catch {
-    return unwatched(watchId, 'unparseable');
+  } catch (error) {
+    return unwatched(watchId, reasonFrom(error, 'unparseable'));
   }
   if (Buffer.byteLength(source, 'utf8') > SIZE_CAP_BYTES) return unwatched(watchId, 'too_large');
 
@@ -272,8 +247,8 @@ export function resolveAnchor({ repoRoot, item, deps }) {
   if (config === null) {
     if (kind === 'symbol') return unwatched(watchId, 'unsupported_anchor_kind');
     // ── No extractor and no document handler (a `.svelte` UI file, say). A whole-file anchor needs no parser, so
-    // the file's text is what is watched. CRLF is folded to LF first: the sweep reads a commit and a reconfirm may
-    // read a working tree under autocrlf, and the same text must stamp the same from either.
+    // the file's text is what is watched. CRLF is folded to LF first, so converting a file's line endings is not a
+    // change.
     if (!deps.isDocument(relPath)) {
       return stampContent({ watchId, stamp, source, relPath });
     }
@@ -372,7 +347,7 @@ function codeConfig(deps, relPath) {
 function observeContent({ watchId, stamp }, relPath, deps) {
   let observation;
   try { observation = deps.observeContent(relPath); }
-  catch { return unwatched(watchId, 'source_unreadable'); }
+  catch (error) { return unwatched(watchId, reasonFrom(error, 'source_unreadable')); }
   if (observation === null) {
     return decide(watchId, stamp, STAMP_VERSIONS.content, null, {
       gone: true, evidence: `${relPath} is absent from the reserved commit`,
@@ -386,6 +361,11 @@ function observeContent({ watchId, stamp }, relPath, deps) {
   return stampContent({ watchId, stamp, source, relPath,
     stampWitness: { scope: 'whole-file-utf8-lf-v1', source: 'git-blob', commit, complete: true },
   });
+}
+
+/** A reader that knows why it refused says so in `reasonCode`; anything else is the caller's own reason. */
+function reasonFrom(error, otherwise) {
+  return Object.hasOwn(UNWATCHED_REASONS, error?.reasonCode ?? '') ? error.reasonCode : otherwise;
 }
 
 function stampContent({ watchId, stamp, source, relPath, stampWitness }) {

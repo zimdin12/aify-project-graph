@@ -1,6 +1,3 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { resolveAnchor, STAMP_VERSIONS } from '../../../scripts/lib/anchor-resolver.mjs';
 import { answerRequest } from '../../../scripts/lib/provider-requests.mjs';
@@ -15,21 +12,18 @@ const fixtures = [
 const refusal = 'symbol_name_unverified';
 const head = 'c'.repeat(40);
 
+// The real extractor over text held here. Reading that text from a commit is provider-runtime.test.js's subject.
 function withFile(extension, body, check, stem = 'mixed') {
-  const repoRoot = mkdtempSync(join(tmpdir(), 'apg-symbol-spelling-'));
   const path = `${stem}.${extension}`;
-  const write = (text) => writeFileSync(join(repoRoot, path), `${text}\n`);
-  const deps = makeInstruments(repoRoot);
+  let text = '';
+  const write = (next) => { text = `${next}\n`; };
+  const deps = { ...makeInstruments('unread', { at: head }), isPresent: (rel) => rel === path, readSource: () => text };
   const anchor = (name) => ({ path, name, kind: 'symbol' });
-  const resolveItem = (item) => resolveAnchor({ repoRoot, item, deps });
+  const resolveItem = (item) => resolveAnchor({ item, deps });
   const observe = (name, stamp = null) => resolveItem({ watchId: 'w', anchor: anchor(name), stamp });
   const request = (call, ...names) => answerRequest({ request: { call, args: { anchors: names.map(anchor) } }, resolveItem, head });
-  try {
-    write(body);
-    check({ write, observe, request, anchor });
-  } finally {
-    rmSync(repoRoot, { recursive: true, force: true });
-  }
+  write(body);
+  check({ write, observe, request, anchor });
 }
 
 it.each(fixtures)('%s: refuses a present constant despite extracting a function', (extension, body) => {
