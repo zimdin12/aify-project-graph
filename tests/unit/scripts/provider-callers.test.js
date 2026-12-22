@@ -1,0 +1,145 @@
+// The `callers` call: only what a language server tied to the declaration is a caller. A link the index made because
+// two things share a name is listed apart. The language server is a stand-in here; the real one is in
+// tests/integration/code-intel/provider-callers-real.test.js.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import Ajv2020 from 'ajv/dist/2020.js';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
+import { openExistingDb } from '../../../mcp/stdio/storage/db.js';
+import { expectAbsentWithLiveMatcher } from '../../helpers/live-matcher.js';
+import { answerRequest } from '../../../scripts/lib/provider-requests.mjs';
+import { providerReaders } from '../../../scripts/lib/provider-readers.mjs';
+
+const validate = new Ajv2020({ strict: false, allErrors: true }).compile(JSON.parse(
+  readFileSync(new URL('../../../docs/schemas/provider-answer.v1.schema.json', import.meta.url), 'utf8')));
+
+let repoRoot;
+let head;
+const git = (...args) => execFileSync('git', ['-C', repoRoot, ...args], { encoding: 'utf8' }).trim();
+const FILES = {
+  'src/router.js': 'export function split(path) {\n  return [path];\n}\n',
+  'src/real.js': "import { split } from './router.js';\nexport function match(p) {\n  const a = split(p);\n  return a.concat(split(p));\n}\nexport const pass = [1].map(split);\n",
+  'src/both.js': "import { split } from './router.js';\nexport function both(s) {\n  const [first] = s.split(',');\n  return split(first);\n}\nexport function handOver() {\n  return register(split);\n}\n",
+  'src/text.js': "export function words(s) {\n  return s.split(' ');\n}\n",
+  'src/more.js': "export function rows(s) {\n  return s.split(',');\n}\n",
+  'src/twins.js': 'export class Left { run() {} }\nexport class Right { run() {} }\n',
+};
+/** A reference as the live handler returns it: `length` characters from `col`, 1-based. */
+const at = (file, line, col, length = 5) => ({ file, range: { start: { line, col }, end: { line, col: col + length } }, provenance: 'TS_LANGSERVER' });
+const REAL = [at('src/real.js', 1, 10), at('src/real.js', 3, 13), at('src/real.js', 4, 19), at('src/real.js', 6, 29),
+  at('src/both.js', 1, 10), at('src/both.js', 4, 10), at('src/both.js', 7, 19)];
+const serverSays = (referenceLocations, evidence = {}) => ({ status: 'ok', freshness: 'fresh', result_state: 'found', definitionSource: 'none',
+  referenceLocations, definitionLocations: [], evidence: { ready: true, cause: 'index_population_unattested', ...evidence } });
+const LOADING = { ready: false, cause: 'stale_index' };
+
+/** Ask with a stand-in that gives `answers` in turn, the last one again and again. Returns the answer and what it was asked. */
+async function ask(args, ...answers) {
+  const asked = [];
+  const invoke = async (request) => { asked.push(request); return answers[Math.min(asked.length, answers.length) - 1]; };
+  const answer = await answerRequest({ request: { call: 'callers', args }, ...providerReaders({ repoRoot, head, invoke }), head });
+  expect(validate(answer), JSON.stringify(validate.errors)).toBe(true);
+  return { answer, value: answer.value, asked };
+}
+
+beforeAll(async () => {
+  repoRoot = mkdtempSync(join(tmpdir(), 'apg-provider-callers-'));
+  mkdirSync(join(repoRoot, 'src'));
+  writeFileSync(join(repoRoot, '.gitignore'), '.aify-graph/\n');
+  for (const [path, text] of Object.entries(FILES)) writeFileSync(join(repoRoot, path), text);
+  git('init', '-q');
+  git('config', 'core.autocrlf', 'false');
+  git('add', '-A');
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'fixture');
+  head = git('rev-parse', 'HEAD');
+  await ensureFresh({ repoRoot });
+  const db = openExistingDb(join(repoRoot, '.aify-graph/graph.sqlite'), { readonly: false });
+  try {
+    const target = db.get("SELECT id FROM nodes WHERE label = 'split' AND type = 'Function'").id;
+    db.run("INSERT INTO nodes (id, type, label, file_path) VALUES ('foreign-caller', 'Function', 'foreign', '../outside.cpp')");
+    db.run("INSERT INTO edges (from_id, to_id, relation) VALUES ('foreign-caller', $target, 'CALLS')", { target });
+    // The function handed over, not called: the server answers for this line, so it is not an unchecked link.
+    db.run("INSERT INTO edges (from_id, to_id, relation, source_file, source_line, provenance) SELECT id, $target, 'PASSES_THROUGH', 'src/both.js', 7, 'EXTRACTED' FROM nodes WHERE label = 'handOver'", { target });
+  } finally { db.close(); }
+});
+afterAll(() => { if (repoRoot) rmSync(repoRoot, { recursive: true, force: true }); });
+
+describe('callers holds what a language server confirmed, and nothing else', () => {
+  it('★★★ a call to the built-in of the same name is never a caller, though the index ties it to the function', async () => {
+    const { value, asked } = await ask({ symbol: 'split' }, serverSays(REAL));
+    expect(value.callers.map(({ from, line }) => [from.name, line])).toEqual([['match', 3], ['both', 4]]);
+    expect(value.callers[0]).toMatchObject({ from: { name: 'match', path: 'src/real.js' }, to: { name: 'split' }, type: 'CALLS',
+      provenance: 'LSP_VERIFIED', resolution: 'compiler', confidence: null, line: 3, text: 'const a = split(p);', calls: 2 });
+    expect(value).toMatchObject({ matched: 2, truncated: false, otherUses: 4, checkedBy: { languageServer: true, problem: null } });
+    expect(value.sameName.links.map(({ path, line, text }) => [path, line, text]), 'CONTROL: the index does hold the wrong links').toEqual([
+      ['src/more.js', 2, "return s.split(',');"], ['src/text.js', 2, "return s.split(' ');"]]);
+    expect(value.sameName).toMatchObject({ matched: 2, files: 2 });
+    expect(asked[0], 'asked at the name, not at the start of the line').toMatchObject({ call: 'references', file: 'src/router.js', line: 1, col: 17 });
+    expect(asked[0].waitForReadyMs, 'a cold server gets time to read the project').toBeGreaterThan(10_000);
+  });
+
+  it('★★★ without a language server nobody is a caller, and the answer says nobody looked', async () => {
+    const { answer, value } = await ask({ symbol: 'split' }, { status: 'error', errors: [{ code: 'language_server_missing', message: 'not installed' }] });
+    expect(answer.ok).toBe(true);
+    expect(value).toMatchObject({ callers: [], matched: 0, checkedBy: { languageServer: false, problem: 'not installed' } });
+    expect(value.sameName.matched, 'the real calls are among the unchecked, not lost').toBeGreaterThan(value.sameName.links.filter(({ path }) => path === 'src/text.js').length + 1);
+  });
+
+  it('★★★ a server still loading is asked twice, and its silence is never zero callers', async () => {
+    const recovered = await ask({ symbol: 'split' }, serverSays([], LOADING), serverSays(REAL));
+    expect(recovered.asked).toHaveLength(2);
+    expect(recovered.value).toMatchObject({ matched: 2, checkedBy: { languageServer: true, problem: null } });
+    const silent = await ask({ symbol: 'split' }, serverSays([], LOADING));
+    expect(silent.value).toMatchObject({ matched: 0, checkedBy: { languageServer: false, problem: expect.stringContaining('still reading') } });
+    const partial = await ask({ symbol: 'split' }, serverSays(REAL.slice(0, 2), LOADING));
+    expect(partial.value).toMatchObject({ matched: 1, checkedBy: { languageServer: true, problem: expect.stringContaining('may be missing') } });
+  });
+
+  it('a ready server that finds no use is believed, and asked twice first', async () => {
+    const { value, asked } = await ask({ symbol: 'words' }, serverSays([]));
+    expect(asked).toHaveLength(2);
+    expect(value).toMatchObject({ callers: [], matched: 0, checkedBy: { languageServer: true, problem: null } });
+  });
+
+  it('a declaration that moved in the working tree is not asked about at the wrong place', async () => {
+    const path = join(repoRoot, 'src/router.js');
+    writeFileSync(path, `\n\n\n\n${FILES['src/router.js']}`);
+    try {
+      const { value, asked } = await ask({ symbol: 'split' }, serverSays(REAL));
+      expect(asked).toHaveLength(0);
+      expect(value.checkedBy).toEqual({ languageServer: false, problem: expect.stringContaining('working tree') });
+    } finally { writeFileSync(path, FILES['src/router.js']); }
+  });
+
+  it('a compiler link from an earlier collection is a caller without a server, and is not listed twice with one', async () => {
+    const setProvenance = (provenance) => {
+      const db = openExistingDb(join(repoRoot, '.aify-graph/graph.sqlite'), { readonly: false });
+      try { db.run("UPDATE edges SET provenance = $provenance WHERE relation = 'CALLS' AND from_id IN (SELECT id FROM nodes WHERE label = 'match')", { provenance }); } finally { db.close(); }
+    };
+    setProvenance('LSP_VERIFIED');
+    try {
+      const without = await ask({ symbol: 'split' }, { status: 'error', errors: [{ code: 'language_server_missing', message: 'not installed' }] });
+      expect(without.value.callers.map(({ from, confidence }) => [from.name, confidence])).toEqual([['match', null]]);
+      const withServer = await ask({ symbol: 'split' }, serverSays(REAL));
+      expect(withServer.value.callers.map(({ from, line }) => [from.name, line])).toEqual([['match', 3], ['both', 4]]);
+    } finally { setProvenance('EXTRACTED'); }
+  });
+
+  it('a call from a file outside the repository is withheld and counted', async () => {
+    const { answer, value } = await ask({ symbol: 'split' }, serverSays(REAL));
+    expect(value.withheld).toEqual({ outsideRepository: { targets: 0, callers: 1 } });
+    expectAbsentWithLiveMatcher(/outside\.cpp/u, { forbidden: '../outside.cpp', allowed: 'src/real.js' }, JSON.stringify(answer), 'outside locations are withheld');
+  });
+
+  it('refuses an ambiguous name with candidates, takes a qualified anchor, and refuses a name it does not hold', async () => {
+    const { value } = await ask({ symbol: 'run' }, serverSays([]));
+    expect(value).toMatchObject({ reasonCode: 'ambiguous_anchor', matched: 2 });
+    const cut = await ask({ symbol: 'run', limit: 1 }, serverSays([]));
+    expect(cut.value).toMatchObject({ reasonCode: 'ambiguous_anchor', matched: 2, truncated: true });
+    expect(cut.value.candidates).toHaveLength(1);
+    expect((await ask({ anchor: value.candidates[0].anchor }, serverSays([]))).answer.ok).toBe(true);
+    expect((await ask({ symbol: 'absent' }, serverSays([]))).value.reasonCode).toBe('not_in_index');
+  });
+});

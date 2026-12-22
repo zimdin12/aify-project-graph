@@ -1,4 +1,4 @@
-// Structured exact-name definitions and one-hop callers from the existing attested index.
+// Structured exact-name definitions, and what the index holds about one function's callers, from the attested index.
 import { SEARCH_TYPES } from '../../mcp/stdio/query/verbs/whereis.js';
 import { identityNodeIds } from '../../mcp/stdio/query/verbs/symbol_lookup.js';
 import { EXECUTION_FAMILY, CALL_FAMILY } from '../../mcp/stdio/storage/taxonomy.js';
@@ -6,16 +6,20 @@ import { GraphView, nodeEntry, resolutionOf, SUBGRAPH_HOW } from './provider-sub
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
 import { repoRelativeProblem } from './provider-paths.mjs';
 
-const LOOKUPS = Object.freeze({ find: findDeclarations, callers: findCallers });
-export const LOOKUP_CALLS = Object.freeze(Object.keys(LOOKUPS));
-export const LOOKUP_HOW = `${SUBGRAPH_HOW}; exact indexed declarations and one-hop execution edges, not repository absence`;
+/** Each call answered here, and how, in this provider's own words. */
+export const LOOKUP_HOW = Object.freeze({
+  find: `${SUBGRAPH_HOW}; exact indexed declarations, not repository absence`,
+  callers: 'apg live language server over the working tree, for the declaration the index holds at the commit; calls tied to it '
+    + 'by name alone are listed apart, unchecked; not repository absence',
+});
+export const LOOKUP_CALLS = Object.freeze(Object.keys(LOOKUP_HOW));
 export const LOOKUP_LIMIT = Object.freeze({ fallback: 100, max: 1000 });
 const unsearched = CALL_FAMILY.filter((r) => !EXECUTION_FAMILY.includes(r));
 const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const refuse = (problem, reasonCode = 'invalid_request') => ({ ok: false, problem, reasonCode });
 
 export function parseLookupArgs(call, args) {
-  if (!Object.hasOwn(LOOKUPS, call)) return refuse('unknown graph lookup');
+  if (!LOOKUP_CALLS.includes(call)) return refuse('unknown graph lookup');
   if (!object(args)) return refuse('args must be an object');
   const allowed = call === 'callers' ? ['symbol', 'file', 'anchor', 'limit'] : ['symbol', 'file', 'limit'];
   const extra = Object.keys(args).find((key) => !allowed.includes(key));
@@ -37,13 +41,15 @@ export function parseLookupArgs(call, args) {
 }
 
 /** The shared snapshot remains synchronous; no freshness bootstrap or LSP trust rendering runs here. */
-export function readLookup({ call, repoRoot, request, head }) {
-  if (!Object.hasOwn(LOOKUPS, call)) return refuse('unknown graph lookup');
-  return readAttestedSnapshot({ repoRoot, head, capture: (db) => {
-    db.raw.function('provider_repo_relative', (path) => repoRelativeProblem(path) === null ? 1 : 0);
-    return LOOKUPS[call](db, request);
-  } });
-}
+const readIndex = (lookup) => ({ repoRoot, request, head }) => readAttestedSnapshot({ repoRoot, head, capture: (db) => {
+  db.raw.function('provider_repo_relative', (path) => repoRelativeProblem(path) === null ? 1 : 0);
+  return lookup(db, request);
+} });
+
+/** The answer to `find`. */
+export const readDeclarations = readIndex(findDeclarations);
+/** What the index holds for `callers`. provider-callers.mjs has it checked before anything is called a caller. */
+export const readIndexedCallers = readIndex(findIndexedCallers);
 
 function declarations(db, request, limit) {
   const params = { name: request.symbol, limit };
@@ -66,7 +72,7 @@ function findDeclarations(db, request) {
     withheld: { outsideRepository: withheld }, truncated: matched > rows.length, searchedTypes: [...SEARCH_TYPES] } };
 }
 
-function findCallers(db, request) {
+function findIndexedCallers(db, request) {
   // The window count establishes ambiguity even when the requested candidate page has only one row.
   const { rows: targets, withheld: withheldTargets } = declarations(db, request, request.limit);
   const population = targets[0]?.__population ?? 0;
@@ -85,24 +91,18 @@ function findCallers(db, request) {
     AND e.relation IN (${EXECUTION_FAMILY.map((r) => `'${r}'`).join(',')})`;
   const withheldCallers = db.get(`SELECT count(*) AS n FROM (SELECT DISTINCT e.from_id, e.relation FROM edges e
     JOIN nodes n ON n.id = e.from_id WHERE ${where} AND NOT provider_repo_relative(n.file_path))`, ids).n;
-  const rows = db.all(`SELECT *, count(*) OVER () AS __population FROM (
-      SELECT e.*, n.label AS __label, n.file_path AS __file, n.start_line AS __line,
-        row_number() OVER (PARTITION BY e.from_id, e.relation
-          ORDER BY CASE WHEN e.provenance = 'LSP_VERIFIED' THEN 0 ELSE 1 END, e.confidence DESC, e.to_id) AS __rank
-      FROM edges e JOIN nodes n ON n.id = e.from_id
-      WHERE ${where} AND provider_repo_relative(n.file_path))
-    WHERE __rank = 1
-    ORDER BY CASE WHEN provenance = 'LSP_VERIFIED' THEN 0 ELSE 1 END,
-      confidence DESC, __label, __file, __line, from_id, relation, provenance
-    LIMIT $limit`, { ...ids, limit: request.limit });
-  const matched = rows[0]?.__population ?? 0;
+  const edges = db.all(`SELECT e.from_id, e.relation, e.provenance, e.source_line, n.file_path AS __file, n.start_line AS __line, n.label AS __label
+    FROM edges e JOIN nodes n ON n.id = e.from_id WHERE ${where} AND provider_repo_relative(n.file_path)
+    ORDER BY __label, __file, __line, e.from_id, e.source_line`, ids);
   const to = nodeEntry(view, target);
+  const compiled = new Map(edges.filter((e) => e.provenance === 'LSP_VERIFIED').map((e) => [e.from_id, e]));
   return { ok: true, value: {
     target: to,
-    callers: rows.map((e) => ({ from: nodeEntry(view, view.node(e.from_id)), to, type: e.relation,
-      provenance: e.provenance ?? null, resolution: resolutionOf(e), confidence: e.confidence })),
-    matched, withheld: { outsideRepository: { targets: withheldTargets, callers: withheldCallers } },
-    truncated: matched > rows.length, locationKind: 'caller_declaration',
-    searchedRelations: [...EXECUTION_FAMILY], unsearchedRelations: [...unsearched],
+    callers: [...compiled.values()].map((e) => ({ from: nodeEntry(view, view.node(e.from_id)), to, type: e.relation,
+      provenance: e.provenance, resolution: resolutionOf(e), confidence: null })),
+    // Every link, most of them resting on a matching name. provider-callers.mjs takes out the confirmed ones.
+    links: edges.map((e) => ({ fromId: e.from_id, path: e.__file, line: e.source_line ?? e.__line })),
+    withheld: { outsideRepository: { targets: withheldTargets, callers: withheldCallers } },
+    locationKind: 'caller_declaration', searchedRelations: [...EXECUTION_FAMILY], unsearchedRelations: [...unsearched],
   } };
 }

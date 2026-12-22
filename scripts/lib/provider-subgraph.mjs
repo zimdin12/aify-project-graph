@@ -138,6 +138,16 @@ export class GraphView {
     ).filter((r) => CODE_NODE_TYPES.includes(r.type)).sort(byId);
   }
 
+  /** The innermost function, method or other code symbol whose lines hold `line`, or null. */
+  symbolAround(path, line) {
+    return this.#db.all(
+      `SELECT id, type, label, file_path, start_line, end_line, extra FROM nodes
+        WHERE file_path = $path AND start_line <= $line AND end_line >= $line AND start_line > 0
+        ORDER BY end_line - start_line, start_line DESC, id`,
+      { path, line },
+    ).find((r) => CODE_NODE_TYPES.includes(r.type)) ?? null;
+  }
+
   /** How many code symbols in a file carry this label: an anchor by label is only usable when the answer is 1. */
   labelCount(path, label) {
     return this.#db.all('SELECT type FROM nodes WHERE file_path = $path AND label = $label', { path, label })

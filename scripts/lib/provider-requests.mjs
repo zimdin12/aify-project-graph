@@ -38,7 +38,7 @@ const CALLS = Object.freeze({
   uses: ({ args, deps }) => byRead(parseUsesArgs(args), deps.readUses, USES_HOW),
   subgraph: ({ args, deps }) => byRead(parseSubgraphArgs(args), deps.readSubgraph, SUBGRAPH_HOW),
   ...Object.fromEntries(LOOKUP_CALLS.map((call) => [call, ({ args, deps }) =>
-    byRead(parseLookupArgs(call, args), deps.readLookup && ((parsed) => deps.readLookup(call, parsed)), LOOKUP_HOW)])),
+    byRead(parseLookupArgs(call, args), deps.readLookup && ((parsed) => deps.readLookup(call, parsed)), LOOKUP_HOW[call])])),
   ...Object.fromEntries(LIVE_CALLS.map((call) => [call, ({ args, deps }) =>
     byRead(parseLiveArgs(args), deps.readLive && ((parsed) => deps.readLive(call, parsed)), LIVE_HOW)])),
 });
@@ -70,7 +70,7 @@ function readerAnswer(read, how) {
  * @param resolveItem  (item) => the anchor resolver's verdict for { watchId, anchor, stamp }
  * @param readSubgraph (parsedArgs) => provider-subgraph.mjs readSubgraph for this repository at `head`
  * @param readUses     (parsedArgs) => provider-uses.mjs readUses for this repository at `head`
- * @param readLookup   (call, parsedArgs) => a synchronous graph lookup
+ * @param readLookup   (call, parsedArgs) => declarations from the index, or a promise of checked callers
  * @param readLive     (call, parsedArgs) => a promise of a working-tree LSP answer
  * @param head         repository HEAD; graph and live answers disclose their distinct observation basis
  * @returns An answer envelope, or a promise of one for a live reader. Existing synchronous calls stay synchronous.

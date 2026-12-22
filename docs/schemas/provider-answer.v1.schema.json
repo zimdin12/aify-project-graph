@@ -412,16 +412,33 @@
       }
     },
     "callers": {
+      "description": "Who calls one declaration. callers holds only calls a language server tied to it, one entry per calling function with its first line; matched counts them. sameName holds calls the index ties to it by its name alone: nothing checked them, some are real and most calls to a common name are not, so a reader never presents them as callers. checkedBy says whether a language server answered and what stopped it; with languageServer false, an empty callers list means nobody looked.",
       "allOf": [{ "$ref": "#/$defs/snapshot" }],
-      "type": "object", "required": ["target", "callers", "matched", "withheld", "truncated", "locationKind", "searchedRelations", "unsearchedRelations"],
+      "type": "object", "required": ["target", "callers", "matched", "withheld", "truncated", "locationKind", "searchedRelations", "unsearchedRelations", "otherUses", "sameName", "checkedBy"],
       "properties": {
+        "otherUses": { "description": "Uses the language server found that are not calls: imports, or the function passed along. The references call lists them.", "$ref": "#/$defs/count" },
+        "sameName": {
+          "type": "object", "required": ["matched", "files", "links", "note"], "additionalProperties": false,
+          "properties": {
+            "matched": { "$ref": "#/$defs/count" }, "files": { "$ref": "#/$defs/count" }, "note": { "type": "string", "minLength": 1 },
+            "links": { "type": "array", "maxItems": 5, "items": {
+              "type": "object", "required": ["path", "line", "text"], "additionalProperties": false,
+              "properties": { "path": { "type": "string", "minLength": 1 }, "line": { "type": "integer", "minimum": 0 }, "text": { "type": "string", "maxLength": 160 } }
+            } }
+          }
+        },
+        "checkedBy": {
+          "type": "object", "required": ["languageServer", "problem"], "additionalProperties": false,
+          "properties": { "languageServer": { "type": "boolean" }, "problem": { "type": ["string", "null"] } }
+        },
         "target": { "$ref": "#/$defs/graphNode" },
         "callers": { "type": "array", "maxItems": 1000, "items": {
           "type": "object", "required": ["from", "to", "type", "provenance", "resolution", "confidence"],
           "properties": {
             "from": { "$ref": "#/$defs/graphNode" }, "to": { "$ref": "#/$defs/graphNode" },
             "type": { "type": "string", "minLength": 1 }, "provenance": { "type": ["string", "null"] },
-            "resolution": { "type": "string", "minLength": 1 }, "confidence": { "type": ["number", "null"] }
+            "resolution": { "type": "string", "minLength": 1 }, "confidence": { "type": ["number", "null"] },
+            "line": { "type": "integer", "minimum": 1 }, "text": { "type": "string", "maxLength": 160 }, "calls": { "type": "integer", "minimum": 1 }
           }
         } },
         "matched": { "$ref": "#/$defs/count" }, "truncated": { "type": "boolean" },

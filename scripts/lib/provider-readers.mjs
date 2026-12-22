@@ -7,7 +7,8 @@ import { resolveAnchor } from './anchor-resolver.mjs';
 import { makeInstruments, headOf } from './provider-runtime.mjs';
 import { readImpact } from './provider-impact.mjs';
 import { readSubgraph } from './provider-subgraph.mjs';
-import { readLookup } from './provider-lookups.mjs';
+import { readDeclarations } from './provider-lookups.mjs';
+import { readCallers } from './provider-callers.mjs';
 import { readUses } from './provider-uses.mjs';
 import { readLive } from './provider-live.mjs';
 
@@ -45,7 +46,7 @@ export function providerReaders({ repoRoot, head, invoke = invokeLive }) {
     readImpact: (request) => readImpact({ repoRoot, request, head }),
     readSubgraph: (request) => readSubgraph({ repoRoot, request, head }),
     readUses: (request) => readUses({ repoRoot, request, head }),
-    readLookup: (call, request) => readLookup({ call, repoRoot, request, head }),
+    readLookup: (call, request) => (call === 'callers' ? readCallers({ repoRoot, request, head, invoke }) : readDeclarations({ repoRoot, request, head })),
     readLive: (call, args) => readLive({ call, args, repoRoot, guardPath: guardRepositoryFile, invoke }),
   };
 }
