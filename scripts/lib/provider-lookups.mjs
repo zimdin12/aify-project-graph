@@ -100,22 +100,27 @@ function findIndexedCallers(db, request) {
   const ids = Object.fromEntries(identity.map((id, i) => [`t${i}`, id]));
   const where = `e.to_id IN (${identity.map((_, i) => `$t${i}`).join(',')})
     AND e.relation IN (${EXECUTION_FAMILY.map((r) => `'${r}'`).join(',')})`;
+  // Where the link is written: usually the calling function's own file, but a route file ties functions of two others.
+  // Both must be inside the repository.
+  const writtenIn = "coalesce(nullif(e.source_file, ''), n.file_path)";
+  const inside = `(provider_repo_relative(n.file_path) AND provider_repo_relative(${writtenIn}))`;
   const withheldCallers = db.get(`SELECT count(*) AS n FROM (SELECT DISTINCT e.from_id, e.relation FROM edges e
-    JOIN nodes n ON n.id = e.from_id WHERE ${where} AND NOT provider_repo_relative(n.file_path))`, ids).n;
-  const edges = db.all(`SELECT e.from_id, e.relation, e.provenance, e.source_file, e.source_line, n.file_path AS __file, n.start_line AS __line, n.label AS __label
-    FROM edges e JOIN nodes n ON n.id = e.from_id WHERE ${where} AND provider_repo_relative(n.file_path)
-    ORDER BY __label, __file, __line, e.from_id, e.source_line`, ids);
+    JOIN nodes n ON n.id = e.from_id WHERE ${where} AND NOT ${inside})`, ids).n;
+  const edges = db.all(`SELECT e.from_id, e.relation, e.provenance, e.source_line, ${writtenIn} AS __written, n.file_path AS __file, n.label AS __label
+    FROM edges e JOIN nodes n ON n.id = e.from_id WHERE ${where} AND ${inside}
+    ORDER BY __label, __file, n.start_line, e.from_id, e.source_line`, ids);
   const to = nodeEntry(view, target);
-  const compiled = firstPerCaller(edges.filter((e) => e.provenance === 'LSP_VERIFIED'));
+  // The importer finds a verified caller inside the file the reference is in, so the two are the same file. Held to it here,
+  // because a caller's line is shown as a line of its own file.
+  const compiled = firstPerCaller(edges.filter((e) => e.provenance === 'LSP_VERIFIED' && e.__written === e.__file));
   // A line is always recorded today; the column's default of 0 means it was not.
-  const lineOf = (e) => e.source_line || e.__line || 1;
+  const lineOf = (e) => e.source_line || 1;
   return { ok: true, value: {
     target: to,
     callers: compiled.map((e) => ({ from: nodeEntry(view, view.node(e.from_id)), to, type: e.relation,
       provenance: e.provenance, resolution: resolutionOf(e), confidence: null, line: lineOf(e) })),
-    // One link per calling function, most of them resting on a matching name; provider-callers.mjs takes out the confirmed
-    // ones. The line is in source_file, which is not always the function's own file: a route file ties two others.
-    links: firstPerCaller(edges).map((e) => ({ fromId: e.from_id, name: e.__label, path: e.source_file || e.__file, line: lineOf(e) })),
+    // One link per calling function, most of them resting on a matching name; provider-callers.mjs takes out the confirmed ones.
+    links: firstPerCaller(edges).map((e) => ({ fromId: e.from_id, name: e.__label, path: e.__written, line: lineOf(e) })),
     withheld: { outsideRepository: { targets: withheldTargets, callers: withheldCallers } },
     locationKind: 'caller_declaration', searchedRelations: [...EXECUTION_FAMILY], unsearchedRelations: [...unsearched],
   } };

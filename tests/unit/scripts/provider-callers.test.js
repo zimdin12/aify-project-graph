@@ -63,6 +63,8 @@ beforeAll(async () => {
     // A second link of one caller, and a link written in another file than the caller's, as a route file makes.
     db.run("INSERT INTO edges (from_id, to_id, relation, source_file, source_line, provenance) SELECT id, $target, 'INVOKES', 'src/router.js', 2, 'INFERRED' FROM nodes WHERE label = 'rows'", { target });
     db.run("INSERT INTO edges (from_id, to_id, relation, source_file, source_line, provenance) SELECT id, $target, 'PASSES_THROUGH', 'src/router.js', 2, 'INFERRED' FROM nodes WHERE label = 'Left'", { target });
+    // A link written outside the repository, though the calling function is inside it.
+    db.run("INSERT INTO edges (from_id, to_id, relation, source_file, source_line) SELECT id, $target, 'PASSES_THROUGH', '../outside.cpp', 1 FROM nodes WHERE label = 'Right'", { target });
     // The function handed over, not called: the server answers for this line, so it is not an unchecked link.
     db.run("INSERT INTO edges (from_id, to_id, relation, source_file, source_line, provenance) SELECT id, $target, 'PASSES_THROUGH', 'src/both.js', 7, 'EXTRACTED' FROM nodes WHERE label = 'handOver'", { target });
   } finally { db.close(); }
@@ -131,9 +133,22 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     } finally { setProvenance('EXTRACTED'); }
   });
 
+  it('★★★ a verified link written in another file than the caller is not shown as a line of the caller', async () => {
+    const setLeft = (provenance) => {
+      const db = openExistingDb(join(repoRoot, '.aify-graph/graph.sqlite'), { readonly: false });
+      try { db.run("UPDATE edges SET provenance = $provenance WHERE relation = 'PASSES_THROUGH' AND source_file = 'src/router.js'", { provenance }); } finally { db.close(); }
+    };
+    setLeft('LSP_VERIFIED');
+    try {
+      const { value } = await ask({ symbol: 'split' }, { status: 'error', errors: [{ code: 'language_server_missing', message: 'not installed' }] });
+      expect(value.callers).toEqual([]);
+      expect(value.sameName.links).toContainEqual({ path: 'src/router.js', line: 2, text: 'return [path];' });
+    } finally { setLeft('INFERRED'); }
+  });
+
   it('a call from a file outside the repository is withheld and counted', async () => {
     const { answer, value } = await ask({ symbol: 'split' }, serverSays(REAL));
-    expect(value.withheld).toEqual({ outsideRepository: { targets: 0, callers: 1 } });
+    expect(value.withheld).toEqual({ outsideRepository: { targets: 0, callers: 2 } });
     expectAbsentWithLiveMatcher(/outside\.cpp/u, { forbidden: '../outside.cpp', allowed: 'src/real.js' }, JSON.stringify(answer), 'outside locations are withheld');
   });
 
