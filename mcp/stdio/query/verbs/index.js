@@ -4,6 +4,7 @@ import { writeUnresolvedCategorization } from '../../freshness/unresolved-catego
 import { openDb } from '../../storage/db.js';
 import { loadFunctionality, validateAnchors, hasOverlay } from '../../overlay/loader.js';
 import { generateBrief } from '../../brief/generator.js';
+import { unreadLanguagesNotice } from '../language-support.js';
 
 export async function graphIndex({ repoRoot, paths, force = false }) {
   const result = await ensureFresh({ repoRoot, force });
@@ -17,6 +18,9 @@ export async function graphIndex({ repoRoot, paths, force = false }) {
   if (result?.trustSpineDropped) {
     result.nextAction = 'run graph_collect_code_intel — this rebuild dropped the [lsp✓] trust spine, so caller sets are heuristic-only and cannot attest exhaustiveness until it is re-collected';
   }
+
+  const notRead = unreadLanguagesNotice(repoRoot);
+  if (notRead !== '') result.notRead = notRead;
 
   result.artifacts = {};
 

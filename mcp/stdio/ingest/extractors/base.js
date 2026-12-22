@@ -1,3 +1,4 @@
+/** `framework: { name, language }` is for a plugin that tests for a named web framework; the rest apply to a whole language. */
 export function createFrameworkPlugin(plugin) {
   if (!plugin?.name || typeof plugin.detect !== 'function' || typeof plugin.enrich !== 'function') {
     throw new Error('framework plugin requires name, detect(), and enrich()');

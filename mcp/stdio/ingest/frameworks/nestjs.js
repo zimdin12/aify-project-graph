@@ -96,6 +96,7 @@ function extractMethodsFromBody(body, classPrefix, file, controllerOffset, conte
 
 export const nestjsPlugin = createFrameworkPlugin({
   name: 'nestjs',
+  framework: { name: 'NestJS', language: 'TypeScript' },
 
   async detect({ repoRoot }) {
     const raw = await tryReadFile(`${repoRoot}/package.json`);

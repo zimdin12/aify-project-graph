@@ -134,6 +134,7 @@ function dependsEdgesForHandler(content, handlerName, file, extractor) {
 
 export const pythonWebPlugin = createFrameworkPlugin({
   name: 'python-web',
+  framework: { name: 'FastAPI/Flask', language: 'Python' },
 
   async detect({ repoRoot }) {
     for (const f of ['requirements.txt', 'pyproject.toml', 'Pipfile']) {

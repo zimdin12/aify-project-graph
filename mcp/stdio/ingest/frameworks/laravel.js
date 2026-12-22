@@ -168,6 +168,7 @@ function parseKernelConfig(content) {
 
 export const laravelRoutesPlugin = createFrameworkPlugin({
   name: 'laravel-routes',
+  framework: { name: 'Laravel', language: 'PHP' },
 
   async detect({ repoRoot }) {
     try {

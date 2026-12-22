@@ -104,6 +104,7 @@ function extractMethods(body, classPrefix, file, bodyOffset, content) {
 
 export const springPlugin = createFrameworkPlugin({
   name: 'spring',
+  framework: { name: 'Spring', language: 'Java' },
 
   async detect({ repoRoot }) {
     // Look for spring-boot in pom.xml / build.gradle / build.gradle.kts

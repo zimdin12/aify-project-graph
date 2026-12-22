@@ -87,6 +87,7 @@ function extractExpressStyleRoutes(content, rp) {
 
 export const nodeWebPlugin = createFrameworkPlugin({
   name: 'node-web',
+  framework: { name: 'Express/Koa/Fastify/Hono', language: 'JavaScript' },
 
   async detect({ repoRoot }) {
     const raw = await tryReadFile(`${repoRoot}/package.json`);

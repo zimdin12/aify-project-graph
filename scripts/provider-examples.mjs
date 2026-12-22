@@ -20,7 +20,7 @@ const position = { file: symbol.path, line: line + 1, col: source[line].indexOf(
 const args = {
   stamp: { anchors }, resolve: { anchors }, subgraph: { anchor: symbol, depth: 1, limit: 5 },
   find: { symbol: symbol.name, file: symbol.path, limit: 5 }, callers: { anchor: symbol, limit: 5 },
-  uses: { file: symbol.path, limit: 5 },
+  uses: { file: symbol.path, limit: 5 }, languages: {},
   references: position, definitions: position,
   impact: {
     expectedHead: head, watchRevision: 'example',

@@ -8,6 +8,7 @@
 import { ensureFresh } from '../../mcp/stdio/freshness/orchestrator.js';
 import { writeUnresolvedCategorization } from '../../mcp/stdio/freshness/unresolved-categorization.js';
 import { generateBrief } from '../../mcp/stdio/brief/generator.js';
+import { unreadLanguagesNotice } from '../../mcp/stdio/query/language-support.js';
 
 // Both CLI paths require publication. An unchanged brief can still be published successfully.
 export function publishBrief(repoRoot) {
@@ -16,12 +17,12 @@ export function publishBrief(repoRoot) {
   return receipt;
 }
 
-/** @returns {Promise<{ result, categorization, reindexMs: number, totalMs: number }>} throws on any failure */
+/** @returns {Promise<{ result, categorization, reindexMs: number, totalMs: number, notRead: string }>} throws on any failure */
 export async function refreshGraph(repoRoot) {
   const started = Date.now();
   const result = await ensureFresh({ repoRoot });
   const reindexMs = Date.now() - started;
   publishBrief(repoRoot);
   const categorization = await writeUnresolvedCategorization({ repoRoot });
-  return { result, categorization, reindexMs, totalMs: Date.now() - started };
+  return { result, categorization, reindexMs, totalMs: Date.now() - started, notRead: unreadLanguagesNotice(repoRoot) };
 }

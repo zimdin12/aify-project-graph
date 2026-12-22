@@ -30,10 +30,10 @@
             "candidates": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/graphNode" } },
             "matched": { "$ref": "#/$defs/count" }, "truncated": { "type": "boolean" },
             "unread": {
-              "description": "With language_unsupported from uses. kind says whether the file is code that this call does not read, or no code at all (a document, data, a project file). line is there for not_read only: one sentence to show as it is.",
+              "description": "With language_unsupported from uses. kind not_read: code that this call does not read; language is spelled exactly as that language's name in the answer to languages, and line is text to show as it is. kind not_code: a document, data or a project file. kind not_judged: a file type nothing here knows, or no extension. For the last two, language is the extension, or \"no extension\", and there is no line.",
               "type": "object", "required": ["kind", "language"], "additionalProperties": false,
               "properties": {
-                "kind": { "enum": ["not_read", "not_code"] },
+                "kind": { "enum": ["not_read", "not_code", "not_judged"] },
                 "language": { "type": "string", "minLength": 1 },
                 "line": { "type": "string", "minLength": 1, "maxLength": 240 }
               },
@@ -50,12 +50,12 @@
     "languages": {
       "description": "Which languages one commit holds and which lookups work for each, from its file list. reads says whether a lookup works for the language, not that every answer is complete. find and callers also need the project's code graph; no_index says when there is none.",
       "type": "object",
-      "required": ["formatVersion", "commit", "languages", "notCode", "frameworks"],
+      "required": ["formatVersion", "commit", "languages", "notCode", "notJudged", "frameworks"],
       "properties": {
         "formatVersion": { "$ref": "#/$defs/formatVersion" },
         "commit": { "description": "The commit whose files were counted, in full.", "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$" },
         "languages": {
-          "description": "Every language with at least one file in the commit, most files first. Each name is there once: where some extensions of a language are read less than the others, those have their own row, such as \"Python (.pyi)\". A file type nothing here knows is listed under its extension, as code nobody reads.",
+          "description": "Every language with at least one file in the commit, most files first. Each name is there once: where some extensions of a language are read less than the others, those have their own row, such as \"Python (.pyi)\". A name is spelled as in the refusal of uses, so the two can be joined.",
           "type": "array", "maxItems": 200,
           "items": {
             "type": "object", "required": ["name", "extensions", "files", "level", "reads", "server"], "additionalProperties": false,
@@ -76,7 +76,15 @@
             }
           }
         },
-        "notCode": { "description": "Files that are no code: documents, data, project files, and files without an extension.", "type": "object", "required": ["files"], "additionalProperties": false, "properties": { "files": { "$ref": "#/$defs/count" } } },
+        "notCode": { "description": "Files that are no code: documents, data, project files, pictures and the like.", "type": "object", "required": ["files"], "additionalProperties": false, "properties": { "files": { "$ref": "#/$defs/count" } } },
+        "notJudged": {
+          "description": "Files whose type nothing here knows, and files without an extension (extension is then empty): they may be code. files counts them all; types names the 20 most frequent, most files first.",
+          "type": "object", "required": ["files", "types"], "additionalProperties": false,
+          "properties": {
+            "files": { "$ref": "#/$defs/count" },
+            "types": { "type": "array", "maxItems": 20, "items": { "type": "object", "required": ["extension", "files"], "additionalProperties": false, "properties": { "extension": { "type": "string" }, "files": { "type": "integer", "minimum": 1 } } } }
+          }
+        },
         "frameworks": {
           "description": "The web frameworks found in this project whose extra links are made, such as a route to its controller. Found by each plugin's own test on the files on disk, not in the commit. A framework that is not here costs those links only: its language is read as reads says. language is the plugin's main language, spelled as in languages.",
           "type": "array", "items": { "type": "object", "required": ["name", "language"], "additionalProperties": false, "properties": { "name": { "type": "string", "minLength": 1 }, "language": { "type": "string", "minLength": 1 } } }

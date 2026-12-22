@@ -105,6 +105,7 @@ function extractDjangoRoutes(content, file) {
 
 export const djangoPlugin = createFrameworkPlugin({
   name: 'django',
+  framework: { name: 'Django', language: 'Python' },
 
   async detect({ repoRoot }) {
     for (const f of ['requirements.txt', 'pyproject.toml', 'Pipfile', 'manage.py']) {

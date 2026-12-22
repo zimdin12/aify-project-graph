@@ -10,6 +10,7 @@ import { readSubgraph } from './provider-subgraph.mjs';
 import { readDeclarations } from './provider-lookups.mjs';
 import { readCallers } from './provider-callers.mjs';
 import { readUses } from './provider-uses.mjs';
+import { readLanguages } from './provider-languages.mjs';
 import { readLive } from './provider-live.mjs';
 
 /** Git's object paths are top-level-relative even under git -C subfolder. Never expand a folder grant upwards. */
@@ -47,6 +48,7 @@ export function providerReaders({ repoRoot, head, invoke = invokeLive }) {
     readImpact: (request) => readImpact({ repoRoot, request, head }),
     readSubgraph: (request) => readSubgraph({ repoRoot, request, head }),
     readUses: (request) => readUses({ repoRoot, request, head }),
+    readLanguages: () => readLanguages({ repoRoot, head }),
     readLookup: (call, request) => (call === 'callers' ? readCallers({ repoRoot, request, head, invoke }) : readDeclarations({ repoRoot, request, head })),
     readLive: (call, args) => readLive({ call, args, repoRoot, guardPath: guardRepositoryFile, invoke }),
   };

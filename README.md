@@ -503,6 +503,13 @@ against its current rows, so changes cannot silently leave a stale support list 
 - No static symbol extraction for these registered extensions: `.c++`, `.cp`, `.h++`, `.inc`, `.inl`, `.ipp`, `.kt`, `.pyi`.
 <!-- registry-support:end -->
 
+The graph says so itself. `graph_index`, `apg index` and the git hook's log end with one line that names the languages
+in the last commit that nothing reads, for example "Not read: Shell (30 files), Batch (1 file)". The dashboard asks the
+`languages` call for the same list, with what works for each language and whether its language server is installed.
+The levels are computed from the tables the lookups run on, and a test compares them with real lookups, in
+`tests/unit/query/language-support.test.js`. A web framework that no plugin knows costs only its extra links, such as a
+route to its controller; the language itself is still read.
+
 An extension absent from the registry has no registered symbol-extraction or live code-intel support.
 Whole-file content watching is separate. An extractor being present does not establish coverage of unmeasured
 constructs; use the construct table above for what has been tested.

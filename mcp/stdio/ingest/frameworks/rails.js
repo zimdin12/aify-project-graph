@@ -155,6 +155,7 @@ function parseRoutes(content, file) {
 
 export const railsPlugin = createFrameworkPlugin({
   name: 'rails-routes',
+  framework: { name: 'Rails', language: 'Ruby' },
 
   async detect({ repoRoot }) {
     const gemfile = await tryReadFile(`${repoRoot}/Gemfile`);

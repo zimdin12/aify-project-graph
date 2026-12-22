@@ -42,23 +42,25 @@ export async function runIndexCmd(argv, { print = console.log, build = buildGrap
     return 1;
   }
   if (excludeIfNotIgnored(top)) print(`apg index: added .aify-graph/ to ${gitPath(top, 'info/exclude')}`);
+  let notRead;
   try {
-    await build(top);
+    notRead = await build(top);
   } catch (error) {
     print(`apg index: the build failed: ${error?.message ?? error}`);
     return 1;
   }
   print(`apg index: built ${top}/.aify-graph`);
+  if (notRead) print(notRead);
   print(`keep it current on every commit, pull and checkout: ${enableSteps(top)[1]}`);
   const offer = codeIntelOffer(top);
   if (offer !== '') print(offer);
   return 0;
 }
 
-// The refresh the hook payload runs too. Imported on use, so reading `enableSteps` does not load the indexer.
+// Returns the line about languages nothing reads. This is the refresh the hook payload runs too. Imported on use, so reading `enableSteps` does not load the indexer.
 async function buildGraph(repoRoot) {
   const { refreshGraph } = await import('./refresh-graph.mjs');
-  await refreshGraph(repoRoot);
+  return (await refreshGraph(repoRoot)).notRead;
 }
 
 const git = (dir, args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim();

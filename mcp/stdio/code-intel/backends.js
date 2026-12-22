@@ -10,7 +10,7 @@
 // LSP config. C++ keeps detect-or-guide (clangd isn't an npm package).
 
 import { LSP_LANGUAGE_BY_EXTENSION } from '../language-registry.js';
-import { buildClangdSpawn } from './resolve-clangd.js';
+import { buildClangdSpawn, clangdVersion, resolveClangd } from './resolve-clangd.js';
 import { prepareCompileDb } from './compile-db.js';
 import { nodeLspSpawn } from './node-bin.js';
 
@@ -50,6 +50,17 @@ export function normalizeLanguage(language) {
 
 export function getBackend(language) {
   return BACKENDS[normalizeLanguage(language)] || null;
+}
+
+/** Is the server for `language` on this machine? Starts a process only for a clangd found by name on PATH. */
+export function serverInstalled(language, projectRoot) {
+  const backend = getBackend(language);
+  if (backend === null) return false;
+  if (backend.language === 'cpp') {
+    const { command, source } = resolveClangd();
+    return source !== 'path' || clangdVersion(command) !== null;
+  }
+  return backend.spawnFor(projectRoot).command === process.execPath;
 }
 
 // ext -> language server family; one table for every surface (#7).

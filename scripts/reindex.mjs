@@ -51,10 +51,11 @@ function head() {
 const from = readRefreshBreadcrumb(repoRoot)?.to ?? null;
 
 try {
-  const { result, categorization, reindexMs, totalMs } = await refreshGraph(repoRoot);
+  const { result, categorization, reindexMs, totalMs, notRead } = await refreshGraph(repoRoot);
   log(`${result?.nodes ?? '?'}N/${result?.edges ?? '?'}E in ${reindexMs}ms; `
     + `briefs+categorization in ${totalMs - reindexMs}ms (total ${totalMs}ms); `
     + `categorization=${categorization?.total ?? '?'}`);
+  if (notRead) log(notRead);
   writeRefreshBreadcrumb(repoRoot, { trigger, from, to: head(), status: 'ok' });
   process.exit(0);
 } catch (err) {

@@ -6,7 +6,8 @@
 //
 // Nothing here reads the index or the working tree, so the answer is never behind and never sees uncommitted work.
 import { openCommit } from '../../mcp/stdio/query/commit-text.js';
-import { COVERED_EXTENSIONS, ruleFor } from './file-uses.mjs';
+import { COVERED_EXTENSIONS, ruleFor } from '../../mcp/stdio/query/file-uses.js';
+import { supportLine, supportOf } from '../../mcp/stdio/query/language-support.js';
 import { repoRelativeProblem } from './provider-paths.mjs';
 
 export const USES_HOW = 'apg text search of the commit, no index: lines that name the file; a use, not a proven call, and not every use';
@@ -28,7 +29,9 @@ export function parseUsesArgs(args) {
 
 export function readUses({ repoRoot, request: { file, limit }, head }) {
   const rule = ruleFor(file);
-  if (!rule) return refuse(`no rule reads which files use ${file}; covered: ${COVERED_EXTENSIONS.join(' ')}`, 'language_unsupported');
+  if (!rule) {
+    return { ...refuse(`no rule reads which files use ${file}; covered: ${COVERED_EXTENSIONS.join(' ')}`, 'language_unsupported'), unread: unreadFile(file) };
+  }
   const commit = openCommit(repoRoot, head);
   const paths = commit.paths();
   if (!paths.has(file)) return refuse(`${file} is not in commit ${head}`, 'file_not_in_commit');
@@ -43,6 +46,13 @@ export function readUses({ repoRoot, request: { file, limit }, head }) {
     users: users.slice(0, limit), matched: { product: users.length - tests, test: tests }, truncated: users.length > limit,
     ambiguous: ambiguous.size, cannotSee: [...rule.cannotSee],
   } };
+}
+
+/** Whether `file` is code this call does not read, with a line to show, or not code, or of a type nobody judged. */
+function unreadFile(file) {
+  const support = supportOf(file);
+  if (support.kind !== 'code') return { kind: support.kind, language: support.extension || 'no extension' };
+  return { kind: 'not_read', language: support.name, line: supportLine(support) };
 }
 
 function firstLinePerFile(lines) {

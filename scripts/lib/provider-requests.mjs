@@ -12,6 +12,7 @@ import { parseImpactArgs, IMPACT_HOW } from './provider-impact.mjs';
 import { parseSubgraphArgs, SUBGRAPH_HOW } from './provider-subgraph.mjs';
 import { LOOKUP_CALLS, parseLookupArgs, LOOKUP_HOW } from './provider-lookups.mjs';
 import { parseUsesArgs, USES_HOW } from './provider-uses.mjs';
+import { parseLanguagesArgs, LANGUAGES_HOW } from './provider-languages.mjs';
 import { LIVE_CALLS, parseLiveArgs, LIVE_HOW } from './provider-live.mjs';
 import { repoRelativeProblem } from './provider-paths.mjs';
 
@@ -36,6 +37,7 @@ const CALLS = Object.freeze({
     { results: anchors.map((anchor, i) => resolveEntry(anchor, outcomes[i])) })),
   impact: ({ args, deps }) => byRead(parseImpactArgs(args), deps.readImpact, IMPACT_HOW),
   uses: ({ args, deps }) => byRead(parseUsesArgs(args), deps.readUses, USES_HOW),
+  languages: ({ args, deps }) => byRead(parseLanguagesArgs(args), deps.readLanguages, LANGUAGES_HOW),
   subgraph: ({ args, deps }) => byRead(parseSubgraphArgs(args), deps.readSubgraph, SUBGRAPH_HOW),
   ...Object.fromEntries(LOOKUP_CALLS.map((call) => [call, ({ args, deps }) =>
     byRead(parseLookupArgs(call, args), deps.readLookup && ((parsed) => deps.readLookup(call, parsed)), LOOKUP_HOW[call])])),
@@ -59,7 +61,7 @@ function byRead(parsed, reader, how) {
 function readerAnswer(read, how) {
   if (read.ok) return { ok: true, value: read.value, how };
   const value = read.reasonCode ? { reasonCode: read.reasonCode } : undefined;
-  for (const key of ['enable', 'candidates', 'matched', 'truncated']) {
+  for (const key of ['enable', 'candidates', 'matched', 'truncated', 'unread']) {
     if (value && read[key] !== undefined) value[key] = read[key];
   }
   return { ok: false, problem: read.problem, ...(value ? { value } : {}), how };
@@ -70,12 +72,13 @@ function readerAnswer(read, how) {
  * @param resolveItem  (item) => the anchor resolver's verdict for { watchId, anchor, stamp }
  * @param readSubgraph (parsedArgs) => provider-subgraph.mjs readSubgraph for this repository at `head`
  * @param readUses     (parsedArgs) => provider-uses.mjs readUses for this repository at `head`
+ * @param readLanguages () => a promise of provider-languages.mjs readLanguages for this repository at `head`
  * @param readLookup   (call, parsedArgs) => declarations from the index, or a promise of checked callers
  * @param readLive     (call, parsedArgs) => a promise of a working-tree LSP answer
  * @param head         repository HEAD; graph and live answers disclose their distinct observation basis
  * @returns An answer envelope, or a promise of one for a live reader. Existing synchronous calls stay synchronous.
  */
-export function answerRequest({ request, resolveItem, readImpact, readSubgraph, readUses, readLookup, readLive, head }) {
+export function answerRequest({ request, resolveItem, readImpact, readSubgraph, readUses, readLanguages, readLookup, readLive, head }) {
   const call = request?.call;
   if (!Object.hasOwn(CALLS, call)) {
     return {
@@ -84,7 +87,7 @@ export function answerRequest({ request, resolveItem, readImpact, readSubgraph, 
       provenance: provenanceOf(HOW, head),
     };
   }
-  const answer = CALLS[call]({ args: request?.args, deps: { resolveItem, readImpact, readSubgraph, readUses, readLookup, readLive }, head });
+  const answer = CALLS[call]({ args: request?.args, deps: { resolveItem, readImpact, readSubgraph, readUses, readLanguages, readLookup, readLive }, head });
   const finish = ({ how, ...result }) => {
     const versioned = result.value === undefined ? result : { ...result, value: { formatVersion: PROVIDER_FORMAT_VERSION, ...result.value } };
     return { ...versioned, provenance: provenanceOf(how, head) };
