@@ -7,6 +7,12 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ## [Unreleased]
 
+### Added
+
+- **A callers question from the dashboard says when the name is in files the graph does not read.** On a project written
+  mostly in a language with no extractor here, a real function looked the same as an invented one. The refusal now names
+  those files by extension, with one place to look.
+
 ### Changed
 
 - **A refresh costs about a third of what it did, and a commit that cannot change the graph is skipped.** On a repository

@@ -1,5 +1,6 @@
 // Structured exact-name definitions, and what the index holds about one function's callers, from the attested index.
 import { SEARCH_TYPES } from '../../mcp/stdio/query/verbs/whereis.js';
+import { unreadFilesNote } from '../../mcp/stdio/query/unread-files.js';
 import { identityNodeIds } from '../../mcp/stdio/query/verbs/symbol_lookup.js';
 import { EXECUTION_FAMILY, CALL_FAMILY } from '../../mcp/stdio/storage/taxonomy.js';
 import { GraphView, nodeEntry, resolutionOf, SUBGRAPH_HOW } from './provider-subgraph.mjs';
@@ -41,10 +42,14 @@ export function parseLookupArgs(call, args) {
 }
 
 /** The shared snapshot remains synchronous; no freshness bootstrap or LSP trust rendering runs here. */
-const readIndex = (lookup) => ({ repoRoot, request, head }) => readAttestedSnapshot({ repoRoot, head, capture: (db) => {
-  db.raw.function('provider_repo_relative', (path) => repoRelativeProblem(path) === null ? 1 : 0);
-  return lookup(db, request);
-} });
+const readIndex = (lookup) => ({ repoRoot, request, head }) => {
+  const answer = readAttestedSnapshot({ repoRoot, head, capture: (db) => {
+    db.raw.function('provider_repo_relative', (path) => repoRelativeProblem(path) === null ? 1 : 0);
+    return lookup(db, request);
+  } });
+  return answer.reasonCode === 'not_in_index'
+    ? { ...answer, problem: answer.problem + unreadFilesNote(repoRoot, request.symbol, head) } : answer;
+};
 
 /** The answer to `find`. */
 export const readDeclarations = readIndex(findDeclarations);
