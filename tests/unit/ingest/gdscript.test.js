@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { extractFile } from '../../../mcp/stdio/ingest/extractors/generic.js';
 import { getLanguageConfig } from '../../../mcp/stdio/ingest/languages/index.js';
 import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
+import { fileStructuralFingerprint } from '../../../mcp/stdio/ingest/fingerprint.js';
+import { resolveAnchor, STAMP_VERSIONS } from '../../../scripts/lib/anchor-resolver.mjs';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
 
 const fixture = readFileSync(new URL('../../fixtures/ingest/tiny-gdscript/ship.gd', import.meta.url), 'utf8');
@@ -32,6 +34,22 @@ describe('what a script declares', () => {
     expect(extracted.coverage.parseHadError).toBe(true);
     expect(declared(extracted)).toEqual(['1 Function a', '4 Function b']);
   });
+});
+
+// Before an extractor existed for .gd, the sweep watched a script's text. Only its declarations are read now, so a watch
+// by extraction would call an edited function body unchanged, and could not watch a script with an unread spot at all.
+describe('a watched script', () => {
+  const watch = (source, stamp = null) => resolveAnchor({ item: { watchId: 'w', anchor: { path: 'ship.gd', kind: 'file' }, stamp }, deps: {
+    languageOf: getLanguageConfig, isDocument: () => false, isPresent: () => true, readSource: () => source,
+    extract: ({ source: text }) => extract(text), fileFingerprint: fileStructuralFingerprint } }).row;
+
+  it.each([['read in full', 'func a():\n\treturn 1\n'], ['with a spot the grammar cannot read', 'func a(kit):\n\tok(kit); if not kit.ok: return 1\n']])(
+    '%s reports a changed body', (_, source) => {
+      const { stamp } = watch(source);
+      expect(stamp.stampVersion).toBe(STAMP_VERSIONS.content);
+      expect(watch(source, stamp).status).toBe('unchanged');
+      expect(watch(source.replace('return 1', 'return 2'), stamp).status).toBe('changed');
+    });
 });
 
 describe('a graph built before a language was read', () => {

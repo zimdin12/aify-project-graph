@@ -15,6 +15,8 @@ export default {
   language: 'gdscript',
   parser: GDScript,
   extensions: treeSitterExtensions('gdscript'),
+  // Calls are not read, so a whole-file watch must look at the text (scripts/lib/anchor-resolver.mjs).
+  watchedAsText: true,
   testDetector: ({ label, resolvedType }) => ['Function', 'Method'].includes(resolvedType) && label.startsWith('test_'),
   confidence: { node: 0.9 },
   symbols: [

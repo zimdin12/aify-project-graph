@@ -246,7 +246,7 @@ export function resolveAnchor({ item, deps }) {
   // statement about coverage — AGENTS.md throws there and still has a Document node.
   if (config === null) {
     if (kind === 'symbol') return unwatched(watchId, 'unsupported_anchor_kind');
-    // ── No extractor and no document handler (a `.svelte` UI file, say). A whole-file anchor needs no parser, so
+    // ── No extractor that sees every change, and no document handler (a `.svelte` UI file, say). A whole-file anchor needs no parser, so
     // the file's text is what is watched. CRLF is folded to LF first, so converting a file's line endings is not a
     // change.
     if (!deps.isDocument(relPath)) {
@@ -340,8 +340,15 @@ export function resolveAnchor({ item, deps }) {
   });
 }
 
+/**
+ * The extractor whose output stands for a change in this file, or null. One that reads only declarations does not: a
+ * changed function body or markup would read as `unchanged`, so such a file is watched as text.
+ */
 function codeConfig(deps, relPath) {
-  try { return deps.languageOf(relPath); } catch { return null; }
+  try {
+    const config = deps.languageOf(relPath);
+    return config.watchedAsText ? null : config;
+  } catch { return null; }
 }
 
 function observeContent({ watchId, stamp }, relPath, deps) {
