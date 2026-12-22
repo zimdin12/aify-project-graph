@@ -434,7 +434,7 @@ Precedence: explicit `--toolset=<name>` > `AIFY_GRAPH_PROFILE` env > `default`.
 
 ### C++ code-intel (clangd-backed — the trust spine)
 
-See ["C++ code-intel trust spine"](#c-code-intel-trust-spine-clangd-optional-but-load-bearing) below for the full story. clangd is **optional**; references/hierarchy are the trustworthy core.
+See ["Code-intel trust spine"](#code-intel-trust-spine-clangd--typescript-language-server--pyright--optional-but-load-bearing) above for the full story. clangd is **optional**; references/hierarchy are the trustworthy core.
 
 | Verb | What it does | Example |
 |---|---|---|
@@ -584,13 +584,9 @@ These are warmup rebuilds, not steady-state query latency. Incremental/noop sess
 
 ## A/B Test Results
 
-Controlled Codex A/B with identical prompts, same model (`gpt-5.4`), same reasoning (`medium`). There are now three relevant artifacts:
+Controlled Codex A/B with identical prompts, same model (`gpt-5.4`), same reasoning (`medium`). There were three runs, on 2026-04-18: the full MCP profile (`N=3`), the lean MCP profile (`N=3`), and a lean exact-lookup rerun (`N=5`). Their reports were never committed, so the numbers below cannot be checked from this repository.
 
-- Full MCP profile broad run (`N=3`): [docs/dogfood/ab-results-2026-04-18.md](docs/dogfood/ab-results-2026-04-18.md)
-- Lean MCP profile broad run (`N=3`): [docs/dogfood/ab-results-2026-04-18-lean.md](docs/dogfood/ab-results-2026-04-18-lean.md)
-- Lean exact-lookup rerun (`N=5`): [docs/dogfood/ab-results-2026-04-18-lean-search-n5.md](docs/dogfood/ab-results-2026-04-18-lean-search-n5.md)
-
-The original `work-api` trace prompt in the full-profile run was underspecified, so the published Laravel trace row below still uses the corrected rerun in [docs/dogfood/ab-results-2026-04-18-lcapi-trace-expanded-rerun.md](docs/dogfood/ab-results-2026-04-18-lcapi-trace-expanded-rerun.md).
+The original `work-api` trace prompt in the full-profile run was underspecified, so the published Laravel trace row below still uses a corrected rerun, whose report was not committed either.
 
 ### Lean-profile takeaway
 
@@ -675,8 +671,6 @@ Numbers reflect the full extractor stack: out-of-class C++ methods, PHP traits/e
 - [Dogfood cross-tester + Phase 2 (2026-04-20)](docs/dogfood/ab-results-2026-04-20-cross-tester.md) — **current headline evidence**
 - [Dogfood improvement analysis (2026-04-20)](docs/dogfood/ab-results-2026-04-20-improvement-analysis.md)
 - [Pre-launch re-analysis (2026-04-20)](docs/dogfood/ab-2026-04-20-reanalysis.md)
-- [Dogfood A/B results (2026-04-18)](docs/dogfood/ab-results-2026-04-18.md) — historical
-- [Dogfood work-api trace rerun (2026-04-18)](docs/dogfood/ab-results-2026-04-18-lcapi-trace-expanded-rerun.md) — historical
 - [Dogfood baseline (2026-04-16)](docs/dogfood/baseline-2026-04-16.md) — historical
 
 ## License

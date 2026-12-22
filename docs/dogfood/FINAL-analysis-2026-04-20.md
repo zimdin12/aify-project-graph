@@ -237,4 +237,4 @@ The 2026-04-19 earlier bench found this arm was near-parity-to-small-win against
 
 Test suite: was 144, now 153. Fresh `git clone && npm install && npm test` works with zero flags on a clean machine.
 
-Cross-tester reconciled data + Phase 2 addendum live at [`ab-results-2026-04-20-cross-tester.md`](./ab-results-2026-04-20-cross-tester.md). Backlog with agreed post-launch work at [`backlog.md`](../backlog.md).
+Cross-tester reconciled data + Phase 2 addendum live at [`ab-results-2026-04-20-cross-tester.md`](./ab-results-2026-04-20-cross-tester.md). Backlog with agreed post-launch work at [`backlog.md`](../archive/backlog.md).
