@@ -9,7 +9,7 @@
       "required": ["ok", "value", "provenance"],
       "properties": {
         "ok": { "const": true },
-        "value": { "oneOf": [{ "$ref": "#/$defs/subgraph" }, { "$ref": "#/$defs/resolve" }, { "$ref": "#/$defs/stamp" }, { "$ref": "#/$defs/find" }, { "$ref": "#/$defs/callers" }, { "$ref": "#/$defs/references" }, { "$ref": "#/$defs/definitions" }, { "$ref": "#/$defs/impact" }] },
+        "value": { "oneOf": [{ "$ref": "#/$defs/subgraph" }, { "$ref": "#/$defs/resolve" }, { "$ref": "#/$defs/stamp" }, { "$ref": "#/$defs/find" }, { "$ref": "#/$defs/callers" }, { "$ref": "#/$defs/references" }, { "$ref": "#/$defs/definitions" }, { "$ref": "#/$defs/impact" }, { "$ref": "#/$defs/uses" }] },
         "provenance": { "$ref": "#/$defs/provenance" }
       }
     },
@@ -37,6 +37,31 @@
   ],
   "$defs": {
     "count": { "type": "integer", "minimum": 0 },
+    "uses": {
+      "description": "Which files use one file, read from the text of one commit; no index is involved. A user is a line that names the file (an import, an include, a res:// path, a class name): a use, not a proven call. users lists product files first, then test files, each group by path, with one line per file. matched counts all the files found. An empty list is not proof that nothing uses the file: cannotSee says what this search misses, and a reader always shows it.",
+      "type": "object",
+      "required": ["formatVersion", "file", "commit", "language", "users", "matched", "truncated", "ambiguous", "cannotSee"],
+      "properties": {
+        "formatVersion": { "$ref": "#/$defs/formatVersion" },
+        "file": { "type": "string", "minLength": 1 },
+        "commit": { "description": "The commit whose text was read, in full.", "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$" },
+        "language": { "type": "string", "minLength": 1 },
+        "users": { "type": "array", "maxItems": 50, "items": {
+          "type": "object", "required": ["path", "line", "text", "test"], "additionalProperties": false,
+          "properties": {
+            "path": { "type": "string", "minLength": 1 }, "line": { "type": "integer", "minimum": 1 },
+            "text": { "type": "string", "maxLength": 160 }, "test": { "type": "boolean" }
+          }
+        } },
+        "matched": {
+          "type": "object", "required": ["product", "test"], "additionalProperties": false,
+          "properties": { "product": { "$ref": "#/$defs/count" }, "test": { "$ref": "#/$defs/count" } }
+        },
+        "truncated": { "type": "boolean" },
+        "ambiguous": { "description": "Files whose line fits this file and another of the same name. They are not in users or matched.", "type": "integer", "minimum": 0 },
+        "cannotSee": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+      }
+    },
     "snapshot": {
       "type": "object", "required": ["formatVersion", "indexCommit", "head", "stale", "staleBecause"],
       "properties": {

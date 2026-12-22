@@ -8,6 +8,7 @@ import { makeInstruments, headOf } from './provider-runtime.mjs';
 import { readImpact } from './provider-impact.mjs';
 import { readSubgraph } from './provider-subgraph.mjs';
 import { readLookup } from './provider-lookups.mjs';
+import { readUses } from './provider-uses.mjs';
 import { readLive } from './provider-live.mjs';
 
 /** Git's object paths are top-level-relative even under git -C subfolder. Never expand a folder grant upwards. */
@@ -43,6 +44,7 @@ export function providerReaders({ repoRoot, head, invoke = invokeLive }) {
     resolveItem: (item) => resolveAnchor({ item, deps: instruments }),
     readImpact: (request) => readImpact({ repoRoot, request, head }),
     readSubgraph: (request) => readSubgraph({ repoRoot, request, head }),
+    readUses: (request) => readUses({ repoRoot, request, head }),
     readLookup: (call, request) => readLookup({ call, repoRoot, request, head }),
     readLive: (call, args) => readLive({ call, args, repoRoot, guardPath: guardRepositoryFile, invoke }),
   };
