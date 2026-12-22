@@ -122,12 +122,13 @@ describe('the languages call', () => {
 
 describe('the names', () => {
   it('cover every extension a lookup reads, once, and none that is called not code', () => {
-    const named = Object.values(LANGUAGE_NAMES).flatMap((extensions) => extensions.split(' '));
+    const named = [...LANGUAGE_NAMES.values()].flat();
     expect(new Set(named).size).toBe(named.length);
     const scenes = ['.tscn', '.tres']; // Godot scenes are data; the uses lookup reads them, and nothing is lost by not calling them a language.
     const read = [...EXTENSION_ROWS.map(({ ext }) => ext), ...COVERED_EXTENSIONS].filter((ext) => !scenes.includes(ext));
     expect(read.filter((ext) => !named.includes(ext))).toEqual([]);
     expect(named.filter((ext) => NOT_CODE.has(ext))).toEqual([]);
+    expect([...LANGUAGE_NAMES.keys()].filter((name) => EXTENSION_ROWS.some(({ language }) => language === name)), 'a registry language without a name').toEqual([]);
   });
 
   it('a partly read language is told what works and what does not', () => {

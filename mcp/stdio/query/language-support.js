@@ -13,20 +13,15 @@ import { openCommit } from './commit-text.js';
 
 const words = (text) => text.trim().split(/\s+/u);
 
-/** What each language is called, with its extensions, the most usual first. */
-export const LANGUAGE_NAMES = Object.freeze({
-  TypeScript: '.ts .tsx .mts .cts',
-  JavaScript: '.js .jsx .mjs .cjs',
-  Python: '.py .pyi',
-  'C/C++': '.cpp .c .cc .cxx .c++ .cp .h .hpp .hh .hxx .h++ .inc .inl .ipp',
-  PHP: '.php',
-  Go: '.go',
-  Rust: '.rs',
-  Ruby: '.rb',
-  Java: '.java',
-  Kotlin: '.kt .kts',
-  CSS: '.css',
-  GLSL: '.glsl .vert .frag .geom .tesc .tese .comp .mesh .task .rgen .rmiss .rchit .rahit .rint .rcall',
+/** What the registry's languages are called. Which extensions they have is the registry's to say. */
+const REGISTERED = Object.freeze({
+  typescript: 'TypeScript', javascript: 'JavaScript', python: 'Python', c: 'C/C++', cpp: 'C/C++', php: 'PHP', go: 'Go',
+  rust: 'Rust', ruby: 'Ruby', java: 'Java', kotlin: 'Kotlin', css: 'CSS', glsl: 'GLSL',
+});
+
+/** Code the registry has no row for, by name. */
+const UNREGISTERED = Object.freeze({
+  Kotlin: '.kts',
   HLSL: '.hlsl .hlsli .cginc',
   GDScript: '.gd',
   'Godot shaders': '.gdshader .gdshaderinc',
@@ -74,6 +69,12 @@ export const LANGUAGE_NAMES = Object.freeze({
   Templates: '.twig .jinja .j2 .mako .erb .ejs .hbs .liquid .haml .pug',
 });
 
+/** Every language with a name here, and its extensions, the most usual first. */
+export const LANGUAGE_NAMES = new Map();
+const nameExtensions = (name, extensions) => LANGUAGE_NAMES.set(name, [...(LANGUAGE_NAMES.get(name) ?? []), ...extensions]);
+for (const { ext, language } of EXTENSION_ROWS) nameExtensions(REGISTERED[language] ?? language, [ext]);
+for (const [name, extensions] of Object.entries(UNREGISTERED)) nameExtensions(name, words(extensions));
+
 /** File types that are not code: documents, data, project files, scenes, pictures and what a build leaves behind. */
 export const NOT_CODE = new Set(words(`
   .md .mdx .rst .txt .adoc .org .tex .bib .bst .sty .cls .pdf .doc .docx .pptx .xlsx .rtf
@@ -87,7 +88,7 @@ export const NOT_CODE = new Set(words(`
   .log .out .err .patch .diff .tap .snap .map .example .sample .template .tmpl .tpl .backup .bak .disabled
 `));
 
-const NAME_OF = new Map(Object.entries(LANGUAGE_NAMES).flatMap(([name, extensions]) => words(extensions).map((ext) => [ext, name])));
+const NAME_OF = new Map([...LANGUAGE_NAMES].flatMap(([name, extensions]) => extensions.map((ext) => [ext, name])));
 const ROW_OF = new Map(EXTENSION_ROWS.map((row) => [row.ext, row]));
 const EXTRACTS_CALLS = new Set(LANGUAGE_CONFIGS.filter(({ refs }) => refs?.calls?.length > 0).map(({ language }) => language));
 
@@ -111,7 +112,7 @@ export function supportOf(path) {
   if (!language) return { kind: 'not_judged', extension };
   const reads = readsOf(extension);
   // An extension read differently from its language's usual one is named apart, or its gap would hide in the total.
-  const name = same(reads, readsOf(words(LANGUAGE_NAMES[language])[0])) ? language : `${language} (${extension})`;
+  const name = same(reads, readsOf(LANGUAGE_NAMES.get(language)[0])) ? language : `${language} (${extension})`;
   return { kind: 'code', name, extension, reads, server: reads.callers === 'checked' ? ROW_OF.get(extension).lsp : null };
 }
 
