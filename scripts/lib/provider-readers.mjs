@@ -32,7 +32,8 @@ async function invokeLive({ call, ...request }) {
   const { codeIntelReferences, codeIntelDefinitions } = await import('../../mcp/stdio/query/verbs/code_intel_live.js');
   // Naming the files to open disables automatic file prewarming. The server may still resolve project dependencies, but
   // the provider never opens an unguarded file: the query file is guarded, and callers guards the ones it adds.
-  const guardedRequest = { warmupFiles: [request.file], ...request };
+  // The worker lives for days, so only the files a question names stay open.
+  const guardedRequest = { warmupFiles: [request.file], onlyNamedOpen: true, ...request };
   if (call === 'references') return codeIntelReferences({ ...guardedRequest, acceptEvidenceContractVersion: 2 });
   if (call === 'definitions') return codeIntelDefinitions(guardedRequest);
   throw new Error('unknown live call');

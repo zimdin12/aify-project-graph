@@ -311,6 +311,8 @@ export class LspClient extends EventEmitter {
   }
 
   async didClose(uri) {
+    // Opened again later, the file has to be parsed again, so an earlier publish must not count as that.
+    this.diagnosticPublishCounts.delete(canonicalUri(uri));
     return this._notify('textDocument/didClose', { textDocument: { uri } });
   }
 

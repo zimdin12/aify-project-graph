@@ -11,6 +11,7 @@
 // in sameName. Neither list is dropped, and neither is presented as the other.
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { inferLanguage } from '../../mcp/stdio/code-intel/backends.js';
 import { readIndexedCallers } from './provider-lookups.mjs';
 import { readLive, LIVE_BOUNDS } from './provider-live.mjs';
 import { guardRepositoryFile } from './provider-paths.mjs';
@@ -24,10 +25,7 @@ const TEXT_SHOWN = 160;
  * worker answers every project's questions in turn, so the others wait as long.
  */
 const READY_WAIT_MS = 15_000;
-/**
- * How many files with a possible call are opened for the server. Without a tsconfig.json it knows only the files it has
- * opened, so it could never confirm a caller. Files that import the target come first.
- */
+/** How many files with a possible call are opened for the server in one question. */
 const FILES_OPENED = 30;
 const SAME_NAME_NOTE = 'These lines call something of this name. Nothing checked that it is this one.';
 
@@ -36,7 +34,7 @@ export async function readCallers({ repoRoot, request, head, invoke }) {
   if (!indexed.ok) return indexed;
   const { links, ...answer } = indexed.value;
   const linesOf = workingTreeLines(repoRoot);
-  const asked = await askLanguageServer({ target: answer.target, opened: filesToOpen(answer.target, links, repoRoot), repoRoot, linesOf, invoke });
+  const asked = await askLanguageServer({ target: answer.target, links, repoRoot, linesOf, invoke });
   const confirmed = mergeCallers(answer.callers.map((caller) => collectedCaller(caller, linesOf)), callersAt(asked.calls, { target: answer.target, repoRoot, head, linesOf }));
   // A link is settled when its line was answered as any use, or when its function is already named as a caller.
   const checked = new Set(asked.references.map(({ path, range }) => `${path}:${range?.start.line}`));
@@ -58,16 +56,20 @@ export async function readCallers({ repoRoot, request, head, invoke }) {
 }
 
 /** What the language server says uses the target: every use, and those that are calls. `problem` says why it could not. */
-async function askLanguageServer({ target, opened, repoRoot, linesOf, invoke }) {
+async function askLanguageServer({ target, links, repoRoot, linesOf, invoke }) {
   const without = (problem) => ({ references: [], calls: [], answered: false, problem });
   const position = positionOf(target, linesOf);
   if (!position) return without('the declaration is not at its indexed line in the working tree');
   const deadline = Date.now() + READY_WAIT_MS;
-  const ask = () => readLive({ call: 'references', args: { file: target.path, ...position, limit: LIVE_BOUNDS.limit.max }, repoRoot, guardPath: guardRepositoryFile,
-    invoke: (request) => invoke({ ...request, warmupFiles: opened, waitForReadyMs: Math.max(0, deadline - Date.now()) }) });
-  let answer = await ask();
-  // A server that has just started answers "nothing", or a part, before it has read the project. So ask once more.
-  if (answer.ok && (answer.value.references.length === 0 || isLoading(answer.value))) answer = await ask();
+  const ask = (files) => readLive({ call: 'references', args: { file: target.path, ...position, limit: LIVE_BOUNDS.limit.max }, repoRoot, guardPath: guardRepositoryFile,
+    invoke: (request) => invoke({ ...request, warmupFiles: files, waitForReadyMs: Math.max(0, deadline - Date.now()) }) });
+  let answer = await ask([target.path]);
+  if (answer.ok) {
+    const { references } = answer.value;
+    const unread = filesWorthOpening({ target, links, references, repoRoot });
+    // A server that has just started answers "nothing", or a part, before it has read the project. So ask once more.
+    if (unread.length > 0 || references.length === 0 || isLoading(answer.value)) answer = await ask([target.path, ...unread]);
+  }
   if (answer.reasonCode === 'language_unsupported') return without(`no language server reads ${extname(target.path)} files here`);
   if (!answer.ok) return without(answer.problem);
   const { references, evidence } = answer.value;
@@ -81,9 +83,16 @@ async function askLanguageServer({ target, opened, repoRoot, linesOf, invoke }) 
 /** Still at work, as opposed to a server that never says whether it is done, as TypeScript's does without a tsconfig.json. */
 const isLoading = ({ evidence, freshness }) => evidence.ready === false && freshness !== 'unknown';
 
-function filesToOpen(target, links, repoRoot) {
-  const leads = [...links].sort((a, b) => Number(b.imports) - Number(a.imports)).map(({ path }) => path);
-  return [...new Set([target.path, ...leads])].slice(0, FILES_OPENED).filter((file) => guardRepositoryFile({ repoRoot, file }).ok);
+/**
+ * Files that import the target and hold a link, and in which the server named no use. A TypeScript server without a tsconfig.json knows
+ * only the files it has opened, and with one it knows only that project's. clangd has an index of its own and builds a
+ * syntax tree for every open file, so a C++ question opens nothing extra.
+ */
+function filesWorthOpening({ target, links, references, repoRoot }) {
+  if (inferLanguage(target.path) !== 'typescript') return [];
+  const read = new Set([target.path, ...references.map(({ path }) => path)]);
+  const importing = new Set(links.filter(({ path, imports }) => imports && !read.has(path)).map(({ path }) => path));
+  return [...importing].filter((file) => guardRepositoryFile({ repoRoot, file }).ok).slice(0, FILES_OPENED);
 }
 
 /** Where the target's name is written, 1-based, searched from its indexed line because decorators can come first. */

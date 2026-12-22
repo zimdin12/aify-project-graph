@@ -26,6 +26,8 @@ const FILES = {
   'src/text.js': "export function words(s) {\n  return s.split(' ');\n}\n",
   'src/more.js': "export function rows(s) {\n  return s.split(',');\n}\n",
   'src/aaa.js': "export function aaa(s) {\n  return s.split('-');\n}\n",
+  'src/gear.h': 'inline int turn(int a) { return a; }\n',
+  'src/use.cpp': '#include "gear.h"\nint go() { return turn(2); }\n',
   'src/twins.js': 'export class Left { run() {} }\nexport class Right { run() {} }\n',
 };
 /** A reference as the live handler returns it: `length` characters from `col`, 1-based. */
@@ -114,10 +116,20 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     for (const { value } of [named, nothing]) expect(value.checkedBy.problem).not.toMatch(/ask again/u);
   });
 
-  it('opens the files that may hold a call, those importing the target first, and none outside the repository', async () => {
-    const { asked } = await ask({ symbol: 'split' }, serverSays(REAL));
-    expect(asked[0].warmupFiles.slice(0, 3).sort()).toEqual(['src/both.js', 'src/real.js', 'src/router.js']);
-    expect([...asked[0].warmupFiles].sort()).toEqual(['src/aaa.js', 'src/both.js', 'src/more.js', 'src/real.js', 'src/router.js', 'src/text.js']);
+  it('★★★ opens only files that import the target and hold a call the server did not name', async () => {
+    const settled = await ask({ symbol: 'split' }, serverSays(REAL));
+    expect(settled.asked.map(({ warmupFiles }) => warmupFiles), 'every such file was named, so it is asked once').toEqual([['src/router.js']]);
+    const own = REAL.filter(({ file }) => file === 'src/real.js');
+    const partial = await ask({ symbol: 'split' }, serverSays(own), serverSays(REAL));
+    expect(partial.asked.map(({ warmupFiles }) => warmupFiles)).toEqual([['src/router.js'], ['src/router.js', 'src/both.js']]);
+    expect(partial.value.matched).toBe(2);
+  });
+
+  it('★★★ a C++ question opens only its own file', async () => {
+    const { value, asked } = await ask({ symbol: 'turn' }, serverSays([], { ready: false, cause: 'cold_index' }, 'unknown'));
+    expect(value.sameName.links, 'CONTROL: the index has a call from a file that includes it').toEqual([{ path: 'src/use.cpp', line: 2, text: 'int go() { return turn(2); }' }]);
+    expect(asked.length).toBeGreaterThan(0);
+    for (const { warmupFiles } of asked) expect(warmupFiles).toEqual(['src/gear.h']);
   });
 
   it('a ready server that finds no use is believed, and asked twice first', async () => {

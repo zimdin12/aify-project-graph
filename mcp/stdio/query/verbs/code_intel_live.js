@@ -589,6 +589,22 @@ export async function openIfNeeded(session, file) {
   return uri;
 }
 
+/**
+ * Close every open file but `files`. A server answers from its own copy of an open file, so a file left open from an
+ * earlier question gives old lines once somebody edits it, and a session that lives for days would keep collecting them.
+ * Called after `files` are opened, never before: a TypeScript server drops a project none of whose files is open.
+ */
+async function closeOtherFiles(session, files) {
+  const named = new Set(files.map((file) => pathToFileURL(path.isAbsolute(file) ? file : path.join(session.projectRoot, file)).toString()));
+  for (const uri of [...session.openedUris]) {
+    if (named.has(uri)) continue;
+    await session.client.didClose(uri);
+    session.openedUris.delete(uri);
+    session.openDocState?.delete(uri);
+    session.docSyncFailures?.delete(uri);
+  }
+}
+
 // Plan #14 Step B: bounded auto-prewarm for cold navigation sessions.
 // Only fires when the session is cold (no workspace files opened yet)
 // AND the caller didn't pass an explicit warmupFiles[] list. Honors
@@ -847,7 +863,7 @@ export async function codeIntelDiagnostics({ repoRoot, language, files = [], dia
  *  Cross-file refs require clangd to have indexed candidate callers. Pass
  *  `warmupFiles[]` (e.g. ['src/foo.cpp', 'src/bar.cpp', 'src/foo.h']) when
  *  background-index is disabled and you need clangd to consider those files. */
-export async function codeIntelReferences({ repoRoot, language, file, line, col, warmupFiles = [], warmupMs, prewarmCap, waitForReadyMs = 0, spawn, acceptEvidenceContractVersion }) {
+export async function codeIntelReferences({ repoRoot, language, file, line, col, warmupFiles = [], onlyNamedOpen = false, warmupMs, prewarmCap, waitForReadyMs = 0, spawn, acceptEvidenceContractVersion }) {
   const startedAt = Date.now();
   if (!repoRoot || !file || !line) return errorResponse('invalid_request', 'repoRoot, file and line are all required — pass file (repo-relative) and line (1-based)');
   // ⛔ NEGOTIATE BEFORE DOING ANY WORK, AND REFUSE RATHER THAN BEST-EFFORT. A client that asks for
@@ -872,6 +888,7 @@ export async function codeIntelReferences({ repoRoot, language, file, line, col,
   const callerProvided = Array.isArray(warmupFiles) ? warmupFiles.filter(f => f && f !== file) : [];
   const batch = [file, ...callerProvided, ...prewarm.addedFiles.filter(f => f !== file && !callerProvided.includes(f))];
   await batchWarmup(session, batch, warmupMs);
+  if (onlyNamedOpen) await closeOtherFiles(session, batch);
   const freshness = await awaitFreshness(session, waitForReadyMs);
 
   const uri = await openIfNeeded(session, file);
@@ -1130,7 +1147,7 @@ export async function codeIntelReferences({ repoRoot, language, file, line, col,
 }
 
 /** Definitions for a symbol at a position. Pass warmupFiles[] for cross-TU resolution. */
-export async function codeIntelDefinitions({ repoRoot, language, file, line, col, warmupFiles = [], warmupMs, prewarmCap, waitForReadyMs = 0, spawn }) {
+export async function codeIntelDefinitions({ repoRoot, language, file, line, col, warmupFiles = [], onlyNamedOpen = false, warmupMs, prewarmCap, waitForReadyMs = 0, spawn }) {
   const startedAt = Date.now();
   if (!repoRoot || !file || !line) return errorResponse('invalid_request', 'repoRoot, file and line are all required — pass file (repo-relative) and line (1-based)');
   const lang = liveLanguageFor({ language, file });
@@ -1142,6 +1159,7 @@ export async function codeIntelDefinitions({ repoRoot, language, file, line, col
   const callerProvided = Array.isArray(warmupFiles) ? warmupFiles.filter(f => f && f !== file) : [];
   const batch = [file, ...callerProvided, ...prewarm.addedFiles.filter(f => f !== file && !callerProvided.includes(f))];
   await batchWarmup(session, batch, warmupMs);
+  if (onlyNamedOpen) await closeOtherFiles(session, batch);
   const freshness = await awaitFreshness(session, waitForReadyMs);
   const uri = await openIfNeeded(session, file);
   const pos = { line: line - 1, character: (col || 1) - 1 };
@@ -1182,6 +1200,7 @@ export async function codeIntelHover({ repoRoot, language, file, line, col, warm
   const callerProvided = Array.isArray(warmupFiles) ? warmupFiles.filter(f => f && f !== file) : [];
   const batch = [file, ...callerProvided, ...prewarm.addedFiles.filter(f => f !== file && !callerProvided.includes(f))];
   await batchWarmup(session, batch, warmupMs);
+  if (onlyNamedOpen) await closeOtherFiles(session, batch);
   const freshness = await awaitFreshness(session, waitForReadyMs);
   const uri = await openIfNeeded(session, file);
   const pos = { line: line - 1, character: (col || 1) - 1 };
