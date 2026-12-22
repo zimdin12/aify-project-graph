@@ -113,7 +113,9 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     expect(named.value).toMatchObject({ matched: 2, checkedBy: { languageServer: true, problem: expect.stringMatching(/does not say.*may be missing/u) } });
     const nothing = await ask({ symbol: 'split' }, serverSays([], silent, 'unknown'));
     expect(nothing.value).toMatchObject({ matched: 0, checkedBy: { languageServer: false, problem: expect.stringMatching(/does not say.*found no use/u) } });
-    for (const { value } of [named, nothing]) expect(value.checkedBy.problem).not.toMatch(/ask again/u);
+    for (const { value } of [named, nothing]) {
+      expectAbsentWithLiveMatcher(/ask again/u, { forbidden: 'still reading the project; ask again', allowed: 'does not say whether it read' }, value.checkedBy.problem, 'advice that would not help');
+    }
   });
 
   it('★★★ opens only files that import the target and hold a call the server did not name', async () => {
