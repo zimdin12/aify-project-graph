@@ -1200,7 +1200,6 @@ export async function codeIntelHover({ repoRoot, language, file, line, col, warm
   const callerProvided = Array.isArray(warmupFiles) ? warmupFiles.filter(f => f && f !== file) : [];
   const batch = [file, ...callerProvided, ...prewarm.addedFiles.filter(f => f !== file && !callerProvided.includes(f))];
   await batchWarmup(session, batch, warmupMs);
-  if (onlyNamedOpen) await closeOtherFiles(session, batch);
   const freshness = await awaitFreshness(session, waitForReadyMs);
   const uri = await openIfNeeded(session, file);
   const pos = { line: line - 1, character: (col || 1) - 1 };
