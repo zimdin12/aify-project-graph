@@ -99,7 +99,7 @@ describe('P1-6 cosmetic-vs-structural change classification', () => {
 
     // Body-only change: same signature, same calls, only the literal differs.
     await writeFile(join(repoRoot, 'src', 'run.py'),
-      'from helper import helper\n\ndef run():\n    helper()  # tweaked comment\n    return 42\n');
+      'from helper import helper\n\ndef run():\n    helper()  # tweaked comment\n');
     markDirty('src/run.py');
 
     const result = await ensureFresh({ repoRoot });
@@ -110,6 +110,19 @@ describe('P1-6 cosmetic-vs-structural change classification', () => {
     const after = withDb(repoRoot, snapshot);
     expect(after.nodes).toEqual(before.nodes);
     expect(after.edges).toEqual(before.edges);
+  });
+
+  // Lookups answer with these lines. On one project 14 of 40 commits only moved declarations, 394 of them.
+  it.each([
+    ['a comment above it', '# why\nfrom helper import helper\n\ndef run():\n    helper()\n', [4, 5]],
+    ['a longer body', 'from helper import helper\n\ndef run():\n    helper()\n    return 42\n', [3, 5]],
+  ])('reads a file again when %s moves a declaration', async (_, source, lines) => {
+    const ensureFresh = await seed();
+    await writeFile(join(repoRoot, 'src', 'run.py'), source);
+    markDirty('src/run.py');
+    expect((await ensureFresh({ repoRoot })).processedFiles).toContain('src/run.py');
+    const [run] = withDb(repoRoot, (db) => db.all("SELECT start_line, end_line FROM nodes WHERE label = 'run' AND type = 'Function'"));
+    expect([run.start_line, run.end_line]).toEqual(lines);
   });
 
   it('classifies a SIGNATURE change as STRUCTURAL and re-extracts the new shape', async () => {

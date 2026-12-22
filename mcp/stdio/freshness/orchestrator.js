@@ -1327,7 +1327,8 @@ async function classifyChangedFile({ db, repoRoot, relPath, storedFp }) {
 
   // The file must already be in the graph for a cosmetic skip to preserve
   // anything; if it isn't (somehow), re-extract it.
-  const priorFile = getNodesByFile(db, relPath).find(node => node.type === 'File');
+  const priorNodes = getNodesByFile(db, relPath);
+  const priorFile = priorNodes.find(node => node.type === 'File');
   if (!priorFile) return 'structural';
 
   let fileStat;
@@ -1356,8 +1357,13 @@ async function classifyChangedFile({ db, repoRoot, relPath, storedFp }) {
   // the public stamp fingerprint, but never carry parse evidence across that transition.
   const currentFile = extracted.nodes.find(node => node.type === 'File');
   if (currentFile?.extra?.parseComplete !== JSON.parse(priorFile.extra ?? '{}')?.parseComplete) return 'structural';
-  const freshFp = fileStructuralFingerprint(extracted);
-  return freshFp === storedFp ? 'cosmetic' : 'structural';
+  if (fileStructuralFingerprint(extracted) !== storedFp) return 'structural';
+  // The fingerprint leaves lines out, but answers give them: an edit that only moves declarations must still be read.
+  // Stored nodes may hold more, such as a framework plugin's routes, so only the extracted ones are looked up.
+  const placed = ({ type, label, start_line: start, end_line: end }) => `${start}-${end} ${type} ${label}`;
+  const prior = new Set(priorNodes.map(placed));
+  const declarations = extracted.nodes.filter(({ type }) => type !== 'File' && type !== 'Module');
+  return declarations.every((node) => prior.has(placed(node))) ? 'cosmetic' : 'structural';
 }
 
 // ⛔⛔ THE EXPANSION MUST BE DELETION-CLOSED, NOT ONE LEVEL DEEP.
