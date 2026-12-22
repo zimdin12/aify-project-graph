@@ -11,6 +11,7 @@ import java from './java.js';
 import glsl from './glsl.js';
 import css from './css.js';
 import gdscript from './gdscript.js';
+import component from './component.js';
 
 export const LANGUAGE_CONFIGS = [
   python,
@@ -26,6 +27,7 @@ export const LANGUAGE_CONFIGS = [
   glsl,
   css,
   gdscript,
+  component,
 ];
 
 function findLanguageConfig(filePath) {

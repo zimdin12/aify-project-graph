@@ -16,7 +16,7 @@ const words = (text) => text.trim().split(/\s+/u);
 /** What the registry's languages are called. Which extensions they have is the registry's to say. */
 const REGISTERED = Object.freeze({
   typescript: 'TypeScript', javascript: 'JavaScript', python: 'Python', c: 'C/C++', cpp: 'C/C++', php: 'PHP', go: 'Go',
-  rust: 'Rust', ruby: 'Ruby', java: 'Java', kotlin: 'Kotlin', css: 'CSS', glsl: 'GLSL', gdscript: 'GDScript',
+  rust: 'Rust', ruby: 'Ruby', java: 'Java', kotlin: 'Kotlin', css: 'CSS', glsl: 'GLSL', gdscript: 'GDScript', svelte: 'Svelte', astro: 'Astro',
 });
 
 /** Code the registry has no row for, by name. */
@@ -24,9 +24,7 @@ const UNREGISTERED = Object.freeze({
   Kotlin: '.kts',
   HLSL: '.hlsl .hlsli .cginc',
   'Godot shaders': '.gdshader .gdshaderinc',
-  Svelte: '.svelte',
   Vue: '.vue',
-  Astro: '.astro',
   'C#': '.cs .razor .cshtml .csx',
   'F#': '.fs .fsx .fsi',
   'Visual Basic': '.vb',
@@ -99,12 +97,12 @@ function endingsOf(path) {
 
 const NAME_OF = new Map([...LANGUAGE_NAMES].flatMap(([name, extensions]) => extensions.map((ext) => [ext, name])));
 const ROW_OF = new Map(EXTENSION_ROWS.map((row) => [row.ext, row]));
-const EXTRACTS_CALLS = new Set(LANGUAGE_CONFIGS.filter(({ refs }) => refs?.calls?.length > 0).map(({ language }) => language));
+const EXTRACTS_CALLS = new Set(LANGUAGE_CONFIGS.filter(({ refs }) => refs?.calls?.length > 0).flatMap(({ extensions }) => extensions));
 
 /** What works for one extension when its language server, if it has one, is there. */
 function readsOf(ext) {
   const { treeSitter = null, lsp = null } = ROW_OF.get(ext) ?? {};
-  const callers = treeSitter === null ? 'none' : lsp !== null ? 'checked' : EXTRACTS_CALLS.has(treeSitter) ? 'by_name' : 'none';
+  const callers = treeSitter === null ? 'none' : lsp !== null ? 'checked' : EXTRACTS_CALLS.has(ext) ? 'by_name' : 'none';
   return { uses: ruleFor(ext) !== null, find: treeSitter !== null, callers };
 }
 

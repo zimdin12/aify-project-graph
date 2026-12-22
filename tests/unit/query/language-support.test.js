@@ -25,10 +25,10 @@ const FILES = {
   'a.go': 'package main\nfunc alpha() int { return 1 }\nfunc beta() int { return alpha() }\n',
   'a.rs': 'fn alpha() -> i32 { 1 }\nfn beta() -> i32 { alpha() }\n', 'a.rb': 'def alpha\n  1\nend\ndef beta\n  alpha()\nend\n',
   'a.java': 'class A { int alpha() { return 1; }\n int beta() { return alpha(); } }\n', 'a.css': '.alpha { color: red; }\n', 'a.glsl': 'float alpha() { return 1.0; }\nfloat beta() { return alpha(); }\n',
-  'a.svelte': '<script>function alpha() {}</script>\n', 'a.gd': 'func alpha():\n\treturn 1\nfunc beta():\n\treturn alpha()\n', 'a.astro': '---\nfunction alpha() {}\n---\n',
+  'a.svelte': '<script>function alpha() {}\nfunction beta() { alpha(); }</script>\n', 'a.gd': 'func alpha():\n\treturn 1\nfunc beta():\n\treturn alpha()\n', 'a.astro': '---\nfunction alpha() {}\nfunction beta() { alpha(); }\n---\n',
   'a.sh': 'alpha() { echo 1; }\n', 'a.cs': 'class A { int alpha() { return 1; } }\n', 'a.pyi': 'def alpha() -> int: ...\n',
 };
-const NOT_READ = ['Astro', 'C#', 'Python (.pyi)', 'Shell'];
+const NOT_READ = ['C#', 'Python (.pyi)', 'Shell'];
 
 let root;
 let head;
@@ -141,14 +141,14 @@ describe('the names', () => {
   });
 
   it('a partly read language is told what works and what does not', () => {
-    expect(supportLine(supportOf('a.svelte'))).toBe('Svelte: partly read. Works: using files. Missing: declarations, callers; search the text for those. Better support for Svelte could be added.');
+    expect(supportLine(supportOf('a.gd'))).toBe('GDScript: partly read. Works: using files, declarations. Missing: callers; search the text for those. Better support for GDScript could be added.');
     expect(supportLine(supportOf('a.php'))).toBe('PHP: partly read. Works: using files, declarations, callers. Callers are found by name only, not checked. Better support for PHP could be added.');
   });
 });
 
 describe('building a graph', () => {
-  const line = 'Not read: Astro (1 file), C# (1 file), Python (.pyi) (1 file), Shell (1 file); search their text. Read in part: CSS (1 file), '
-    + 'GDScript (1 file), GLSL (1 file), Go (1 file), Java (1 file), PHP (1 file), Ruby (1 file), Rust (1 file), 1 more. Support could be added.';
+  const line = 'Not read: C# (1 file), Python (.pyi) (1 file), Shell (1 file); search their text. Read in part: Astro (1 file), '
+    + 'CSS (1 file), GDScript (1 file), GLSL (1 file), Go (1 file), Java (1 file), PHP (1 file), Ruby (1 file), 2 more. Support could be added.';
   it('ends with one line that names the languages not read, and those read in part', () => { expect(unreadLanguagesNotice(root)).toBe(line); });
   it('says so when the commit cannot be read', () => { expect(unreadLanguagesNotice(join(root, 'absent'))).toMatch(/^Languages not checked/u); });
   it('reaches the reader of graph_index, of apg index and of the hook log', async () => {

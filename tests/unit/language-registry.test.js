@@ -23,12 +23,14 @@ describe('the language registry owns extension membership', () => {
     expect(readme).toContain('If you need it, tell the operator or file an issue in [zimdin12/aify-project-graph]');
   });
 
+  const nameOf = (config) => config.treeSitter ?? config.language;
+
   it('★★★ every tree-sitter config extracts exactly the extensions the registry gives it', () => {
     for (const config of LANGUAGE_CONFIGS) {
-      expect([...config.extensions].sort(), config.language).toEqual([...treeSitterExtensions(config.language)].sort());
+      expect([...config.extensions].sort(), nameOf(config)).toEqual([...treeSitterExtensions(nameOf(config))].sort());
     }
     // and no registry row names a tree-sitter language that has no config
-    const configured = new Set(LANGUAGE_CONFIGS.map((c) => c.language));
+    const configured = new Set(LANGUAGE_CONFIGS.map(nameOf));
     expect(EXTENSION_ROWS.filter((r) => r.treeSitter && !configured.has(r.treeSitter))).toEqual([]);
   });
 

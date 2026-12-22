@@ -59,10 +59,10 @@ beforeEach(async () => {
   git(repo, 'init', '-q'); git(repo, 'config', 'user.email', 't@t'); git(repo, 'config', 'user.name', 't');
   git(repo, 'config', 'core.autocrlf', 'false');
   write('.gitignore', '.aify-graph/\n');
-  write('src/a.js', "import logo from './logo.svelte';\nexport function a() { return missing(logo); }\n");
+  write('src/a.js', "import logo from './logo.vue';\nexport function a() { return missing(logo); }\n");
   write('game/player.lua', 'function hit() end\n');
   write('only/here.lua', 'function alone() end\n');
-  write('README.md', '# Repo\n\nSee `game/player.lua`, `src/logo.svelte` and `src/a.js`.\n');
+  write('README.md', '# Repo\n\nSee `game/player.lua`, `src/logo.vue` and `src/a.js`.\n');
   commit();
   await ensureFresh({ repoRoot: repo });
   existenceChecks.clear();
@@ -72,7 +72,7 @@ afterEach(() => { try { rmSync(base, { recursive: true, force: true }); } catch 
 describe('a commit that cannot change the graph is skipped', () => {
   it.each([
     ['edits a file nothing reads', () => write('game/player.lua', 'function hit() return 1 end\n')],
-    ['adds one to a folder the graph has, even one that code and a document name', () => write('src/logo.svelte', '<b/>\n')],
+    ['adds one to a folder the graph has, even one that code and a document name', () => write('src/logo.vue', '<b/>\n')],
     ['adds one at the top level', () => write('icon.lua', 'x\n')],
   ])('★★★ %s', async (_, change) => {
     change(); commit();

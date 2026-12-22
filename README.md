@@ -488,6 +488,7 @@ never measured.
 | C++ (tree-sitter alone; clangd adds compiler-verified edges, see Code-Intel) | out-of-class definitions contained by their class; in-class constructor and destructor declarations; a call through `->` or `.` to a method declared in its class and defined out of it binds to the definition, and its callers answer from the declaration too; a base class still binds to the class when its constructors share its name; inheritance; virtual overrides; qualified static calls; free and template function calls; `#include`; a call that two classes' same-named methods could answer, or whose candidates are only declarations, binds to none | constructor calls and `new`; base-class initializers; template specialisations (`Foo<int>::bar`); a call through a base reference stays unresolved rather than guessed |
 | Rust (tree-sitter alone; no language server, see #22) | one node per struct, enum and trait; methods in an `impl` contained by their type, also when the `impl` is in another file (bound by the type's name); a trait's required and default methods contained by the trait; `impl Trait for Type`, plain and generic, as IMPLEMENTS; `Type::f()` calls, also through a `use … as` alias, `Self::` and a module path; a free function called through a re-exporting module; `use` items and `mod` files, as `name.rs` or `name/mod.rs`; a method call that several impls could answer binds to none | calls inside macros (`println!`, `vec!`); IMPLEMENTS for an `impl` in a different file from its type (its methods still bind); a blanket `impl<T> Trait for T`, whose methods stay functions of their file with no owner; `extern` function declarations |
 | GDScript (Godot 4) | functions, inner classes with their methods, `class_name`, and enums, signals and constants of a script or class. On one game of 913 scripts every function, class, signal, constant and enum the text declares was found, 15,753 in all; 70 scripts have a spot the grammar cannot read, and lost nothing by it | calls, `extends`, member variables; which files use a script is answered from the text |
+| Svelte, Astro | the script parts, as TypeScript: functions, types, imports and calls, on their own lines. Measured on a site with 26 Astro files (33 declarations) and an interface with 34 Svelte files (40): every one the text shows was found | the markup, so a call made only there has no caller; what a page is used for by its place in the folder |
 | Python, TypeScript, C | one function, one call to a helper, one import, per tiny fixture | everything else is unmeasured |
 | JavaScript, Go, Ruby, Java, GLSL, CSS | unmeasured | a probe for #15 found Go method receivers, Java constructors, `new` and records, and Ruby modules, `def self.` and superclasses not extracted |
 
@@ -500,7 +501,7 @@ These gaps come from [the language registry](mcp/stdio/language-registry.js). Th
 against its current rows, so changes cannot silently leave a stale support list here.
 
 <!-- registry-support:start -->
-- No live code-intel backend: `css`, `gdscript`, `glsl`, `go`, `java`, `kotlin`, `php`, `ruby`, `rust`.
+- No live code-intel backend: `astro`, `css`, `gdscript`, `glsl`, `go`, `java`, `kotlin`, `php`, `ruby`, `rust`, `svelte`.
 - No static symbol extraction for these registered extensions: `.c++`, `.cp`, `.h++`, `.inc`, `.inl`, `.ipp`, `.kt`, `.pyi`.
 <!-- registry-support:end -->
 

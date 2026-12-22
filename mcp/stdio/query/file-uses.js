@@ -35,7 +35,7 @@ const judged = (lines, read) => lines.flatMap((line) => {
 
 // ── JavaScript and TypeScript: a quoted relative path, resolved as the module system resolves it.
 
-const JS_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '.svelte', '.vue'];
+const JS_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '.svelte', '.vue', '.astro'];
 const TS_FOR_JS = { '.js': ['.ts', '.tsx'], '.jsx': ['.tsx'], '.mjs': ['.mts'], '.cjs': ['.cts'] };
 
 function resolveModule(from, specifier, paths) {
@@ -200,7 +200,8 @@ function pythonUses({ file, paths, grep }) {
 
 const RULES = [
   { language: 'javascript', extensions: JS_EXTENSIONS, find: javascriptUses,
-    cannotSee: ['imports through a package name or a path alias', 'a file name put together while the program runs'] },
+    cannotSee: ['imports through a package name or a path alias', 'a file name put together while the program runs',
+      'pages a web framework serves by their place'] },
   { language: 'c', extensions: [...HEADERS, ...C_SOURCES, ...SHADERS], find: includeUses,
     cannotSee: ['files that reach it through another header', 'a declaration written out instead of included'] },
   { language: 'php', extensions: ['.php'], find: phpUses,

@@ -9,7 +9,8 @@
 //
 // Columns:
 //   language    what the file is written in; framework plugins scan by this
-//   treeSitter  the ingest/languages config that extracts symbols from the file, or null (not indexed)
+//   treeSitter  the ingest/languages config that extracts symbols from the file, or null (not indexed); 'component' reads
+//               the script parts of a Svelte or Astro file with the TypeScript grammar
 //   lsp         the language server family a live query or collection uses, or null (none)
 //   cppRole     'source' (a translation unit), 'header', 'inline' (included implementation), or null
 //
@@ -49,6 +50,8 @@ const ROWS = Object.freeze([
   ['.kt',     'kotlin',     null,         null,         null], // scanned by the Spring plugin for annotations only
   ['.css',    'css',        'css',        null,         null],
   ['.gd',     'gdscript',   'gdscript',   null,         null],
+  ['.svelte', 'svelte',     'component',  null,         null],
+  ['.astro',  'astro',      'component',  null,         null],
   ...['.glsl', '.vert', '.frag', '.geom', '.tesc', '.tese', '.comp', '.mesh', '.task',
     '.rgen', '.rmiss', '.rchit', '.rahit', '.rint', '.rcall'].map((ext) => [ext, 'glsl', 'glsl', null, null]),
 ].map(([ext, language, treeSitter, lsp, cppRole]) => Object.freeze({ ext, language, treeSitter, lsp, cppRole })));
