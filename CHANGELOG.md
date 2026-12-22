@@ -9,12 +9,22 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ### Added
 
+- **`uses`: which files use one file**, a new call for the dashboard. It reads the text of the commit, so it needs no
+  index and is never behind. It covers JavaScript and TypeScript, C and C++, PHP, Godot and Python, gives the line for up
+  to 50 files, counts product and test files apart, and always says what it cannot see. On one TypeScript project the
+  index named 289 using files for a 40-file sample and text named 78; all ten of the extra ones that were read were wrong.
 - **A callers question from the dashboard says when the name is in files the graph does not read.** On a project written
   mostly in a language with no extractor here, a real function looked the same as an invented one. The refusal now names
   those files by extension, with one place to look.
 
 ### Changed
 
+- **`callers` names only calls a language server confirmed.** The index ties a call on an object it cannot type to any
+  project function of the same name, and served that as a caller at confidence 0.9: a function called `split` had 360
+  callers in 301 files, and has one. Calls that only share the name are now in `sameName`, marked as not checked, and
+  `checkedBy` says when no language server answered, so an empty list is never mistaken for zero callers. `confidence` is
+  always null. The first question to a cold server takes about 12 s, later ones under a second. `impact` still follows
+  name-only links and should not be relied on yet.
 - **A refresh costs about a third of what it did, and a commit that cannot change the graph is skipped.** On a repository
   of 2,900 files and 32,000 unresolved references, one edited document went from 13-15 s to 4.6-5.4 s, with the same
   graph apart from the restored links below. A commit touching only files the index does not read went from 17-18 s to 2-4 s. The time was going on asking the
