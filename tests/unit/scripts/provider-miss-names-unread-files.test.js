@@ -2,9 +2,9 @@
 //
 // On a project written mostly in GDScript, which has no extractor here, the answer for a real function and for an
 // invented one were the same, and an agent read both as "it does not exist".
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
 import { occurrencesInUnreadFiles, unreadFilesNote } from '../../../mcp/stdio/query/unread-files.js';
@@ -13,6 +13,7 @@ import { exec } from '../../helpers/run-async.js';
 
 let root;
 let head;
+let clubBlob;
 const git = async (...args) => (await exec('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { encoding: 'utf8' })).trim();
 const callers = (symbol) => readIndexedCallers({ repoRoot: root, head, request: { symbol, file: null, qualified: true, limit: 10 } });
 
@@ -28,6 +29,7 @@ beforeAll(async () => {
   await git('add', '--all');
   await git('commit', '-qm', 'one');
   head = await git('rev-parse', 'HEAD');
+  clubBlob = await git('rev-parse', 'HEAD:game/club.gd');
   await ensureFresh({ repoRoot: root });
 }, 120_000);
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
@@ -40,7 +42,7 @@ it('the refusal names the unread files that hold the name, and nothing for an in
 });
 
 it('CONTROL: a name the graph has is answered as before', () => {
-  expect(callers('keeper')).toMatchObject({ ok: true, value: { matched: 1 } });
+  expect(callers('keeper')).toMatchObject({ ok: true, value: { links: [{ name: 'user', path: 'tool.js', line: 2 }] } });
 });
 
 it('a mention in a document is not reported: documents are read, and a mention there is not code', () => {
@@ -61,4 +63,11 @@ it('it answers for the commit, not for what is lying in the folder', () => {
 it('a search that could not run is null, not an empty result', () => {
   expect(occurrencesInUnreadFiles(root, 'launch_ball', '0'.repeat(40))).toBeNull();
   expect(occurrencesInUnreadFiles(root, 'invented_name', head)).toEqual([]);
+  // Git also ends as if nothing matched when it could not read one of the files.
+  const broken = join(root, '..', `${basename(root)}-broken`);
+  cpSync(root, broken, { recursive: true });
+  try {
+    rmSync(join(broken, '.git', 'objects', clubBlob.slice(0, 2), clubBlob.slice(2)), { force: true });
+    expect(occurrencesInUnreadFiles(broken, 'invented_name', head)).toBeNull();
+  } finally { rmSync(broken, { recursive: true, force: true }); }
 });

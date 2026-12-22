@@ -6,16 +6,15 @@
 //
 // Which files those are is computed, not listed: every text file in the commit, minus what the language registry and
 // the file sweep cover. A language that gains an extractor leaves this note by itself.
-import { execFileSync } from 'node:child_process';
 import { extname } from 'node:path';
 import { EXTENSION_ROWS } from '../language-registry.js';
+import { openCommit } from './commit-text.js';
 import { sweepFileKind } from '../ingest/sweep.js';
 
 const INDEXED = new Set(EXTENSION_ROWS.filter((row) => row.treeSitter).map((row) => row.ext));
 const isRead = (path) => INDEXED.has(extname(path).toLowerCase()) || sweepFileKind(path) !== null;
 const kindOf = (path) => extname(path).toLowerCase() || 'extensionless';
 
-const TIMEOUT_MS = 5_000;
 const KINDS_SHOWN = 3;
 
 function countByKind(paths) {
@@ -29,20 +28,12 @@ function countByKind(paths) {
  * the search could not be made (a commit git cannot read, a timeout), which is not the same as finding nothing.
  */
 export function occurrencesInUnreadFiles(repoRoot, name, commit) {
-  let out;
   try {
-    out = execFileSync('git', ['-C', repoRoot, 'grep', '-I', '-n', '-z', '-w', '-F', '--max-count=1', '-e', name, commit, '--', '.'],
-      { encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
-  } catch (error) {
-    return error.status === 1 ? [] : null; // git's own exit for "no line matched"
+    return openCommit(repoRoot, commit).grep([name], ['.'], '-w', '--max-count=1')
+      .filter(({ path }) => !isRead(path)).map(({ path, line }) => ({ path, line }));
+  } catch {
+    return null;
   }
-  const hits = [];
-  // `commit:path NUL line NUL text LF`
-  for (const [, path, line] of out.matchAll(/([^\0\n]+)\0(\d+)\0[^\n]*(?:\n|$)/gu)) {
-    const file = path.slice(commit.length + 1);
-    if (!isRead(file)) hits.push({ path: file, line: Number(line) });
-  }
-  return hits;
 }
 
 /** The sentence a miss for `symbol` adds, starting with a space, or '' when there is nothing to add. */

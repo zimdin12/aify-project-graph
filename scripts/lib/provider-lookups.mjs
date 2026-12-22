@@ -77,6 +77,12 @@ function findDeclarations(db, request) {
     withheld: { outsideRepository: withheld }, truncated: matched > rows.length, searchedTypes: [...SEARCH_TYPES] } };
 }
 
+/** The first edge of each calling function, in the order given. */
+function firstPerCaller(edges) {
+  const seen = new Set();
+  return edges.filter(({ from_id: from }) => !seen.has(from) && seen.add(from));
+}
+
 function findIndexedCallers(db, request) {
   // The window count establishes ambiguity even when the requested candidate page has only one row.
   const { rows: targets, withheld: withheldTargets } = declarations(db, request, request.limit);
@@ -96,17 +102,20 @@ function findIndexedCallers(db, request) {
     AND e.relation IN (${EXECUTION_FAMILY.map((r) => `'${r}'`).join(',')})`;
   const withheldCallers = db.get(`SELECT count(*) AS n FROM (SELECT DISTINCT e.from_id, e.relation FROM edges e
     JOIN nodes n ON n.id = e.from_id WHERE ${where} AND NOT provider_repo_relative(n.file_path))`, ids).n;
-  const edges = db.all(`SELECT e.from_id, e.relation, e.provenance, e.source_line, n.file_path AS __file, n.start_line AS __line, n.label AS __label
+  const edges = db.all(`SELECT e.from_id, e.relation, e.provenance, e.source_file, e.source_line, n.file_path AS __file, n.start_line AS __line, n.label AS __label
     FROM edges e JOIN nodes n ON n.id = e.from_id WHERE ${where} AND provider_repo_relative(n.file_path)
     ORDER BY __label, __file, __line, e.from_id, e.source_line`, ids);
   const to = nodeEntry(view, target);
-  const compiled = new Map(edges.filter((e) => e.provenance === 'LSP_VERIFIED').map((e) => [e.from_id, e]));
+  const compiled = firstPerCaller(edges.filter((e) => e.provenance === 'LSP_VERIFIED'));
+  // A line is always recorded today; the column's default of 0 means it was not.
+  const lineOf = (e) => e.source_line || e.__line || 1;
   return { ok: true, value: {
     target: to,
-    callers: [...compiled.values()].map((e) => ({ from: nodeEntry(view, view.node(e.from_id)), to, type: e.relation,
-      provenance: e.provenance, resolution: resolutionOf(e), confidence: null })),
-    // Every link, most of them resting on a matching name. provider-callers.mjs takes out the confirmed ones.
-    links: edges.map((e) => ({ fromId: e.from_id, path: e.__file, line: e.source_line ?? e.__line })),
+    callers: compiled.map((e) => ({ from: nodeEntry(view, view.node(e.from_id)), to, type: e.relation,
+      provenance: e.provenance, resolution: resolutionOf(e), confidence: null, line: lineOf(e) })),
+    // One link per calling function, most of them resting on a matching name; provider-callers.mjs takes out the confirmed
+    // ones. The line is in source_file, which is not always the function's own file: a route file ties two others.
+    links: firstPerCaller(edges).map((e) => ({ fromId: e.from_id, name: e.__label, path: e.source_file || e.__file, line: lineOf(e) })),
     withheld: { outsideRepository: { targets: withheldTargets, callers: withheldCallers } },
     locationKind: 'caller_declaration', searchedRelations: [...EXECUTION_FAMILY], unsearchedRelations: [...unsearched],
   } };

@@ -60,6 +60,9 @@ beforeAll(async () => {
     const target = db.get("SELECT id FROM nodes WHERE label = 'split' AND type = 'Function'").id;
     db.run("INSERT INTO nodes (id, type, label, file_path) VALUES ('foreign-caller', 'Function', 'foreign', '../outside.cpp')");
     db.run("INSERT INTO edges (from_id, to_id, relation) VALUES ('foreign-caller', $target, 'CALLS')", { target });
+    // A second link of one caller, and a link written in another file than the caller's, as a route file makes.
+    db.run("INSERT INTO edges (from_id, to_id, relation, source_file, source_line, provenance) SELECT id, $target, 'INVOKES', 'src/router.js', 2, 'INFERRED' FROM nodes WHERE label = 'rows'", { target });
+    db.run("INSERT INTO edges (from_id, to_id, relation, source_file, source_line, provenance) SELECT id, $target, 'PASSES_THROUGH', 'src/router.js', 2, 'INFERRED' FROM nodes WHERE label = 'Left'", { target });
     // The function handed over, not called: the server answers for this line, so it is not an unchecked link.
     db.run("INSERT INTO edges (from_id, to_id, relation, source_file, source_line, provenance) SELECT id, $target, 'PASSES_THROUGH', 'src/both.js', 7, 'EXTRACTED' FROM nodes WHERE label = 'handOver'", { target });
   } finally { db.close(); }
@@ -74,10 +77,11 @@ describe('callers holds what a language server confirmed, and nothing else', () 
       provenance: 'LSP_VERIFIED', resolution: 'compiler', confidence: null, line: 3, text: 'const a = split(p);', calls: 2 });
     expect(value).toMatchObject({ matched: 2, truncated: false, otherUses: 4, checkedBy: { languageServer: true, problem: null } });
     expect(value.sameName.links.map(({ path, line, text }) => [path, line, text]), 'CONTROL: the index does hold the wrong links').toEqual([
-      ['src/more.js', 2, "return s.split(',');"], ['src/text.js', 2, "return s.split(' ');"]]);
-    expect(value.sameName).toMatchObject({ matched: 2, files: 2 });
+      ['src/router.js', 2, 'return [path];'], ['src/more.js', 2, "return s.split(',');"], ['src/text.js', 2, "return s.split(' ');"]]);
+    expect(value.sameName).toMatchObject({ matched: 3, files: 3 });
     expect(asked[0], 'asked at the name, not at the start of the line').toMatchObject({ call: 'references', file: 'src/router.js', line: 1, col: 17 });
     expect(asked[0].waitForReadyMs, 'a cold server gets time to read the project').toBeGreaterThan(10_000);
+    expect(asked[0].waitForReadyMs, 'and no more than the dashboard waits').toBeLessThanOrEqual(15_000);
   });
 
   it('★★★ without a language server nobody is a caller, and the answer says nobody looked', async () => {
@@ -121,7 +125,7 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     setProvenance('LSP_VERIFIED');
     try {
       const without = await ask({ symbol: 'split' }, { status: 'error', errors: [{ code: 'language_server_missing', message: 'not installed' }] });
-      expect(without.value.callers.map(({ from, confidence }) => [from.name, confidence])).toEqual([['match', null]]);
+      expect(without.value.callers.map(({ from, line, text, calls }) => [from.name, line, text, calls])).toEqual([['match', 3, 'const a = split(p);', null]]);
       const withServer = await ask({ symbol: 'split' }, serverSays(REAL));
       expect(withServer.value.callers.map(({ from, line }) => [from.name, line])).toEqual([['match', 3], ['both', 4]]);
     } finally { setProvenance('EXTRACTED'); }

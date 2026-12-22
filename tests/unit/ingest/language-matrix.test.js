@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { openExistingDb } from '../../../mcp/stdio/storage/db.js';
 import { extractFile } from '../../../mcp/stdio/ingest/extractors/generic.js';
 import { getLanguageConfig } from '../../../mcp/stdio/ingest/languages/index.js';
-import { readLookup } from '../../../scripts/lib/provider-lookups.mjs';
+import { readIndexedCallers } from '../../../scripts/lib/provider-lookups.mjs';
 import { graphCallers } from '../../../mcp/stdio/query/verbs/callers.js';
 import { graphImpact } from '../../../mcp/stdio/query/verbs/impact.js';
 import { graphCensus } from '../../../mcp/stdio/query/verbs/census.js';
@@ -320,13 +320,15 @@ describe('C++ declarations and out-of-class definitions (final edges of tests/fi
   const decl = edgeIn('matrix-cpp-decl');
   const methodLines = (label, file) => indexed.get('matrix-cpp-decl').nodes
     .filter((n) => n.type === 'Method' && n.label === label && n.file_path === file).map((n) => n.start_line).sort((a, b) => a - b);
-  const providerCallers = (path, name, repo = indexed.get('matrix-cpp-decl').repo) => {
-    const answer = readLookup({ call: 'callers', repoRoot: repo,
+  // [calling function, confirmed by a compiler] for each link the index holds, before provider-callers.mjs checks any.
+  const indexedCallers = (path, name, repo = indexed.get('matrix-cpp-decl').repo) => {
+    const answer = readIndexedCallers({ repoRoot: repo,
       request: { symbol: name, file: path, qualified: true, limit: 100 }, head: 'h'.repeat(40) });
     expect(answer.ok, JSON.stringify(answer)).toBe(true);
-    return answer.value;
+    const compiled = new Set(answer.value.callers.map(({ from }) => from.id));
+    return answer.value.links.map((link) => [link.name, compiled.has(link.fromId)]).sort();
   };
-  const callers = (path, name) => providerCallers(path, name).callers.map((c) => c.from.name).sort();
+  const callers = (path, name) => indexedCallers(path, name).map(([caller]) => caller);
   // Each caller's EDGE lines in a verb's text answer: one call site must be one row.
   const rowsPerCaller = (text, names) => Object.fromEntries(names.map((name) => [name,
     text.split('\n').filter((line) => line.startsWith(`EDGE ${name}→`)).length]));
@@ -388,10 +390,7 @@ describe('C++ declarations and out-of-class definitions (final edges of tests/fi
       expect(rowsPerCaller(await graphImpact({ repoRoot: repo, symbol: 'resize' }), ['viaPointer', 'viaObject']))
         .toEqual({ viaPointer: 1, viaObject: 1 });
       for (const anchor of ['src/window.h', 'src/window.cpp']) {
-        const answer = providerCallers(anchor, 'resize', repo);
-        expect(answer.callers.map((c) => [c.from.name, c.provenance === 'LSP_VERIFIED']).sort(), anchor)
-          .toEqual([['viaObject', false], ['viaPointer', true]]);
-        expect(answer.matched, anchor).toBe(2);
+        expect(indexedCallers(anchor, 'resize', repo), anchor).toEqual([['viaObject', false], ['viaPointer', true]]);
       }
     } finally { try { rmSync(join(repo, '..'), { recursive: true, force: true }); } catch { /* win lock */ } }
   });
@@ -450,9 +449,9 @@ describe('C++ declarations and out-of-class definitions (final edges of tests/fi
           VALUES ($from, $to, 'CALLS', 'src/app.cpp', 7, 1.0, 'LSP_VERIFIED', 'cpp-clangd#test')`,
         { from: id('viaPointer', 'src/app.cpp'), to: id('scale', 'src/window.cpp') });
       } finally { db.close(); }
-      expect(providerCallers('src/window_extra.cpp', 'scale', repo).callers).toEqual([]);
+      expect(indexedCallers('src/window_extra.cpp', 'scale', repo)).toEqual([]);
       // control: the same widening, asked at scale(int), finds it
-      expect(providerCallers('src/window.cpp', 'scale', repo).callers.map((c) => c.from.name)).toEqual(['viaPointer']);
+      expect(indexedCallers('src/window.cpp', 'scale', repo).map(([caller]) => caller)).toEqual(['viaPointer']);
     } finally { try { rmSync(join(repo, '..'), { recursive: true, force: true }); } catch { /* win lock */ } }
   });
 });

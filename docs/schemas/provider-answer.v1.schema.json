@@ -423,7 +423,7 @@
             "matched": { "$ref": "#/$defs/count" }, "files": { "$ref": "#/$defs/count" }, "note": { "type": "string", "minLength": 1 },
             "links": { "type": "array", "maxItems": 5, "items": {
               "type": "object", "required": ["path", "line", "text"], "additionalProperties": false,
-              "properties": { "path": { "type": "string", "minLength": 1 }, "line": { "type": "integer", "minimum": 0 }, "text": { "type": "string", "maxLength": 160 } }
+              "properties": { "path": { "type": "string", "minLength": 1 }, "line": { "type": "integer", "minimum": 1 }, "text": { "type": "string", "maxLength": 160 } }
             } }
           }
         },
@@ -433,12 +433,12 @@
         },
         "target": { "$ref": "#/$defs/graphNode" },
         "callers": { "type": "array", "maxItems": 1000, "items": {
-          "type": "object", "required": ["from", "to", "type", "provenance", "resolution", "confidence"],
+          "type": "object", "required": ["from", "to", "type", "provenance", "resolution", "confidence", "line", "text", "calls"],
           "properties": {
             "from": { "$ref": "#/$defs/graphNode" }, "to": { "$ref": "#/$defs/graphNode" },
             "type": { "type": "string", "minLength": 1 }, "provenance": { "type": ["string", "null"] },
             "resolution": { "type": "string", "minLength": 1 }, "confidence": { "type": ["number", "null"] },
-            "line": { "type": "integer", "minimum": 1 }, "text": { "type": "string", "maxLength": 160 }, "calls": { "type": "integer", "minimum": 1 }
+            "line": { "type": "integer", "minimum": 1 }, "text": { "type": "string", "maxLength": 160 }, "calls": { "description": "How often this function calls it. Null when the caller comes from an earlier collection, which keeps only the first line.", "type": ["integer", "null"], "minimum": 1 }
           }
         } },
         "matched": { "$ref": "#/$defs/count" }, "truncated": { "type": "boolean" },

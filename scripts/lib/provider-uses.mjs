@@ -5,14 +5,13 @@
 //             ambiguous, cannotSee }
 //
 // Nothing here reads the index or the working tree, so the answer is never behind and never sees uncommitted work.
-import { spawnSync } from 'node:child_process';
+import { openCommit } from '../../mcp/stdio/query/commit-text.js';
 import { COVERED_EXTENSIONS, ruleFor } from './file-uses.mjs';
 import { repoRelativeProblem } from './provider-paths.mjs';
 
 export const USES_HOW = 'apg text search of the commit, no index: lines that name the file; a use, not a proven call, and not every use';
 export const USES_LIMIT = Object.freeze({ fallback: 5, max: 50 });
 const TEXT_SHOWN = 160;
-const GIT = Object.freeze({ encoding: 'utf8', timeout: 20_000, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 
 const refuse = (problem, reasonCode = 'invalid_request') => ({ ok: false, problem, reasonCode });
 
@@ -31,9 +30,10 @@ export function readUses({ repoRoot, request: { file, limit }, head }) {
   const rule = ruleFor(file);
   if (!rule) return refuse(`no rule reads which files use ${file}; covered: ${COVERED_EXTENSIONS.join(' ')}`, 'language_unsupported');
   const commit = openCommit(repoRoot, head);
-  if (!commit.paths.has(file)) return refuse(`${file} is not in commit ${head}`, 'file_not_in_commit');
+  const paths = commit.paths();
+  if (!paths.has(file)) return refuse(`${file} is not in commit ${head}`, 'file_not_in_commit');
 
-  const found = rule.find({ file, source: commit.read(file), ...commit }).filter(({ path }) => path !== file);
+  const found = rule.find({ file, source: commit.read(file), paths, grep: commit.grep, read: commit.read }).filter(({ path }) => path !== file);
   const users = firstLinePerFile(found.filter(({ verdict }) => verdict === 'uses')).sort(productThenNearest(file));
   const known = new Set(users.map(({ path }) => path));
   const ambiguous = new Set(found.filter(({ verdict, path }) => verdict === 'ambiguous' && !known.has(path)).map(({ path }) => path));
@@ -43,27 +43,6 @@ export function readUses({ repoRoot, request: { file, limit }, head }) {
     users: users.slice(0, limit), matched: { product: users.length - tests, test: tests }, truncated: users.length > limit,
     ambiguous: ambiguous.size, cannotSee: [...rule.cannotSee],
   } };
-}
-
-/** The commit as the rules see it: its paths, one file's text, and a search over its lines. */
-function openCommit(repoRoot, head) {
-  const git = (...args) => {
-    const { status, stdout, stderr, error } = spawnSync('git', ['-C', repoRoot, ...args], GIT);
-    // Exit 1 is grep's "no line matched", but git also ends with 1 after "error: unable to read" one of the files.
-    const failed = error ?? (/^(?:error|fatal):.*$/mu.exec(stderr)?.[0] || (status !== 0 && !(status === 1 && args[0] === 'grep')));
-    if (failed) throw new Error(`git ${args[0]} failed: ${failed.message ?? failed}`);
-    return stdout;
-  };
-  return {
-    paths: new Set(git('ls-tree', '-r', '-z', '--name-only', head).split('\0').filter(Boolean)),
-    read: (path) => git('show', `${head}:${path}`),
-    grep: (literals, globs) => {
-      const out = git('grep', '-I', '-n', '-z', '-F', ...literals.flatMap((literal) => ['-e', literal]), head, '--', ...globs);
-      // `commit:path NUL line NUL text LF`
-      return [...out.matchAll(/([^\0\n]+)\0(\d+)\0([^\n]*)(?:\n|$)/gu)]
-        .map(([, path, line, text]) => ({ path: path.slice(head.length + 1), line: Number(line), text: text.trim(), indented: /^\s/u.test(text) }));
-    },
-  };
 }
 
 function firstLinePerFile(lines) {

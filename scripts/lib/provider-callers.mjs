@@ -19,8 +19,11 @@ import { GraphView, nodeEntry } from './provider-subgraph.mjs';
 
 const SAME_NAME_SHOWN = 5;
 const TEXT_SHOWN = 160;
-/** How long one question waits for a server that is reading the project. A server that is ready does not wait. */
-const READY_WAIT_MS = 20_000;
+/**
+ * How long one question may wait, in all, for a server that is reading the project; a ready server does not wait. One
+ * worker answers every project's questions in turn, so the others wait as long.
+ */
+const READY_WAIT_MS = 15_000;
 const SAME_NAME_NOTE = 'These lines call something of this name. Nothing checked that it is this one.';
 
 export async function readCallers({ repoRoot, request, head, invoke }) {
@@ -29,7 +32,7 @@ export async function readCallers({ repoRoot, request, head, invoke }) {
   const { links, ...answer } = indexed.value;
   const linesOf = workingTreeLines(repoRoot);
   const asked = await askLanguageServer({ target: answer.target, repoRoot, linesOf, invoke });
-  const confirmed = mergeCallers(answer.callers, callersAt(asked.calls, { target: answer.target, repoRoot, head, linesOf }));
+  const confirmed = mergeCallers(answer.callers.map((caller) => collectedCaller(caller, linesOf)), callersAt(asked.calls, { target: answer.target, repoRoot, head, linesOf }));
   // A link is settled when its line was answered as any use, or when its function is already named as a caller.
   const checked = new Set(asked.references.map(({ path, range }) => `${path}:${range?.start.line}`));
   const unchecked = links.filter(({ path, line, fromId }) => !checked.has(`${path}:${line}`) && !confirmed.some(({ from }) => from.id === fromId));
@@ -54,8 +57,9 @@ async function askLanguageServer({ target, repoRoot, linesOf, invoke }) {
   const without = (problem) => ({ references: [], calls: [], answered: false, problem });
   const position = positionOf(target, linesOf);
   if (!position) return without('the declaration is not at its indexed line in the working tree');
+  const deadline = Date.now() + READY_WAIT_MS;
   const ask = () => readLive({ call: 'references', args: { file: target.path, ...position, limit: LIVE_BOUNDS.limit.max }, repoRoot, guardPath: guardRepositoryFile,
-    invoke: (request) => invoke({ ...request, waitForReadyMs: READY_WAIT_MS }) });
+    invoke: (request) => invoke({ ...request, waitForReadyMs: Math.max(0, deadline - Date.now()) }) });
   let answer = await ask();
   // A server that has just started answers "nothing", or a part, before it has read the project. So ask once more.
   if (answer.ok && (answer.value.references.length === 0 || answer.value.evidence.ready === false)) answer = await ask();
@@ -107,6 +111,9 @@ function callersAt(calls, { target, repoRoot, head, linesOf }) {
 
 /** A file the index does not hold, such as one added since. */
 const fileEntry = (path) => ({ id: `file:${path}`, kind: 'File', name: path.split('/').pop(), qname: null, path, lineRange: null, anchor: { kind: 'file', path } });
+
+/** A caller an earlier collection confirmed. The index keeps one line per function, so how often it calls is unknown. */
+const collectedCaller = (caller, linesOf) => ({ ...caller, text: textAt(linesOf, caller.from.path, caller.line), calls: null });
 
 /** Live answers first; an earlier collection's compiler links add only functions the live answer did not name. */
 function mergeCallers(collected, live) {

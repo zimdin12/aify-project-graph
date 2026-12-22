@@ -23,7 +23,7 @@ Dates are ISO 8601 (YYYY-MM-DD).
   project function of the same name, and served that as a caller at confidence 0.9: a function called `split` had 360
   callers in 301 files, and has one. Calls that only share the name are now in `sameName`, marked as not checked, and
   `checkedBy` says when no language server answered, so an empty list is never mistaken for zero callers. `confidence` is
-  always null. The first question to a cold server takes about 12 s, later ones under a second. `impact` still follows
+  always null. The first question to a cold server took 5 to 12 s, later ones under a second; it waits at most 15 s for the server to get ready. `impact` still follows
   name-only links and should not be relied on yet.
 - **A refresh costs about a third of what it did, and a commit that cannot change the graph is skipped.** On a repository
   of 2,900 files and 32,000 unresolved references, one edited document went from 13-15 s to 4.6-5.4 s, with the same
