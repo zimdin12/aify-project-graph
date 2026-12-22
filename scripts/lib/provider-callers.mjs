@@ -24,6 +24,11 @@ const TEXT_SHOWN = 160;
  * worker answers every project's questions in turn, so the others wait as long.
  */
 const READY_WAIT_MS = 15_000;
+/**
+ * How many files with a possible call are opened for the server. Without a tsconfig.json it knows only the files it has
+ * opened, so it could never confirm a caller. Files that import the target come first.
+ */
+const FILES_OPENED = 30;
 const SAME_NAME_NOTE = 'These lines call something of this name. Nothing checked that it is this one.';
 
 export async function readCallers({ repoRoot, request, head, invoke }) {
@@ -31,7 +36,7 @@ export async function readCallers({ repoRoot, request, head, invoke }) {
   if (!indexed.ok) return indexed;
   const { links, ...answer } = indexed.value;
   const linesOf = workingTreeLines(repoRoot);
-  const asked = await askLanguageServer({ target: answer.target, repoRoot, linesOf, invoke });
+  const asked = await askLanguageServer({ target: answer.target, opened: filesToOpen(answer.target, links, repoRoot), repoRoot, linesOf, invoke });
   const confirmed = mergeCallers(answer.callers.map((caller) => collectedCaller(caller, linesOf)), callersAt(asked.calls, { target: answer.target, repoRoot, head, linesOf }));
   // A link is settled when its line was answered as any use, or when its function is already named as a caller.
   const checked = new Set(asked.references.map(({ path, range }) => `${path}:${range?.start.line}`));
@@ -53,24 +58,32 @@ export async function readCallers({ repoRoot, request, head, invoke }) {
 }
 
 /** What the language server says uses the target: every use, and those that are calls. `problem` says why it could not. */
-async function askLanguageServer({ target, repoRoot, linesOf, invoke }) {
+async function askLanguageServer({ target, opened, repoRoot, linesOf, invoke }) {
   const without = (problem) => ({ references: [], calls: [], answered: false, problem });
   const position = positionOf(target, linesOf);
   if (!position) return without('the declaration is not at its indexed line in the working tree');
   const deadline = Date.now() + READY_WAIT_MS;
   const ask = () => readLive({ call: 'references', args: { file: target.path, ...position, limit: LIVE_BOUNDS.limit.max }, repoRoot, guardPath: guardRepositoryFile,
-    invoke: (request) => invoke({ ...request, waitForReadyMs: Math.max(0, deadline - Date.now()) }) });
+    invoke: (request) => invoke({ ...request, warmupFiles: opened, waitForReadyMs: Math.max(0, deadline - Date.now()) }) });
   let answer = await ask();
   // A server that has just started answers "nothing", or a part, before it has read the project. So ask once more.
-  if (answer.ok && (answer.value.references.length === 0 || answer.value.evidence.ready === false)) answer = await ask();
+  if (answer.ok && (answer.value.references.length === 0 || isLoading(answer.value))) answer = await ask();
   if (answer.reasonCode === 'language_unsupported') return without(`no language server reads ${extname(target.path)} files here`);
   if (!answer.ok) return without(answer.problem);
   const { references, evidence } = answer.value;
-  if (evidence.ready !== false) return { references, calls: references.filter((reference) => isCall(reference, linesOf)), answered: true, problem: null };
-  if (references.length === 0) return without('the language server is still reading the project; ask again');
-  // What it already named is real; only the rest may be missing.
-  return { references, calls: references.filter((reference) => isCall(reference, linesOf)), answered: true,
-    problem: 'the language server is still reading the project, so calls may be missing; ask again' };
+  const doubt = evidence.ready !== false ? null : isLoading(answer.value) ? 'the language server is still reading the project; ask again'
+    : 'the language server does not say whether it read the whole project';
+  if (references.length === 0 && doubt !== null) return without(`${doubt}. It found no use`);
+  // What it named is real, whatever it has not read yet.
+  return { references, calls: references.filter((reference) => isCall(reference, linesOf)), answered: true, problem: doubt && `${doubt}. Calls may be missing` };
+}
+
+/** Still at work, as opposed to a server that never says whether it is done, as TypeScript's does without a tsconfig.json. */
+const isLoading = ({ evidence, freshness }) => evidence.ready === false && freshness !== 'unknown';
+
+function filesToOpen(target, links, repoRoot) {
+  const leads = [...links].sort((a, b) => Number(b.imports) - Number(a.imports)).map(({ path }) => path);
+  return [...new Set([target.path, ...leads])].slice(0, FILES_OPENED).filter((file) => guardRepositoryFile({ repoRoot, file }).ok);
 }
 
 /** Where the target's name is written, 1-based, searched from its indexed line because decorators can come first. */

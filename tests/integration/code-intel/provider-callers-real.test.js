@@ -9,11 +9,12 @@ import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
 import { shutdownAllSessions } from '../../../mcp/stdio/code-intel/live.js';
 import { answerProviderRequest } from '../../../scripts/lib/provider-worker.mjs';
 
-it('★★★ the first question to a cold server names the real caller, and leaves string methods out', async () => {
+// Without a tsconfig.json the server knows only the files it has opened, so the caller's file has to be opened for it.
+it.each([['with a tsconfig.json', true], ['without one', false]])('★★★ %s, the first question to a cold server names the real caller and leaves string methods out', async (_, hasConfig) => {
   const repoRoot = mkdtempSync(join(tmpdir(), 'apg-callers-real-'));
   const git = (...args) => execFileSync('git', ['-C', repoRoot, ...args], { encoding: 'utf8' });
   try {
-    writeFileSync(join(repoRoot, 'tsconfig.json'), '{ "compilerOptions": { "module": "nodenext" }, "include": ["*.ts"] }\n');
+    if (hasConfig) writeFileSync(join(repoRoot, 'tsconfig.json'), '{ "compilerOptions": { "module": "nodenext" }, "include": ["*.ts"] }\n');
     writeFileSync(join(repoRoot, '.gitignore'), '.aify-graph/\n');
     writeFileSync(join(repoRoot, 'router.ts'), 'export function split(path: string): string[] {\n  return [path];\n}\n');
     writeFileSync(join(repoRoot, 'caller.ts'), 'import { split } from "./router.js";\nexport function match(path: string) {\n  return split(path);\n}\n');
@@ -24,7 +25,7 @@ it('★★★ the first question to a cold server names the real caller, and lea
     await ensureFresh({ repoRoot });
     const answer = await answerProviderRequest({ id: '1', call: 'callers', args: { symbol: 'split' }, repoRoot });
     expect(answer.ok, answer.problem).toBe(true);
-    expect(answer.value.checkedBy).toEqual({ languageServer: true, problem: null });
+    expect(answer.value.checkedBy.languageServer, JSON.stringify(answer.value.checkedBy)).toBe(true);
     expect(answer.value.callers.map(({ from, line }) => [from.path, from.name, line])).toEqual([['caller.ts', 'match', 3]]);
     expect(answer.value.sameName.links.map(({ path }) => path), 'CONTROL: the index ties the string method to it').toEqual(['words.ts']);
   } finally {

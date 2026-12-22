@@ -25,13 +25,14 @@ const FILES = {
   'src/both.js': "import { split } from './router.js';\nexport function both(s) {\n  const [first] = s.split(',');\n  return split(first);\n}\nexport function handOver() {\n  return register(split);\n}\n",
   'src/text.js': "export function words(s) {\n  return s.split(' ');\n}\n",
   'src/more.js': "export function rows(s) {\n  return s.split(',');\n}\n",
+  'src/aaa.js': "export function aaa(s) {\n  return s.split('-');\n}\n",
   'src/twins.js': 'export class Left { run() {} }\nexport class Right { run() {} }\n',
 };
 /** A reference as the live handler returns it: `length` characters from `col`, 1-based. */
 const at = (file, line, col, length = 5) => ({ file, range: { start: { line, col }, end: { line, col: col + length } }, provenance: 'TS_LANGSERVER' });
 const REAL = [at('src/real.js', 1, 10), at('src/real.js', 3, 13), at('src/real.js', 4, 19), at('src/real.js', 6, 29),
   at('src/both.js', 1, 10), at('src/both.js', 4, 10), at('src/both.js', 7, 19)];
-const serverSays = (referenceLocations, evidence = {}) => ({ status: 'ok', freshness: 'fresh', result_state: 'found', definitionSource: 'none',
+const serverSays = (referenceLocations, evidence = {}, freshness = evidence.ready === false ? 'stale' : 'fresh') => ({ status: 'ok', freshness, result_state: 'found', definitionSource: 'none',
   referenceLocations, definitionLocations: [], evidence: { ready: true, cause: 'index_population_unattested', ...evidence } });
 const LOADING = { ready: false, cause: 'stale_index' };
 
@@ -79,8 +80,8 @@ describe('callers holds what a language server confirmed, and nothing else', () 
       provenance: 'LSP_VERIFIED', resolution: 'compiler', confidence: null, line: 3, text: 'const a = split(p);', calls: 2 });
     expect(value).toMatchObject({ matched: 2, truncated: false, otherUses: 4, checkedBy: { languageServer: true, problem: null } });
     expect(value.sameName.links.map(({ path, line, text }) => [path, line, text]), 'CONTROL: the index does hold the wrong links').toEqual([
-      ['src/router.js', 2, 'return [path];'], ['src/more.js', 2, "return s.split(',');"], ['src/text.js', 2, "return s.split(' ');"]]);
-    expect(value.sameName).toMatchObject({ matched: 3, files: 3 });
+      ['src/router.js', 2, 'return [path];'], ['src/aaa.js', 2, "return s.split('-');"], ['src/more.js', 2, "return s.split(',');"], ['src/text.js', 2, "return s.split(' ');"]]);
+    expect(value.sameName).toMatchObject({ matched: 4, files: 4 });
     expect(asked[0], 'asked at the name, not at the start of the line').toMatchObject({ call: 'references', file: 'src/router.js', line: 1, col: 17 });
     expect(asked[0].waitForReadyMs, 'a cold server gets time to read the project').toBeGreaterThan(10_000);
     expect(asked[0].waitForReadyMs, 'and no more than the dashboard waits').toBeLessThanOrEqual(15_000);
@@ -100,7 +101,23 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     const silent = await ask({ symbol: 'split' }, serverSays([], LOADING));
     expect(silent.value).toMatchObject({ matched: 0, checkedBy: { languageServer: false, problem: expect.stringContaining('still reading') } });
     const partial = await ask({ symbol: 'split' }, serverSays(REAL.slice(0, 2), LOADING));
-    expect(partial.value).toMatchObject({ matched: 1, checkedBy: { languageServer: true, problem: expect.stringContaining('may be missing') } });
+    expect(partial.value).toMatchObject({ matched: 1, checkedBy: { languageServer: true, problem: expect.stringMatching(/still reading.*may be missing/u) } });
+  });
+
+  it('★★★ a server that never says it is done is not called busy: asking again would not help', async () => {
+    const silent = { ready: false, cause: 'cold_index' };
+    const named = await ask({ symbol: 'split' }, serverSays(REAL, silent, 'unknown'));
+    expect(named.asked).toHaveLength(1);
+    expect(named.value).toMatchObject({ matched: 2, checkedBy: { languageServer: true, problem: expect.stringMatching(/does not say.*may be missing/u) } });
+    const nothing = await ask({ symbol: 'split' }, serverSays([], silent, 'unknown'));
+    expect(nothing.value).toMatchObject({ matched: 0, checkedBy: { languageServer: false, problem: expect.stringMatching(/does not say.*found no use/u) } });
+    for (const { value } of [named, nothing]) expect(value.checkedBy.problem).not.toMatch(/ask again/u);
+  });
+
+  it('opens the files that may hold a call, those importing the target first, and none outside the repository', async () => {
+    const { asked } = await ask({ symbol: 'split' }, serverSays(REAL));
+    expect(asked[0].warmupFiles.slice(0, 3).sort()).toEqual(['src/both.js', 'src/real.js', 'src/router.js']);
+    expect([...asked[0].warmupFiles].sort()).toEqual(['src/aaa.js', 'src/both.js', 'src/more.js', 'src/real.js', 'src/router.js', 'src/text.js']);
   });
 
   it('a ready server that finds no use is believed, and asked twice first', async () => {

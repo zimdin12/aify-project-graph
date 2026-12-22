@@ -2,7 +2,7 @@
 import { SEARCH_TYPES } from '../../mcp/stdio/query/verbs/whereis.js';
 import { unreadFilesNote } from '../../mcp/stdio/query/unread-files.js';
 import { identityNodeIds } from '../../mcp/stdio/query/verbs/symbol_lookup.js';
-import { EXECUTION_FAMILY, CALL_FAMILY } from '../../mcp/stdio/storage/taxonomy.js';
+import { EXECUTION_FAMILY, CALL_FAMILY, IMPORT_FAMILY } from '../../mcp/stdio/storage/taxonomy.js';
 import { GraphView, nodeEntry, resolutionOf, SUBGRAPH_HOW } from './provider-subgraph.mjs';
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
 import { repoRelativeProblem } from './provider-paths.mjs';
@@ -109,6 +109,8 @@ function findIndexedCallers(db, request) {
   const edges = db.all(`SELECT e.from_id, e.relation, e.provenance, e.source_line, ${writtenIn} AS __written, n.file_path AS __file, n.label AS __label
     FROM edges e JOIN nodes n ON n.id = e.from_id WHERE ${where} AND ${inside}
     ORDER BY __label, __file, n.start_line, e.from_id, e.source_line`, ids);
+  const importers = new Set(db.all(`SELECT DISTINCT i.file_path AS path FROM edges e JOIN nodes i ON i.id = e.from_id JOIN nodes f ON f.id = e.to_id
+    WHERE e.relation IN (${IMPORT_FAMILY.map((r) => `'${r}'`).join(',')}) AND f.file_path = $path`, { path: target.file_path }).map(({ path }) => path));
   const to = nodeEntry(view, target);
   // The importer finds a verified caller inside the file the reference is in, so the two are the same file. Held to it here,
   // because a caller's line is shown as a line of its own file.
@@ -120,7 +122,7 @@ function findIndexedCallers(db, request) {
     callers: compiled.map((e) => ({ from: nodeEntry(view, view.node(e.from_id)), to, type: e.relation,
       provenance: e.provenance, resolution: resolutionOf(e), confidence: null, line: lineOf(e) })),
     // One link per calling function, most of them resting on a matching name; provider-callers.mjs takes out the confirmed ones.
-    links: firstPerCaller(edges).map((e) => ({ fromId: e.from_id, name: e.__label, path: e.__written, line: lineOf(e) })),
+    links: firstPerCaller(edges).map((e) => ({ fromId: e.from_id, name: e.__label, path: e.__written, line: lineOf(e), imports: importers.has(e.__written) })),
     withheld: { outsideRepository: { targets: withheldTargets, callers: withheldCallers } },
     locationKind: 'caller_declaration', searchedRelations: [...EXECUTION_FAMILY], unsearchedRelations: [...unsearched],
   } };
