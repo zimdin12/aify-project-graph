@@ -25,7 +25,7 @@ const FILES = {
   'a.go': 'package main\nfunc alpha() int { return 1 }\nfunc beta() int { return alpha() }\n',
   'a.rs': 'fn alpha() -> i32 { 1 }\nfn beta() -> i32 { alpha() }\n', 'a.rb': 'def alpha\n  1\nend\ndef beta\n  alpha()\nend\n',
   'a.java': 'class A { int alpha() { return 1; }\n int beta() { return alpha(); } }\n', 'a.css': '.alpha { color: red; }\n', 'a.glsl': 'float alpha() { return 1.0; }\nfloat beta() { return alpha(); }\n',
-  'a.svelte': '<script>function alpha() {}</script>\n', 'a.gd': 'func alpha():\n\treturn 1\n', 'a.astro': '---\nfunction alpha() {}\n---\n',
+  'a.svelte': '<script>function alpha() {}</script>\n', 'a.gd': 'func alpha():\n\treturn 1\nfunc beta():\n\treturn alpha()\n', 'a.astro': '---\nfunction alpha() {}\n---\n',
   'a.sh': 'alpha() { echo 1; }\n', 'a.cs': 'class A { int alpha() { return 1; } }\n', 'a.pyi': 'def alpha() -> int: ...\n',
 };
 const NOT_READ = ['Astro', 'C#', 'Python (.pyi)', 'Shell'];

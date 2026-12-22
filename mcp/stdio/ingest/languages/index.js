@@ -10,6 +10,7 @@ import ruby from './ruby.js';
 import java from './java.js';
 import glsl from './glsl.js';
 import css from './css.js';
+import gdscript from './gdscript.js';
 
 export const LANGUAGE_CONFIGS = [
   python,
@@ -24,6 +25,7 @@ export const LANGUAGE_CONFIGS = [
   java,
   glsl,
   css,
+  gdscript,
 ];
 
 function findLanguageConfig(filePath) {

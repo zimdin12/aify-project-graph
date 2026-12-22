@@ -60,9 +60,9 @@ beforeEach(async () => {
   git(repo, 'config', 'core.autocrlf', 'false');
   write('.gitignore', '.aify-graph/\n');
   write('src/a.js', "import logo from './logo.svelte';\nexport function a() { return missing(logo); }\n");
-  write('game/player.gd', 'func hit():\n\tpass\n');
-  write('only/here.gd', 'func alone():\n\tpass\n');
-  write('README.md', '# Repo\n\nSee `game/player.gd`, `src/logo.svelte` and `src/a.js`.\n');
+  write('game/player.lua', 'function hit() end\n');
+  write('only/here.lua', 'function alone() end\n');
+  write('README.md', '# Repo\n\nSee `game/player.lua`, `src/logo.svelte` and `src/a.js`.\n');
   commit();
   await ensureFresh({ repoRoot: repo });
   existenceChecks.clear();
@@ -71,9 +71,9 @@ afterEach(() => { try { rmSync(base, { recursive: true, force: true }); } catch 
 
 describe('a commit that cannot change the graph is skipped', () => {
   it.each([
-    ['edits a file nothing reads', () => write('game/player.gd', 'func hit():\n\treturn 1\n')],
+    ['edits a file nothing reads', () => write('game/player.lua', 'function hit() return 1 end\n')],
     ['adds one to a folder the graph has, even one that code and a document name', () => write('src/logo.svelte', '<b/>\n')],
-    ['adds one at the top level', () => write('icon.gd', 'x\n')],
+    ['adds one at the top level', () => write('icon.lua', 'x\n')],
   ])('★★★ %s', async (_, change) => {
     change(); commit();
     expect(await refreshAndRebuild()).toEqual({ skipped: true });
@@ -82,14 +82,14 @@ describe('a commit that cannot change the graph is skipped', () => {
 
 describe('a commit that can change the graph is not', () => {
   it.each([
-    ['adds a file nothing reads in a NEW folder, which gets a node', () => write('levels/one.gd', 'x\n')],
-    ['deletes the last file in a folder, whose node goes', () => unlinkSync(join(repo, 'only', 'here.gd'))],
+    ['adds a file nothing reads in a NEW folder, which gets a node', () => write('levels/one.lua', 'x\n')],
+    ['deletes the last file in a folder, whose node goes', () => unlinkSync(join(repo, 'only', 'here.lua'))],
     ['changes which files are indexed', () => write('.aifyignore', 'game\n')],
     ['adds a CMake file, read by a plugin and by no extractor', () => write('build.cmake', 'add_library(core src/core.cpp)\n')],
     ['adds a Kotlin file, read by a plugin and by no extractor', () => write('src/App.kt', '@RestController\nclass App { @GetMapping("/hi") fun hi() = 1 }\n')],
     ['edits a document', () => write('README.md', '# Repo\n\nSee `src/a.js`.\n')],
     ['edits code', () => write('src/a.js', 'export function b() { return 2; }\n')],
-    ['edits code and a file nothing reads together', () => { write('src/a.js', 'export function c() { return 3; }\n'); write('game/player.gd', 'x\n'); }],
+    ['edits code and a file nothing reads together', () => { write('src/a.js', 'export function c() { return 3; }\n'); write('game/player.lua', 'x\n'); }],
   ])('★★★ %s', async (_, change) => {
     change(); commit();
     expect(await refreshAndRebuild()).toEqual({ skipped: false });

@@ -16,14 +16,13 @@ const words = (text) => text.trim().split(/\s+/u);
 /** What the registry's languages are called. Which extensions they have is the registry's to say. */
 const REGISTERED = Object.freeze({
   typescript: 'TypeScript', javascript: 'JavaScript', python: 'Python', c: 'C/C++', cpp: 'C/C++', php: 'PHP', go: 'Go',
-  rust: 'Rust', ruby: 'Ruby', java: 'Java', kotlin: 'Kotlin', css: 'CSS', glsl: 'GLSL',
+  rust: 'Rust', ruby: 'Ruby', java: 'Java', kotlin: 'Kotlin', css: 'CSS', glsl: 'GLSL', gdscript: 'GDScript',
 });
 
 /** Code the registry has no row for, by name. */
 const UNREGISTERED = Object.freeze({
   Kotlin: '.kts',
   HLSL: '.hlsl .hlsli .cginc',
-  GDScript: '.gd',
   'Godot shaders': '.gdshader .gdshaderinc',
   Svelte: '.svelte',
   Vue: '.vue',

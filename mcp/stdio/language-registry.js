@@ -13,8 +13,8 @@
 //   lsp         the language server family a live query or collection uses, or null (none)
 //   cppRole     'source' (a translation unit), 'header', 'inline' (included implementation), or null
 //
-// ⚠ Adding a row changes what gets indexed. There is no per-language extractor version: an existing graph picks up a
-// newly indexed extension on its next full rebuild, not before.
+// Adding a row changes what gets indexed. An existing graph reads the files of a newly extracted extension on its next
+// refresh, without a full rebuild (the manifest records which extensions it was built with).
 const ROWS = Object.freeze([
   // ext       language      treeSitter     lsp           cppRole
   ['.c',      'c',          'c',          'cpp',        'source'],
@@ -48,6 +48,7 @@ const ROWS = Object.freeze([
   ['.java',   'java',       'java',       null,         null],
   ['.kt',     'kotlin',     null,         null,         null], // scanned by the Spring plugin for annotations only
   ['.css',    'css',        'css',        null,         null],
+  ['.gd',     'gdscript',   'gdscript',   null,         null],
   ...['.glsl', '.vert', '.frag', '.geom', '.tesc', '.tese', '.comp', '.mesh', '.task',
     '.rgen', '.rmiss', '.rchit', '.rahit', '.rint', '.rcall'].map((ext) => [ext, 'glsl', 'glsl', null, null]),
 ].map(([ext, language, treeSitter, lsp, cppRole]) => Object.freeze({ ext, language, treeSitter, lsp, cppRole })));
@@ -66,6 +67,9 @@ export function languageOfExtension(ext) {
 
 /** Extensions the tree-sitter config for `language` extracts. */
 export const treeSitterExtensions = (language) => extsWhere((r) => r.treeSitter === language);
+
+/** Every extension some tree-sitter config extracts. */
+export const EXTRACTED_EXTENSIONS = extsWhere((r) => r.treeSitter !== null);
 
 /** Extensions a `language` server family is driven for (live queries, collection, coverage). */
 export const lspExtensions = (language) => extsWhere((r) => r.lsp === language);

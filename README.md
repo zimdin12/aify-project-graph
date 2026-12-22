@@ -1,6 +1,6 @@
 # aify-project-graph
 
-On-demand codebase graph map for coding agents. Scans any project with tree-sitter (12 languages), builds a structural graph + precomputed briefs (with EXPORTS list, execution PATHS, feature overlay), and hands the agent a 300-1100-token orientation substrate instead of forcing it to explore with shell.
+On-demand codebase graph map for coding agents. Scans any project with tree-sitter (13 languages), builds a structural graph + precomputed briefs (with EXPORTS list, execution PATHS, feature overlay), and hands the agent a 300-1100-token orientation substrate instead of forcing it to explore with shell.
 
 **Honest measurement, n=1 per arm — read the caveats.** The static brief + overlay reliably beat Grep-only on planning shapes by **~15-20% wall-clock and tool calls** with structurally better feature taxonomy across multiple runs (apg dogfood + 2026-04-26 echoes A/B). That's the consistent win.
 
@@ -192,7 +192,7 @@ The [LLM Wiki critique](https://medium.com/data-science-in-your-pocket/andrej-ka
 | **Storage** | In-memory NetworkX (ephemeral) | SQLite (persistent across sessions) |
 | **Scale** | ~100k nodes (Python memory limit) | 350k+ nodes tested, 1M target |
 | **Freshness** | Full rebuild every run | Git-diff-aware incremental |
-| **Languages** | Per-language Python extractors | Config-driven generic walker (12 languages; configs of 29 to 622 lines) |
+| **Languages** | Per-language Python extractors | Config-driven generic walker (13 languages; configs of 29 to 622 lines) |
 | **Node types** | Code symbols only | Code + directories, docs, configs, routes, entry points, schemas |
 | **Path tracing** | No | `graph_path` — readable execution stories |
 | **Community detection** | Leiden | Leiden (ngraph.leiden, MIT) — matched |
@@ -474,7 +474,7 @@ PATH handleRequest src/server.ts:10
 
 ## Languages
 
-12 languages are extracted by one config-driven walker (`mcp/stdio/ingest/languages/`); which extensions each covers is
+13 languages are extracted by one config-driven walker (`mcp/stdio/ingest/languages/`); which extensions each covers is
 in `mcp/stdio/language-registry.js`.
 
 What the graph gets right is asserted per construct in `tests/unit/ingest/language-matrix.test.js`, on the edges the index
@@ -487,6 +487,7 @@ never measured.
 | PHP | classes, interfaces and traits; methods contained by their owner; `extends`, plain and through an aliased `use`; `implements`; `static::` calls, static calls through an aliased class, instance calls on a typed property; a qualified or aliased class name binds to the class; a call two methods could answer binds to neither; a `$variable` or a property read is not a reference to a same-named method; a `Route::get` outside a Laravel repository makes no route | `new X()` as a call to the constructor; a trait `use` is recorded as IMPLEMENTS |
 | C++ (tree-sitter alone; clangd adds compiler-verified edges, see Code-Intel) | out-of-class definitions contained by their class; in-class constructor and destructor declarations; a call through `->` or `.` to a method declared in its class and defined out of it binds to the definition, and its callers answer from the declaration too; a base class still binds to the class when its constructors share its name; inheritance; virtual overrides; qualified static calls; free and template function calls; `#include`; a call that two classes' same-named methods could answer, or whose candidates are only declarations, binds to none | constructor calls and `new`; base-class initializers; template specialisations (`Foo<int>::bar`); a call through a base reference stays unresolved rather than guessed |
 | Rust (tree-sitter alone; no language server, see #22) | one node per struct, enum and trait; methods in an `impl` contained by their type, also when the `impl` is in another file (bound by the type's name); a trait's required and default methods contained by the trait; `impl Trait for Type`, plain and generic, as IMPLEMENTS; `Type::f()` calls, also through a `use … as` alias, `Self::` and a module path; a free function called through a re-exporting module; `use` items and `mod` files, as `name.rs` or `name/mod.rs`; a method call that several impls could answer binds to none | calls inside macros (`println!`, `vec!`); IMPLEMENTS for an `impl` in a different file from its type (its methods still bind); a blanket `impl<T> Trait for T`, whose methods stay functions of their file with no owner; `extern` function declarations |
+| GDScript (Godot 4) | functions, inner classes with their methods, `class_name`, and enums, signals and constants of a script or class. On one game of 913 scripts every function, class, signal, constant and enum the text declares was found, 15,753 in all; 70 scripts have a spot the grammar cannot read, and lost nothing by it | calls, `extends`, member variables; which files use a script is answered from the text |
 | Python, TypeScript, C | one function, one call to a helper, one import, per tiny fixture | everything else is unmeasured |
 | JavaScript, Go, Ruby, Java, GLSL, CSS | unmeasured | a probe for #15 found Go method receivers, Java constructors, `new` and records, and Ruby modules, `def self.` and superclasses not extracted |
 
@@ -499,7 +500,7 @@ These gaps come from [the language registry](mcp/stdio/language-registry.js). Th
 against its current rows, so changes cannot silently leave a stale support list here.
 
 <!-- registry-support:start -->
-- No live code-intel backend: `css`, `glsl`, `go`, `java`, `kotlin`, `php`, `ruby`, `rust`.
+- No live code-intel backend: `css`, `gdscript`, `glsl`, `go`, `java`, `kotlin`, `php`, `ruby`, `rust`.
 - No static symbol extraction for these registered extensions: `.c++`, `.cp`, `.h++`, `.inc`, `.inl`, `.ipp`, `.kt`, `.pyi`.
 <!-- registry-support:end -->
 

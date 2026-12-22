@@ -60,7 +60,7 @@ import {
 import { applyFrameworkPlugins } from '../ingest/extractors/base.js';
 import { FRAMEWORK_PLUGINS } from '../ingest/frameworks/_registry.js';
 import { isCmakeFile } from '../ingest/frameworks/cmake.js';
-import { languageOfExtension } from '../language-registry.js';
+import { EXTRACTED_EXTENSIONS, languageOfExtension } from '../language-registry.js';
 import { resolveRefs } from '../ingest/resolver.js';
 import { getGitCandidateFiles } from '../ingest/git-candidates.js';
 import { buildImportContext } from '../ingest/import-resolution.js';
@@ -463,7 +463,8 @@ export async function ensureFresh({
         const dirtyEntryMap = new Map(dirtyEntries.map((entry) => [entry.path, entry]));
         const structuralChanged = [];
         const cosmetic = [];
-        for (const relPath of initialChanged) {
+        const newlyReadable = await filesOfNewExtensions({ db, repoRoot, ignoredDirs: effectiveIgnoredDirs, manifest });
+        for (const relPath of new Set([...initialChanged, ...newlyReadable])) {
           if (pathContainsIgnoredDir(relPath, effectiveIgnoredDirs)) continue;
           if (shouldDeferUntrackedFreshness(db, relPath, dirtyEntryMap.get(relPath))) continue;
           if (cannotChangeGraph(db, repoRoot, relPath)) continue;
@@ -533,8 +534,9 @@ export async function ensureFresh({
         // Commit may advance on a pure body-edit (HEAD moved). Refresh the
         // manifest commit so we don't re-diff the same range next call, but
         // leave node/edge state and fingerprints untouched.
-        if ((commit && manifest.commit !== commit) || JSON.stringify(manifest.dirtyFiles) !== JSON.stringify(indexedDirty)) {
-          await writeManifest(graphDir, { ...manifest, commit, dirtyFiles: indexedDirty, status: 'ok' });
+        if ((commit && manifest.commit !== commit) || JSON.stringify(manifest.dirtyFiles) !== JSON.stringify(indexedDirty)
+          || newExtensions(manifest).length > 0) {
+          await writeManifest(graphDir, { ...manifest, commit, dirtyFiles: indexedDirty, extractedExtensions: EXTRACTED_EXTENSIONS, status: 'ok' });
         }
         if (!indexedDirty.length) freshCache.set(repoRoot, { ts: Date.now(), commit: commit ?? undefined, result: noopResult });
         return noopResult;
@@ -1025,6 +1027,7 @@ export async function ensureFresh({
         schemaVersion: SCHEMA_VERSION,
         extractorVersion: EXTRACTOR_VERSION,
         parserBundleVersion: PARSER_BUNDLE_VERSION,
+        extractedExtensions: EXTRACTED_EXTENSIONS,
         dirtyFiles: indexedDirty,
         // Manifest keeps a 500-row SAMPLE for breakdown queries (status/health).
         // ⚠ THE FULL AUTHORITATIVE LIST IS IN THE unresolved_refs TABLE, published by the same
@@ -1434,6 +1437,23 @@ async function expandAffectedFiles(db, repoRoot, changedFiles) {
   }
 
   return [...affected];
+}
+
+/** Extensions extracted today that this graph was not built with. All of them, for a graph that did not record any. */
+function newExtensions(manifest) {
+  return EXTRACTED_EXTENSIONS.filter((ext) => !(manifest.extractedExtensions ?? []).includes(ext));
+}
+
+/**
+ * The files a language added since the last build makes readable. Nothing about them changed in git, so no delta names
+ * them, and a graph would answer "not found" for their declarations until its next full rebuild.
+ */
+async function filesOfNewExtensions({ db, repoRoot, ignoredDirs, manifest }) {
+  const added = new Set(newExtensions(manifest));
+  if (added.size === 0) return [];
+  const held = new Set(db.all("SELECT file_path FROM nodes WHERE type = 'File'").map((row) => row.file_path));
+  const files = await listRepoFiles(repoRoot, repoRoot, ignoredDirs);
+  return files.filter((path) => added.has(extname(path).toLowerCase()) && !held.has(path));
 }
 
 async function listRepoFiles(repoRoot, currentDir = repoRoot, ignoredDirs = IGNORED_DIRS) {
