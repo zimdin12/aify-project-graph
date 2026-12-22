@@ -1,16 +1,16 @@
  The full suite in 8 separate vitest runs, at most 4 workers each. Every test file on disk ran in exactly one.
 
-   run 1: 83 files, 712 passed, 1 skipped, exit 0, 68 s
-   run 2: 83 files, 837 passed, 0 skipped, exit 0, 97 s
-   run 3: 83 files, 559 passed, 3 skipped, exit 0, 62 s
-   run 4: 83 files, 734 passed, 0 skipped, exit 0, 76 s
-   run 5: 83 files, 572 passed, 0 skipped, exit 0, 181 s
-   run 6: 83 files, 617 passed, 0 skipped, exit 0, 111 s
-   run 7: 81 files, 732 passed, 0 skipped, exit 0, 62 s
-   run 8: 14 files, 55 passed, 0 skipped, exit 0, 91 s
+   run 1: 83 files, 809 passed, 1 skipped, exit 0, 297 s
+   run 2: 83 files, 748 passed, 1 skipped, exit 0, 303 s
+   run 3: 83 files, 527 passed, 2 skipped, exit 0, 193 s
+   run 4: 83 files, 739 passed, 0 skipped, exit 0, 179 s
+   run 5: 83 files, 557 passed, 0 skipped, exit 0, 265 s
+   run 6: 83 files, 584 passed, 0 skipped, exit 0, 301 s
+   run 7: 82 files, 801 passed, 0 skipped, exit 0, 142 s
+   run 8: 14 files, 55 passed, 0 skipped, exit 0, 161 s
 
- Test Files  593 passed (593)
-      Tests  4818 passed | 4 skipped
+ Test Files  594 passed (594)
+      Tests  4820 passed | 4 skipped
 
 SKIPPED TESTS (4) — a skip is not a pass:
   [skipped] tests/unit/graph-identity-differential.test.js > graphIdentity refuses rather than reporting a partial identity ★★ SYMLINK — fails CLOSED, because stat() would have followed it out of the population
@@ -18,6 +18,6 @@ SKIPPED TESTS (4) — a skip is not a pass:
   [skipped] tests/unit/code-intel/selection-digest-vectors.test.js > selected_tu_set_digest — metamorphic properties ★★★ a case-SIBLING tree is NOT inside the root (the executed WSL defect)
   [skipped] tests/unit/eval/regression-invariants.test.js > invariant: target_rollup-style filenames survive ignore-prefix logic (regression for commit 27f4d86) bare filenames without a directory prefix are not in scope for the 27f4d86 fix
 
-SUITE FOR COMMIT c203c9cf7b3237bb0382cec7a8e70f92772113ed
-FINISHED 2026-12-22T04:41:54.403Z
+SUITE FOR COMMIT a963da8af957f1216384d596a83effde70a148cd
+FINISHED 2026-12-22T07:42:39.797Z
 VITEST_EXIT=0
