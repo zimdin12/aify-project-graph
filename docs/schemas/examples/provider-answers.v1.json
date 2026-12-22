@@ -1,6 +1,6 @@
 {
   "generator": "node scripts/provider-examples.mjs",
-  "head": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+  "head": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
   "answers": {
     "stamp": {
       "ok": true,
@@ -14,9 +14,9 @@
               "kind": "symbol"
             },
             "stamp": {
-              "hash": "62330a641a86371ad51cb6a50cbe4470a57f5a0c753e643738f1ef9c9a5a221f",
+              "hash": "ee4d13a4ff79f1d7cc27fa9cbe316b44e016e55d30feb8baae2c8bbcd0184d53",
               "stampVersion": "apg-symbol-shape-1",
-              "commit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2"
+              "commit": "fb96e8e7ea452616f4a8f468296542ad98a1073c"
             }
           },
           {
@@ -25,9 +25,9 @@
               "kind": "file"
             },
             "stamp": {
-              "hash": "7dcb9958176b9a22486df45abb7a15ccd13c84c8a4357aba9ac2e03d3f708ad0",
+              "hash": "fd2a00fe298117996b093acbddb02465a20deb8dc7ea4ba0b444689e3d5b6a3b",
               "stampVersion": "apg-file-structural-1",
-              "commit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2"
+              "commit": "fb96e8e7ea452616f4a8f468296542ad98a1073c"
             }
           },
           {
@@ -36,12 +36,12 @@
               "kind": "file"
             },
             "refused": "gone",
-            "reason": "scripts/no-such-file.mjs is not present in commit 0598f5eb498e, spelled exactly"
+            "reason": "scripts/no-such-file.mjs is not present in commit fb96e8e7ea45, spelled exactly"
           }
         ]
       },
       "provenance": {
-        "providerCommit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+        "providerCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
         "exhaustive": false,
         "provenance": "apg tree-sitter extraction of the commit (git show), not a full build"
       }
@@ -76,7 +76,7 @@
         ]
       },
       "provenance": {
-        "providerCommit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+        "providerCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
         "exhaustive": false,
         "provenance": "apg tree-sitter extraction of the commit (git show), not a full build"
       }
@@ -85,12 +85,12 @@
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
-        "head": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+        "indexCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
+        "head": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
         "stale": false,
         "staleBecause": [],
         "watchRevision": "example",
-        "generation": 1,
+        "generation": 2,
         "status": "partial",
         "reached": [
           {
@@ -98,14 +98,14 @@
             "watchId": "resolver-file",
             "nodes": [
               {
-                "id": "bbd3408ff77201ef8cc92c91079c97fc6982ea5f",
+                "id": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
                 "kind": "Function",
                 "name": "resolveAnchor",
                 "qname": "scripts.lib.anchor-resolver.resolveAnchor",
                 "path": "scripts/lib/anchor-resolver.mjs",
                 "lineRange": [
-                  223,
-                  366
+                  203,
+                  341
                 ],
                 "anchor": {
                   "kind": "symbol",
@@ -131,22 +131,78 @@
         }
       },
       "provenance": {
-        "providerCommit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+        "providerCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
         "exhaustive": false,
         "provenance": "Possible impact from one read-only index snapshot. A file seeds all indexed declarations, not just changed lines. No path does not prove unaffected."
+      }
+    },
+    "uses": {
+      "ok": true,
+      "value": {
+        "formatVersion": 1,
+        "file": "scripts/lib/anchor-resolver.mjs",
+        "commit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
+        "language": "javascript",
+        "users": [
+          {
+            "path": "scripts/lib/provider-readers.mjs",
+            "line": 6,
+            "text": "import { resolveAnchor } from './anchor-resolver.mjs';",
+            "test": false
+          },
+          {
+            "path": "scripts/lib/provider-runtime.mjs",
+            "line": 17,
+            "text": "import { SIZE_CAP_BYTES } from './anchor-resolver.mjs';",
+            "test": false
+          },
+          {
+            "path": "scripts/post-watch-signals.mjs",
+            "line": 35,
+            "text": "import { anchoredPaths, resolveAnchor, splitBatch } from './lib/anchor-resolver.mjs';",
+            "test": false
+          },
+          {
+            "path": "scripts/reconfirm-anchor.mjs",
+            "line": 19,
+            "text": "import { anchoredPaths, resolveAnchor } from './lib/anchor-resolver.mjs';",
+            "test": false
+          },
+          {
+            "path": "docs/evidence/issue-14-provider-paths/probe.mjs",
+            "line": 11,
+            "text": "import { resolveAnchor } from '../../../scripts/lib/anchor-resolver.mjs';",
+            "test": false
+          }
+        ],
+        "matched": {
+          "product": 8,
+          "test": 11
+        },
+        "truncated": true,
+        "ambiguous": 0,
+        "cannotSee": [
+          "imports through a package name or a path alias",
+          "a file name put together while the program runs"
+        ]
+      },
+      "provenance": {
+        "providerCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
+        "exhaustive": false,
+        "provenance": "apg text search of the commit, no index: lines that name the file; a use, not a proven call, and not every use"
       }
     },
     "subgraph": {
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
-        "head": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+        "indexCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
+        "head": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
         "stale": false,
         "staleBecause": [],
         "matched": {
-          "nodes": 42,
-          "edges": 95,
+          "nodes": 45,
+          "edges": 102,
           "dropped": {
             "external": 13
           }
@@ -154,14 +210,14 @@
         "truncated": true,
         "nodes": [
           {
-            "id": "bbd3408ff77201ef8cc92c91079c97fc6982ea5f",
+            "id": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
             "kind": "Function",
             "name": "resolveAnchor",
             "qname": "scripts.lib.anchor-resolver.resolveAnchor",
             "path": "scripts/lib/anchor-resolver.mjs",
             "lineRange": [
-              223,
-              366
+              203,
+              341
             ],
             "anchor": {
               "kind": "symbol",
@@ -193,7 +249,7 @@
             "path": "tests/unit/scripts/reconfirm-plan.test.js",
             "lineRange": [
               1,
-              157
+              142
             ],
             "anchor": {
               "kind": "file",
@@ -201,19 +257,19 @@
             }
           },
           {
-            "id": "1d06e3a288a5828d2e6de0cb21c316790aa493ba",
+            "id": "0cbebc83560f8107a62b41071d45b0ab1aa38532",
             "kind": "Function",
-            "name": "wholeFile",
-            "qname": "scripts.lib.provider-subgraph.wholeFile",
-            "path": "scripts/lib/provider-subgraph.mjs",
+            "name": "docLinkSet",
+            "qname": "scripts.lib.anchor-resolver.docLinkSet",
+            "path": "scripts/lib/anchor-resolver.mjs",
             "lineRange": [
-              183,
-              186
+              180,
+              182
             ],
             "anchor": {
               "kind": "symbol",
-              "path": "scripts/lib/provider-subgraph.mjs",
-              "name": "wholeFile"
+              "path": "scripts/lib/anchor-resolver.mjs",
+              "name": "docLinkSet"
             }
           },
           {
@@ -224,7 +280,7 @@
             "path": "scripts/lib/anchor-resolver.mjs",
             "lineRange": [
               1,
-              480
+              460
             ],
             "anchor": {
               "kind": "file",
@@ -242,7 +298,7 @@
           },
           {
             "from": "013a5f0a525c9aa966cf20130d520760c2de7b99",
-            "to": "bbd3408ff77201ef8cc92c91079c97fc6982ea5f",
+            "to": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
             "type": "CALLS",
             "resolution": "name",
             "provenance": "EXTRACTED"
@@ -256,29 +312,36 @@
           },
           {
             "from": "0cb6ab240a25776a9547813cbb54da4226a10652",
-            "to": "bbd3408ff77201ef8cc92c91079c97fc6982ea5f",
+            "to": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
             "type": "CALLS",
             "resolution": "name",
             "provenance": "EXTRACTED"
           },
           {
             "from": "1db1237699ecf3c22d78a1a1c8a6c6232af6eba2",
-            "to": "bbd3408ff77201ef8cc92c91079c97fc6982ea5f",
+            "to": "0cbebc83560f8107a62b41071d45b0ab1aa38532",
             "type": "DEFINES",
             "resolution": "structural",
             "provenance": "EXTRACTED"
           },
           {
-            "from": "bbd3408ff77201ef8cc92c91079c97fc6982ea5f",
-            "to": "1d06e3a288a5828d2e6de0cb21c316790aa493ba",
-            "type": "REFERENCES",
+            "from": "1db1237699ecf3c22d78a1a1c8a6c6232af6eba2",
+            "to": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
+            "type": "DEFINES",
+            "resolution": "structural",
+            "provenance": "EXTRACTED"
+          },
+          {
+            "from": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
+            "to": "0cbebc83560f8107a62b41071d45b0ab1aa38532",
+            "type": "CALLS",
             "resolution": "name",
             "provenance": "EXTRACTED"
           }
         ]
       },
       "provenance": {
-        "providerCommit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+        "providerCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
         "exhaustive": false,
         "provenance": "apg graph index, read-only (tree-sitter extraction; an edge is compiler-resolved only where its resolution says compiler)"
       }
@@ -287,20 +350,20 @@
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
-        "head": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+        "indexCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
+        "head": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
         "stale": false,
         "staleBecause": [],
         "definitions": [
           {
-            "id": "bbd3408ff77201ef8cc92c91079c97fc6982ea5f",
+            "id": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
             "kind": "Function",
             "name": "resolveAnchor",
             "qname": "scripts.lib.anchor-resolver.resolveAnchor",
             "path": "scripts/lib/anchor-resolver.mjs",
             "lineRange": [
-              223,
-              366
+              203,
+              341
             ],
             "anchor": {
               "kind": "symbol",
@@ -327,28 +390,28 @@
         ]
       },
       "provenance": {
-        "providerCommit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+        "providerCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
         "exhaustive": false,
-        "provenance": "apg graph index, read-only (tree-sitter extraction; an edge is compiler-resolved only where its resolution says compiler); exact indexed declarations and one-hop execution edges, not repository absence"
+        "provenance": "apg graph index, read-only (tree-sitter extraction; an edge is compiler-resolved only where its resolution says compiler); exact indexed declarations, not repository absence"
       }
     },
     "callers": {
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
-        "head": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+        "indexCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
+        "head": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
         "stale": false,
         "staleBecause": [],
         "target": {
-          "id": "bbd3408ff77201ef8cc92c91079c97fc6982ea5f",
+          "id": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
           "kind": "Function",
           "name": "resolveAnchor",
           "qname": "scripts.lib.anchor-resolver.resolveAnchor",
           "path": "scripts/lib/anchor-resolver.mjs",
           "lineRange": [
-            223,
-            366
+            203,
+            341
           ],
           "anchor": {
             "kind": "symbol",
@@ -359,29 +422,30 @@
         "callers": [
           {
             "from": {
-              "id": "8353e84e7ff3573a2a2e3815b03c45999305ed8e",
-              "kind": "File",
-              "name": "anchor-resolver-ambiguity.test.js",
-              "qname": "tests/unit/scripts/anchor-resolver-ambiguity.test.js",
-              "path": "tests/unit/scripts/anchor-resolver-ambiguity.test.js",
+              "id": "b309c1631580874288c310f6337cfe2778ad552e",
+              "kind": "Function",
+              "name": "symbol",
+              "qname": "tests.unit.scripts.anchor-resolver-causes.test.symbol",
+              "path": "tests/unit/scripts/anchor-resolver-causes.test.js",
               "lineRange": [
-                1,
-                93
+                41,
+                43
               ],
               "anchor": {
-                "kind": "file",
-                "path": "tests/unit/scripts/anchor-resolver-ambiguity.test.js"
+                "kind": "symbol",
+                "path": "tests/unit/scripts/anchor-resolver-causes.test.js",
+                "name": "symbol"
               }
             },
             "to": {
-              "id": "bbd3408ff77201ef8cc92c91079c97fc6982ea5f",
+              "id": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
               "kind": "Function",
               "name": "resolveAnchor",
               "qname": "scripts.lib.anchor-resolver.resolveAnchor",
               "path": "scripts/lib/anchor-resolver.mjs",
               "lineRange": [
-                223,
-                366
+                203,
+                341
               ],
               "anchor": {
                 "kind": "symbol",
@@ -390,9 +454,12 @@
               }
             },
             "type": "CALLS",
-            "provenance": "EXTRACTED",
-            "resolution": "name",
-            "confidence": 0.9
+            "provenance": "LSP_VERIFIED",
+            "resolution": "compiler",
+            "confidence": null,
+            "line": 41,
+            "text": "const symbol = (stamp) => resolveAnchor({",
+            "calls": 1
           },
           {
             "from": {
@@ -403,7 +470,7 @@
               "path": "tests/unit/scripts/anchor-resolver-causes.test.js",
               "lineRange": [
                 1,
-                133
+                121
               ],
               "anchor": {
                 "kind": "file",
@@ -411,14 +478,14 @@
               }
             },
             "to": {
-              "id": "bbd3408ff77201ef8cc92c91079c97fc6982ea5f",
+              "id": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
               "kind": "Function",
               "name": "resolveAnchor",
               "qname": "scripts.lib.anchor-resolver.resolveAnchor",
               "path": "scripts/lib/anchor-resolver.mjs",
               "lineRange": [
-                223,
-                366
+                203,
+                341
               ],
               "anchor": {
                 "kind": "symbol",
@@ -427,9 +494,12 @@
               }
             },
             "type": "CALLS",
-            "provenance": "EXTRACTED",
-            "resolution": "name",
-            "confidence": 0.9
+            "provenance": "LSP_VERIFIED",
+            "resolution": "compiler",
+            "confidence": null,
+            "line": 114,
+            "text": "const out = resolveAnchor({ deps, item: { watchId: 'w', anchor, stamp: null } });",
+            "calls": 1
           },
           {
             "from": {
@@ -440,7 +510,7 @@
               "path": "tests/unit/scripts/anchor-resolver.test.js",
               "lineRange": [
                 1,
-                426
+                387
               ],
               "anchor": {
                 "kind": "file",
@@ -448,14 +518,14 @@
               }
             },
             "to": {
-              "id": "bbd3408ff77201ef8cc92c91079c97fc6982ea5f",
+              "id": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
               "kind": "Function",
               "name": "resolveAnchor",
               "qname": "scripts.lib.anchor-resolver.resolveAnchor",
               "path": "scripts/lib/anchor-resolver.mjs",
               "lineRange": [
-                223,
-                366
+                203,
+                341
               ],
               "anchor": {
                 "kind": "symbol",
@@ -464,13 +534,16 @@
               }
             },
             "type": "CALLS",
-            "provenance": "EXTRACTED",
-            "resolution": "name",
-            "confidence": 0.9
+            "provenance": "LSP_VERIFIED",
+            "resolution": "compiler",
+            "confidence": null,
+            "line": 77,
+            "text": "const out = resolveAnchor({ item: moduleItem({ stamp: null }), deps: deps() });",
+            "calls": 25
           },
           {
             "from": {
-              "id": "d05d08eb9802527a6d6a027ebe842f4b2dd9c034",
+              "id": "d38c1ef8c36a16225bb39a5273bc23edbbd136a8",
               "kind": "Function",
               "name": "ask",
               "qname": "tests.unit.scripts.provider-answer-schema.test.ask",
@@ -486,14 +559,14 @@
               }
             },
             "to": {
-              "id": "bbd3408ff77201ef8cc92c91079c97fc6982ea5f",
+              "id": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
               "kind": "Function",
               "name": "resolveAnchor",
               "qname": "scripts.lib.anchor-resolver.resolveAnchor",
               "path": "scripts/lib/anchor-resolver.mjs",
               "lineRange": [
-                223,
-                366
+                203,
+                341
               ],
               "anchor": {
                 "kind": "symbol",
@@ -502,36 +575,39 @@
               }
             },
             "type": "CALLS",
-            "provenance": "EXTRACTED",
-            "resolution": "name",
-            "confidence": 0.9
+            "provenance": "LSP_VERIFIED",
+            "resolution": "compiler",
+            "confidence": null,
+            "line": 31,
+            "text": "request: { call, args }, resolveItem: (item) => resolveAnchor({ item, deps }), head: HEAD,",
+            "calls": 1
           },
           {
             "from": {
-              "id": "5aa0ccd48beaf0600fb734ad0abdd582924f02c7",
+              "id": "d830fde6d463f0c82daca0ae64447461a634bf66",
               "kind": "Function",
-              "name": "main",
-              "qname": "scripts.post-watch-signals.main",
-              "path": "scripts/post-watch-signals.mjs",
+              "name": "resolveItem",
+              "qname": "tests.unit.scripts.provider-presence.test.resolveItem",
+              "path": "tests/unit/scripts/provider-presence.test.js",
               "lineRange": [
-                41,
-                136
+                71,
+                71
               ],
               "anchor": {
                 "kind": "symbol",
-                "path": "scripts/post-watch-signals.mjs",
-                "name": "main"
+                "path": "tests/unit/scripts/provider-presence.test.js",
+                "name": "resolveItem"
               }
             },
             "to": {
-              "id": "bbd3408ff77201ef8cc92c91079c97fc6982ea5f",
+              "id": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
               "kind": "Function",
               "name": "resolveAnchor",
               "qname": "scripts.lib.anchor-resolver.resolveAnchor",
               "path": "scripts/lib/anchor-resolver.mjs",
               "lineRange": [
-                223,
-                366
+                203,
+                341
               ],
               "anchor": {
                 "kind": "symbol",
@@ -540,19 +616,20 @@
               }
             },
             "type": "CALLS",
-            "provenance": "EXTRACTED",
-            "resolution": "name",
-            "confidence": 0.9
+            "provenance": "LSP_VERIFIED",
+            "resolution": "compiler",
+            "confidence": null,
+            "line": 71,
+            "text": "const resolveItem = (x) => resolveAnchor({ item: x, deps });",
+            "calls": 1
           }
         ],
-        "matched": 25,
         "withheld": {
           "outsideRepository": {
             "targets": 0,
             "callers": 0
           }
         },
-        "truncated": true,
         "locationKind": "caller_declaration",
         "searchedRelations": [
           "CALLS",
@@ -561,12 +638,25 @@
         ],
         "unsearchedRelations": [
           "REFERENCES"
-        ]
+        ],
+        "matched": 27,
+        "truncated": true,
+        "otherUses": 18,
+        "sameName": {
+          "matched": 0,
+          "files": 0,
+          "links": [],
+          "note": "These lines call something of this name. Nothing checked that it is this one."
+        },
+        "checkedBy": {
+          "languageServer": true,
+          "problem": "the language server does not say whether it read the whole project. Calls may be missing"
+        }
       },
       "provenance": {
-        "providerCommit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+        "providerCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
         "exhaustive": false,
-        "provenance": "apg graph index, read-only (tree-sitter extraction; an edge is compiler-resolved only where its resolution says compiler); exact indexed declarations and one-hop execution edges, not repository absence"
+        "provenance": "apg live language server over the working tree, for the declaration the index holds at the commit; calls tied to it by name alone are listed apart, unchecked; not repository absence"
       }
     },
     "references": {
@@ -575,23 +665,94 @@
         "formatVersion": 1,
         "file": "scripts/lib/anchor-resolver.mjs",
         "position": {
-          "line": 223,
+          "line": 203,
           "col": 17
         },
         "observed": "working_tree",
-        "resultState": "not_found_after_retry",
+        "resultState": "found",
         "freshness": "unknown",
-        "references": [],
+        "references": [
+          {
+            "path": "tests/unit/scripts/anchor-resolver-causes.test.js",
+            "range": {
+              "start": {
+                "line": 21,
+                "col": 3
+              },
+              "end": {
+                "line": 21,
+                "col": 16
+              }
+            },
+            "provenance": "ts-langserver@live"
+          },
+          {
+            "path": "tests/unit/scripts/anchor-resolver-causes.test.js",
+            "range": {
+              "start": {
+                "line": 41,
+                "col": 27
+              },
+              "end": {
+                "line": 41,
+                "col": 40
+              }
+            },
+            "provenance": "ts-langserver@live"
+          },
+          {
+            "path": "tests/unit/scripts/anchor-resolver-causes.test.js",
+            "range": {
+              "start": {
+                "line": 114,
+                "col": 19
+              },
+              "end": {
+                "line": 114,
+                "col": 32
+              }
+            },
+            "provenance": "ts-langserver@live"
+          },
+          {
+            "path": "tests/unit/scripts/anchor-resolver.test.js",
+            "range": {
+              "start": {
+                "line": 23,
+                "col": 3
+              },
+              "end": {
+                "line": 23,
+                "col": 16
+              }
+            },
+            "provenance": "ts-langserver@live"
+          },
+          {
+            "path": "tests/unit/scripts/anchor-resolver.test.js",
+            "range": {
+              "start": {
+                "line": 77,
+                "col": 17
+              },
+              "end": {
+                "line": 77,
+                "col": 30
+              }
+            },
+            "provenance": "ts-langserver@live"
+          }
+        ],
         "declarations": [
           {
             "path": "scripts/lib/anchor-resolver.mjs",
             "range": {
               "start": {
-                "line": 223,
+                "line": 203,
                 "col": 17
               },
               "end": {
-                "line": 223,
+                "line": 203,
                 "col": 30
               }
             },
@@ -600,7 +761,7 @@
         ],
         "declarationSource": "definition_request",
         "matched": {
-          "references": 0,
+          "references": 76,
           "declarations": 1
         },
         "withheld": {
@@ -609,18 +770,18 @@
             "declarations": 0
           }
         },
-        "truncated": false,
+        "truncated": true,
         "evidence": {
           "exhaustive": false,
           "fallback": "Read the working-tree source and search the repository before making an absence, deletion or rename decision.",
           "ready": false,
-          "cause": "cold_index",
-          "confidence": "low",
+          "cause": "unknown",
+          "confidence": "medium",
           "contractVersion": 2
         }
       },
       "provenance": {
-        "providerCommit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+        "providerCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
         "exhaustive": false,
         "provenance": "apg live language server over the working tree, not the commit (locations are compiler-resolved; the set is a floor, never complete)"
       }
@@ -631,7 +792,7 @@
         "formatVersion": 1,
         "file": "scripts/lib/anchor-resolver.mjs",
         "position": {
-          "line": 223,
+          "line": 203,
           "col": 17
         },
         "observed": "working_tree",
@@ -641,11 +802,11 @@
             "path": "scripts/lib/anchor-resolver.mjs",
             "range": {
               "start": {
-                "line": 223,
+                "line": 203,
                 "col": 17
               },
               "end": {
-                "line": 223,
+                "line": 203,
                 "col": 30
               }
             },
@@ -670,16 +831,16 @@
         }
       },
       "provenance": {
-        "providerCommit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+        "providerCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
         "exhaustive": false,
         "provenance": "apg live language server over the working tree, not the commit (locations are compiler-resolved; the set is a floor, never complete)"
       }
     },
     "refusal": {
       "ok": false,
-      "problem": "\"signals\" is not a call this provider answers (it answers: stamp, resolve, impact, subgraph, find, callers, references, definitions)",
+      "problem": "\"signals\" is not a call this provider answers (it answers: stamp, resolve, impact, uses, subgraph, find, callers, references, definitions)",
       "provenance": {
-        "providerCommit": "0598f5eb498ed04111b4b6d3a3df57e9c40616d2",
+        "providerCommit": "fb96e8e7ea452616f4a8f468296542ad98a1073c",
         "exhaustive": false,
         "provenance": "apg tree-sitter extraction of the commit (git show), not a full build"
       }
