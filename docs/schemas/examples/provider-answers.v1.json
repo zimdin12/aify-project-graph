@@ -1,6 +1,6 @@
 {
   "generator": "node scripts/provider-examples.mjs",
-  "head": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+  "head": "db9e824d4565737b1a3ea75612298bcace36a88c",
   "answers": {
     "stamp": {
       "ok": true,
@@ -16,7 +16,7 @@
             "stamp": {
               "hash": "ee4d13a4ff79f1d7cc27fa9cbe316b44e016e55d30feb8baae2c8bbcd0184d53",
               "stampVersion": "apg-symbol-shape-1",
-              "commit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c"
+              "commit": "db9e824d4565737b1a3ea75612298bcace36a88c"
             }
           },
           {
@@ -25,9 +25,9 @@
               "kind": "file"
             },
             "stamp": {
-              "hash": "fd2a00fe298117996b093acbddb02465a20deb8dc7ea4ba0b444689e3d5b6a3b",
+              "hash": "d7f7770f93fd162b205db5a7bd08b062a001778757093159d83af67c8b2b7eca",
               "stampVersion": "apg-file-structural-1",
-              "commit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c"
+              "commit": "db9e824d4565737b1a3ea75612298bcace36a88c"
             }
           },
           {
@@ -36,12 +36,12 @@
               "kind": "file"
             },
             "refused": "gone",
-            "reason": "scripts/no-such-file.mjs is not present in commit c2b4d43b0f0b, spelled exactly"
+            "reason": "scripts/no-such-file.mjs is not present in commit db9e824d4565, spelled exactly"
           }
         ]
       },
       "provenance": {
-        "providerCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "providerCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "exhaustive": false,
         "provenance": "apg tree-sitter extraction of the commit (git show), not a full build"
       }
@@ -76,7 +76,7 @@
         ]
       },
       "provenance": {
-        "providerCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "providerCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "exhaustive": false,
         "provenance": "apg tree-sitter extraction of the commit (git show), not a full build"
       }
@@ -85,12 +85,12 @@
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
-        "head": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "indexCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
+        "head": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "stale": false,
         "staleBecause": [],
         "watchRevision": "example",
-        "generation": 3,
+        "generation": 1,
         "status": "partial",
         "reached": [
           {
@@ -131,7 +131,7 @@
         }
       },
       "provenance": {
-        "providerCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "providerCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "exhaustive": false,
         "provenance": "Possible impact from one read-only index snapshot. A file seeds all indexed declarations, not just changed lines. No path does not prove unaffected."
       }
@@ -141,7 +141,7 @@
       "value": {
         "formatVersion": 1,
         "file": "scripts/lib/anchor-resolver.mjs",
-        "commit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "commit": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "language": "javascript",
         "users": [
           {
@@ -169,14 +169,14 @@
             "test": false
           },
           {
-            "path": "docs/evidence/issue-14-provider-paths/probe.mjs",
-            "line": 11,
+            "path": "tests/unit/scripts/anchor-resolver-ambiguity.test.js",
+            "line": 15,
             "text": "import { resolveAnchor } from '../../../scripts/lib/anchor-resolver.mjs';",
-            "test": false
+            "test": true
           }
         ],
         "matched": {
-          "product": 8,
+          "product": 4,
           "test": 11
         },
         "truncated": true,
@@ -187,22 +187,184 @@
         ]
       },
       "provenance": {
-        "providerCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "providerCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "exhaustive": false,
         "provenance": "apg text search of the commit, no index: lines that name the file; a use, not a proven call, and not every use"
+      }
+    },
+    "languages": {
+      "ok": true,
+      "value": {
+        "formatVersion": 1,
+        "commit": "db9e824d4565737b1a3ea75612298bcace36a88c",
+        "languages": [
+          {
+            "name": "JavaScript",
+            "extensions": [
+              ".js",
+              ".mjs"
+            ],
+            "files": 1055,
+            "level": "full",
+            "reads": {
+              "uses": true,
+              "find": true,
+              "callers": "checked"
+            },
+            "server": "here"
+          },
+          {
+            "name": "C/C++",
+            "extensions": [
+              ".c",
+              ".cpp",
+              ".h"
+            ],
+            "files": 32,
+            "level": "full",
+            "reads": {
+              "uses": true,
+              "find": true,
+              "callers": "checked"
+            },
+            "server": "here"
+          },
+          {
+            "name": "PHP",
+            "extensions": [
+              ".php"
+            ],
+            "files": 24,
+            "level": "partly",
+            "reads": {
+              "uses": true,
+              "find": true,
+              "callers": "by_name"
+            },
+            "server": "none",
+            "line": "PHP: partly read. Works: using files, declarations, callers. Callers are found by name only, not checked. Better support for PHP could be added."
+          },
+          {
+            "name": "Python",
+            "extensions": [
+              ".py"
+            ],
+            "files": 6,
+            "level": "full",
+            "reads": {
+              "uses": true,
+              "find": true,
+              "callers": "checked"
+            },
+            "server": "here"
+          },
+          {
+            "name": "Rust",
+            "extensions": [
+              ".rs"
+            ],
+            "files": 5,
+            "level": "partly",
+            "reads": {
+              "uses": false,
+              "find": true,
+              "callers": "by_name"
+            },
+            "server": "none",
+            "line": "Rust: partly read. Works: declarations, callers. Callers are found by name only, not checked. Missing: using files; search the text for those. Better support for Rust could be added."
+          },
+          {
+            "name": "CSS",
+            "extensions": [
+              ".css"
+            ],
+            "files": 2,
+            "level": "partly",
+            "reads": {
+              "uses": false,
+              "find": true,
+              "callers": "none"
+            },
+            "server": "none",
+            "line": "CSS: partly read. Works: declarations. Missing: using files, callers; search the text for those. Better support for CSS could be added."
+          },
+          {
+            "name": "GLSL",
+            "extensions": [
+              ".glsl",
+              ".vert"
+            ],
+            "files": 2,
+            "level": "partly",
+            "reads": {
+              "uses": true,
+              "find": true,
+              "callers": "by_name"
+            },
+            "server": "none",
+            "line": "GLSL: partly read. Works: using files, declarations, callers. Callers are found by name only, not checked. Better support for GLSL could be added."
+          },
+          {
+            "name": "Shell",
+            "extensions": [
+              ".sh"
+            ],
+            "files": 2,
+            "level": "none",
+            "reads": {
+              "uses": false,
+              "find": false,
+              "callers": "none"
+            },
+            "server": "none",
+            "line": "Shell: not read. No declarations, callers or using files here; search the text. Support for Shell could be added."
+          },
+          {
+            "name": "TypeScript",
+            "extensions": [
+              ".ts"
+            ],
+            "files": 2,
+            "level": "full",
+            "reads": {
+              "uses": true,
+              "find": true,
+              "callers": "checked"
+            },
+            "server": "here"
+          }
+        ],
+        "notCode": {
+          "files": 485
+        },
+        "notJudged": {
+          "files": 6,
+          "types": [
+            {
+              "extension": "",
+              "files": 6
+            }
+          ]
+        },
+        "frameworks": []
+      },
+      "provenance": {
+        "providerCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
+        "exhaustive": false,
+        "provenance": "apg file list of the commit, by file extension; frameworks by the files on disk"
       }
     },
     "subgraph": {
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
-        "head": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "indexCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
+        "head": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "stale": false,
         "staleBecause": [],
         "matched": {
-          "nodes": 45,
-          "edges": 102,
+          "nodes": 41,
+          "edges": 97,
           "dropped": {
             "external": 13
           }
@@ -223,22 +385,6 @@
               "kind": "symbol",
               "path": "scripts/lib/anchor-resolver.mjs",
               "name": "resolveAnchor"
-            }
-          },
-          {
-            "id": "013a5f0a525c9aa966cf20130d520760c2de7b99",
-            "kind": "Function",
-            "name": "run",
-            "qname": "docs.evidence.issue-23-content-watch.probe.run",
-            "path": "docs/evidence/issue-23-content-watch/probe.mjs",
-            "lineRange": [
-              14,
-              14
-            ],
-            "anchor": {
-              "kind": "symbol",
-              "path": "docs/evidence/issue-23-content-watch/probe.mjs",
-              "name": "run"
             }
           },
           {
@@ -286,23 +432,25 @@
               "kind": "file",
               "path": "scripts/lib/anchor-resolver.mjs"
             }
+          },
+          {
+            "id": "1ea497245f283a414c3d413d5f2f8667d9aed2f3",
+            "kind": "Function",
+            "name": "isDocument",
+            "qname": "mcp.stdio.ingest.sweep.isDocument",
+            "path": "mcp/stdio/ingest/sweep.js",
+            "lineRange": [
+              125,
+              127
+            ],
+            "anchor": {
+              "kind": "symbol",
+              "path": "mcp/stdio/ingest/sweep.js",
+              "name": "isDocument"
+            }
           }
         ],
         "edges": [
-          {
-            "from": "013a5f0a525c9aa966cf20130d520760c2de7b99",
-            "to": "013a5f0a525c9aa966cf20130d520760c2de7b99",
-            "type": "REFERENCES",
-            "resolution": "name",
-            "provenance": "EXTRACTED"
-          },
-          {
-            "from": "013a5f0a525c9aa966cf20130d520760c2de7b99",
-            "to": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
-            "type": "CALLS",
-            "resolution": "name",
-            "provenance": "EXTRACTED"
-          },
           {
             "from": "0cb6ab240a25776a9547813cbb54da4226a10652",
             "to": "1db1237699ecf3c22d78a1a1c8a6c6232af6eba2",
@@ -337,11 +485,18 @@
             "type": "CALLS",
             "resolution": "name",
             "provenance": "EXTRACTED"
+          },
+          {
+            "from": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
+            "to": "1ea497245f283a414c3d413d5f2f8667d9aed2f3",
+            "type": "CALLS",
+            "resolution": "name",
+            "provenance": "EXTRACTED"
           }
         ]
       },
       "provenance": {
-        "providerCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "providerCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "exhaustive": false,
         "provenance": "apg graph index, read-only (tree-sitter extraction; an edge is compiler-resolved only where its resolution says compiler)"
       }
@@ -350,8 +505,8 @@
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
-        "head": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "indexCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
+        "head": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "stale": false,
         "staleBecause": [],
         "definitions": [
@@ -390,7 +545,7 @@
         ]
       },
       "provenance": {
-        "providerCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "providerCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "exhaustive": false,
         "provenance": "apg graph index, read-only (tree-sitter extraction; an edge is compiler-resolved only where its resolution says compiler); exact indexed declarations, not repository absence"
       }
@@ -399,8 +554,8 @@
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
-        "head": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "indexCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
+        "head": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "stale": false,
         "staleBecause": [],
         "target": {
@@ -639,9 +794,9 @@
         "unsearchedRelations": [
           "REFERENCES"
         ],
-        "matched": 27,
+        "matched": 23,
         "truncated": true,
-        "otherUses": 18,
+        "otherUses": 14,
         "sameName": {
           "matched": 0,
           "files": 0,
@@ -654,7 +809,7 @@
         }
       },
       "provenance": {
-        "providerCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "providerCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "exhaustive": false,
         "provenance": "apg live language server over the working tree, for the declaration the index holds at the commit; calls tied to it by name alone are listed apart, unchecked; not repository absence"
       }
@@ -710,7 +865,7 @@
         }
       },
       "provenance": {
-        "providerCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "providerCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "exhaustive": false,
         "provenance": "apg live language server over the working tree, not the commit (locations are compiler-resolved; the set is a floor, never complete)"
       }
@@ -760,16 +915,16 @@
         }
       },
       "provenance": {
-        "providerCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "providerCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "exhaustive": false,
         "provenance": "apg live language server over the working tree, not the commit (locations are compiler-resolved; the set is a floor, never complete)"
       }
     },
     "refusal": {
       "ok": false,
-      "problem": "\"signals\" is not a call this provider answers (it answers: stamp, resolve, impact, uses, subgraph, find, callers, references, definitions)",
+      "problem": "\"signals\" is not a call this provider answers (it answers: stamp, resolve, impact, uses, languages, subgraph, find, callers, references, definitions)",
       "provenance": {
-        "providerCommit": "c2b4d43b0f0b68de9efe58ba34f6c1faba70a87c",
+        "providerCommit": "db9e824d4565737b1a3ea75612298bcace36a88c",
         "exhaustive": false,
         "provenance": "apg tree-sitter extraction of the commit (git show), not a full build"
       }
