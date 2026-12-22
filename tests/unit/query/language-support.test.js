@@ -120,6 +120,15 @@ describe('the languages call', () => {
   });
 });
 
+describe('a template', () => {
+  it.each([
+    ['bin/launch.sh.in', { kind: 'code', name: 'Shell' }], ['config.json.example', { kind: 'not_code' }], ['.env.example', { kind: 'not_code' }],
+    ['Dockerfile.in', { kind: 'not_code' }],
+    // No lookup reads the template of a file, also where it reads the file.
+    ['app.js.tmpl', { kind: 'code', name: 'JavaScript (.js.tmpl)', reads: { uses: false, find: false, callers: 'none' } }],
+  ])('%s is judged by the ending before it', (path, expected) => { expect(supportOf(path)).toMatchObject(expected); });
+});
+
 describe('the names', () => {
   it('cover every extension a lookup reads, once, and none that is called not code', () => {
     const named = [...LANGUAGE_NAMES.values()].flat();
@@ -138,8 +147,9 @@ describe('the names', () => {
 });
 
 describe('building a graph', () => {
-  const line = 'Not read: Astro (1 file), C# (1 file), Python (.pyi) (1 file), Shell (1 file). Search their text; support could be added.';
-  it('ends with one line that names the unread languages', () => { expect(unreadLanguagesNotice(root)).toBe(line); });
+  const line = 'Not read: Astro (1 file), C# (1 file), Python (.pyi) (1 file), Shell (1 file); search their text. Read in part: CSS (1 file), '
+    + 'GDScript (1 file), GLSL (1 file), Go (1 file), Java (1 file), PHP (1 file), Ruby (1 file), Rust (1 file), 1 more. Support could be added.';
+  it('ends with one line that names the languages not read, and those read in part', () => { expect(unreadLanguagesNotice(root)).toBe(line); });
   it('says so when the commit cannot be read', () => { expect(unreadLanguagesNotice(join(root, 'absent'))).toMatch(/^Languages not checked/u); });
   it('reaches the reader of graph_index, of apg index and of the hook log', async () => {
     const { graphIndex } = await import('../../../mcp/stdio/query/verbs/index.js');

@@ -5,7 +5,7 @@
 // language servers), so a language that gains one changes here by itself. Written by hand are only names: what a
 // language is called, and which file types are not code. A type in neither list is "not judged": in the repositories
 // this was measured on, nearly all such types were not code, and calling them unread code would hide the real gaps.
-import { extname } from 'node:path';
+import { basename, extname } from 'node:path';
 import { EXTENSION_ROWS } from '../language-registry.js';
 import { LANGUAGE_CONFIGS } from '../ingest/languages/index.js';
 import { ruleFor } from './file-uses.js';
@@ -88,6 +88,16 @@ export const NOT_CODE = new Set(words(`
   .log .out .err .patch .diff .tap .snap .map .example .sample .template .tmpl .tpl .backup .bak .disabled
 `));
 
+/** Endings that only mark a template. What such a file holds is said by the ending before it: `launch.sh.in` is Shell. */
+const TEMPLATE_ENDINGS = new Set(words('.in .tmpl .tpl .template .example .sample'));
+
+function endingsOf(path) {
+  const name = basename(path).toLowerCase();
+  const last = extname(name);
+  const before = TEMPLATE_ENDINGS.has(last) ? extname(name.slice(0, -last.length)) : '';
+  return before === '' ? { extension: last, holds: last } : { extension: `${before}${last}`, holds: before };
+}
+
 const NAME_OF = new Map([...LANGUAGE_NAMES].flatMap(([name, extensions]) => extensions.map((ext) => [ext, name])));
 const ROW_OF = new Map(EXTENSION_ROWS.map((row) => [row.ext, row]));
 const EXTRACTS_CALLS = new Set(LANGUAGE_CONFIGS.filter(({ refs }) => refs?.calls?.length > 0).map(({ language }) => language));
@@ -106,9 +116,9 @@ const same = (a, b) => a.uses === b.uses && a.find === b.find && a.callers === b
  * the extension. `server` is the language server family its callers are checked by, or null.
  */
 export function supportOf(path) {
-  const extension = extname(path).toLowerCase();
-  if (NOT_CODE.has(extension)) return { kind: 'not_code', extension };
-  const language = NAME_OF.get(extension);
+  const { extension, holds } = endingsOf(path);
+  if (NOT_CODE.has(holds)) return { kind: 'not_code', extension };
+  const language = NAME_OF.get(holds);
   if (!language) return { kind: 'not_judged', extension };
   const reads = readsOf(extension);
   // An extension read differently from its language's usual one is named apart, or its gap would hide in the total.
@@ -171,14 +181,19 @@ export function languagesIn(paths, { installed }) {
 
 const NAMED_IN_NOTICE = 8;
 
-/** What building a graph for `repoRoot` ends with: the languages in its last commit that no lookup reads, or ''. */
+/** What building a graph for `repoRoot` ends with: the languages in its last commit that are not read, or only in part, or ''. */
 export function unreadLanguagesNotice(repoRoot) {
   let paths;
   try { paths = openCommit(repoRoot, 'HEAD').paths(); } catch { return 'Languages not checked: the last commit could not be read.'; }
-  const unread = languagesIn(paths, { installed: () => true }).languages.filter(({ level }) => level === 'none');
-  if (unread.length === 0) return '';
-  const names = unread.slice(0, NAMED_IN_NOTICE).map(({ name, files }) => `${name} (${files} file${files === 1 ? '' : 's'})`);
-  if (unread.length > NAMED_IN_NOTICE) names.push(`${unread.length - NAMED_IN_NOTICE} more`);
-  return `Not read: ${names.join(', ')}. Search their text; support could be added.`;
+  const { languages } = languagesIn(paths, { installed: () => true });
+  const named = (level) => {
+    const rows = languages.filter((row) => row.level === level);
+    const names = rows.slice(0, NAMED_IN_NOTICE).map(({ name, files }) => `${name} (${files} file${files === 1 ? '' : 's'})`);
+    return [...names, ...(rows.length > NAMED_IN_NOTICE ? [`${rows.length - NAMED_IN_NOTICE} more`] : [])].join(', ');
+  };
+  const unread = named('none');
+  const partly = named('partly');
+  if (unread === '' && partly === '') return '';
+  return `${unread && `Not read: ${unread}; search their text. `}${partly && `Read in part: ${partly}. `}Support could be added.`;
 }
 

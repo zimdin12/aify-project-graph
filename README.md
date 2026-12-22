@@ -504,8 +504,8 @@ against its current rows, so changes cannot silently leave a stale support list 
 <!-- registry-support:end -->
 
 The graph says so itself. `graph_index`, `apg index` and the git hook's log end with one line that names the languages
-in the last commit that nothing reads, for example "Not read: Shell (30 files), Batch (1 file)". The dashboard asks the
-`languages` call for the same list, with what works for each language and whether its language server is installed.
+in the last commit that nothing reads, or that are read only in part: "Not read: Shell (30 files); search their text.
+Read in part: CSS (2 files). Support could be added." The dashboard asks the `languages` call for the same list, with what works for each language and whether its language server is installed.
 The levels are computed from the tables the lookups run on, and a test compares them with real lookups, in
 `tests/unit/query/language-support.test.js`. A web framework that no plugin knows costs only its extra links, such as a
 route to its controller; the language itself is still read.
