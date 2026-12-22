@@ -5,14 +5,14 @@
 //             ambiguous, cannotSee }
 //
 // Nothing here reads the index or the working tree, so the answer is never behind and never sees uncommitted work.
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { COVERED_EXTENSIONS, ruleFor } from './file-uses.mjs';
 import { repoRelativeProblem } from './provider-paths.mjs';
 
 export const USES_HOW = 'apg text search of the commit, no index: lines that name the file; a use, not a proven call, and not every use';
 export const USES_LIMIT = Object.freeze({ fallback: 5, max: 50 });
 const TEXT_SHOWN = 160;
-const GIT = Object.freeze({ encoding: 'utf8', timeout: 20_000, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+const GIT = Object.freeze({ encoding: 'utf8', timeout: 20_000, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 
 const refuse = (problem, reasonCode = 'invalid_request') => ({ ok: false, problem, reasonCode });
 
@@ -22,7 +22,7 @@ export function parseUsesArgs(args) {
   if (extra) return refuse(`args.${extra} is not supported by uses`);
   const pathProblem = repoRelativeProblem(args.file);
   if (pathProblem !== null) return refuse(pathProblem, 'path_outside_repository');
-  const limit = args.limit ?? USES_LIMIT.fallback;
+  const limit = args.limit === undefined ? USES_LIMIT.fallback : args.limit;
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > USES_LIMIT.max) return refuse(`args.limit must be an integer from 1 to ${USES_LIMIT.max}`);
   return { ok: true, value: { file: args.file, limit } };
 }
@@ -34,7 +34,7 @@ export function readUses({ repoRoot, request: { file, limit }, head }) {
   if (!commit.paths.has(file)) return refuse(`${file} is not in commit ${head}`, 'file_not_in_commit');
 
   const found = rule.find({ file, source: commit.read(file), ...commit }).filter(({ path }) => path !== file);
-  const users = firstLinePerFile(found.filter(({ verdict }) => verdict === 'uses')).sort(productFirst);
+  const users = firstLinePerFile(found.filter(({ verdict }) => verdict === 'uses')).sort(productThenNearest(file));
   const known = new Set(users.map(({ path }) => path));
   const ambiguous = new Set(found.filter(({ verdict, path }) => verdict === 'ambiguous' && !known.has(path)).map(({ path }) => path));
   const tests = users.filter(({ test }) => test).length;
@@ -47,18 +47,18 @@ export function readUses({ repoRoot, request: { file, limit }, head }) {
 
 /** The commit as the rules see it: its paths, one file's text, and a search over its lines. */
 function openCommit(repoRoot, head) {
-  const git = (...args) => execFileSync('git', ['-C', repoRoot, ...args], GIT);
+  const git = (...args) => {
+    const { status, stdout, stderr, error } = spawnSync('git', ['-C', repoRoot, ...args], GIT);
+    // Exit 1 is grep's "no line matched", but git also ends with 1 after "error: unable to read" one of the files.
+    const failed = error ?? (/^(?:error|fatal):.*$/mu.exec(stderr)?.[0] || (status !== 0 && !(status === 1 && args[0] === 'grep')));
+    if (failed) throw new Error(`git ${args[0]} failed: ${failed.message ?? failed}`);
+    return stdout;
+  };
   return {
     paths: new Set(git('ls-tree', '-r', '-z', '--name-only', head).split('\0').filter(Boolean)),
     read: (path) => git('show', `${head}:${path}`),
     grep: (literals, globs) => {
-      let out;
-      try {
-        out = git('grep', '-I', '-n', '-z', '-F', ...literals.flatMap((literal) => ['-e', literal]), head, '--', ...globs);
-      } catch (error) {
-        if (error.status === 1) return []; // git's own exit for "no line matched"; anything else is a failed search
-        throw error;
-      }
+      const out = git('grep', '-I', '-n', '-z', '-F', ...literals.flatMap((literal) => ['-e', literal]), head, '--', ...globs);
       // `commit:path NUL line NUL text LF`
       return [...out.matchAll(/([^\0\n]+)\0(\d+)\0([^\n]*)(?:\n|$)/gu)]
         .map(([, path, line, text]) => ({ path: path.slice(head.length + 1), line: Number(line), text: text.trim(), indented: /^\s/u.test(text) }));
@@ -75,7 +75,16 @@ function firstLinePerFile(lines) {
   return [...files.values()];
 }
 
-const productFirst = (a, b) => Number(a.test) - Number(b.test) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+/** Product files before tests; within each, those sharing the most folders with `file` first, then by path. */
+function productThenNearest(file) {
+  const folders = file.split('/').slice(0, -1);
+  const shared = (path) => {
+    const parts = path.split('/').slice(0, -1);
+    const differs = folders.findIndex((folder, i) => folder !== parts[i]);
+    return differs === -1 ? folders.length : differs;
+  };
+  return (a, b) => Number(a.test) - Number(b.test) || shared(b.path) - shared(a.path) || (a.path < b.path ? -1 : 1);
+}
 
 const isTestPath = (path) => /(?:^|\/)(?:tests?|__tests__|spec|e2e)\//iu.test(path)
   || /(?:[._-](?:test|tests|spec)|(?<=[a-z0-9])Test)\.[^/]+$/u.test(path) || /(?:^|\/)test_[^/]+$/u.test(path);

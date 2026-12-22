@@ -38,7 +38,7 @@
   "$defs": {
     "count": { "type": "integer", "minimum": 0 },
     "uses": {
-      "description": "Which files use one file, read from the text of one commit; no index is involved. A user is a line that names the file (an import, an include, a res:// path, a class name): a use, not a proven call. users lists product files first, then test files, each group by path, with one line per file. matched counts all the files found. An empty list is not proof that nothing uses the file: cannotSee says what this search misses, and a reader always shows it.",
+      "description": "Which files use one file, read from the text of one commit; no index is involved. A user is a line that names the file (an import, an include, a res:// path, a class name): a use, not a proven call. users lists product files first, then test files, each group nearest folder first, with one line per file. matched counts all the files found. An empty list is not proof that nothing uses the file: cannotSee says what this search misses, and a reader always shows it.",
       "type": "object",
       "required": ["formatVersion", "file", "commit", "language", "users", "matched", "truncated", "ambiguous", "cannotSee"],
       "properties": {

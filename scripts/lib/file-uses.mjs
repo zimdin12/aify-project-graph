@@ -90,9 +90,9 @@ function includeUses({ file, paths, grep }) {
 // ── PHP: a class by its full name, or a required file, or a Blade view by its dotted name.
 
 /** How each PHP file shortens class names: its namespace and its `use` lines. */
-function phpNames(grep) {
+function phpNames(lines) {
   const files = new Map();
-  for (const { path, text, indented } of grep(['namespace ', 'use '], ['*.php'])) {
+  for (const { path, text, indented } of lines) {
     // An indented `use` is a class taking in a trait, not an import.
     if (indented || !/^(?:namespace|use)\s/u.test(text)) continue;
     if (!files.has(path)) files.set(path, { namespace: '', aliases: new Map() });
@@ -115,9 +115,9 @@ function importedNames(text) {
   });
 }
 
-function phpClassLines(className, fullName, grep) {
-  const namesIn = phpNames(grep);
-  const written = new RegExp(`(?<![\\w$\\\\>:])\\\\{0,2}(?:\\w+\\\\{1,2})*\\w+`, 'gu');
+function phpClassLines(className, fullName, lines) {
+  const namesIn = phpNames(lines);
+  const written = /(?<![\w$\\>:])\\{0,2}(?:\w+\\{1,2})*\w+/gu;
   const resolve = (name, path, text) => {
     if (name.startsWith('\\')) return name.replace(/^\\+/u, '');
     const { namespace, aliases } = namesIn(path);
@@ -128,7 +128,7 @@ function phpClassLines(className, fullName, grep) {
     return namespace === '' ? name : `${namespace}\\${name}`;
   };
   // A file that renamed the class uses the new name, so its `use` line is what is found.
-  return judged(grep([className], ['*.php']), ({ path, text, indented }) => {
+  return judged(lines, ({ path, text, indented }) => {
     if (isCommentLine(text) || /^#(?!\[)/u.test(text)) return null;
     if (!indented && /^use\s/u.test(text) && importedNames(text).some(([full]) => full === fullName)) return 'uses';
     const names = [...text.matchAll(written)].map((match) => match[0].replaceAll('\\\\', '\\'));
@@ -137,18 +137,20 @@ function phpClassLines(className, fullName, grep) {
 }
 
 function phpUses({ file, source, paths, grep }) {
-  const required = judged(grep([basename(file)], ['*.php']), ({ text }) => (isCommentLine(text) ? null
+  const view = /(?:^|\/)views\/(.+)\.blade\.php$/u.exec(file)?.[1].replaceAll('/', '.');
+  const className = /^\s*(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+(\w+)/mu.exec(source)?.[1];
+  // One search for everything this rule reads, because each start of git costs more than the reading.
+  const lines = grep([basename(file), ...(view ? [view] : className ? [className, 'namespace ', 'use '] : [])], ['*.php']);
+  const required = judged(lines, ({ text }) => (isCommentLine(text) ? null
     : strongest([...text.matchAll(/(['"])([^'"]+)\1/gu)].map((match) =>
       byPathTail(match[2].replace(/^(?:\.{0,2}\/)+/u, ''), file, paths)))));
-  const view = /(?:^|\/)views\/(.+)\.blade\.php$/u.exec(file)?.[1].replaceAll('/', '.');
   if (view) {
     const named = new RegExp(`(['"])(?:[\\w-]+::)?${escape(view)}\\1`, 'u');
-    return [...required, ...judged(grep([view], ['*.php']), ({ text }) => (named.test(text) ? 'uses' : null))];
+    return [...required, ...judged(lines, ({ text }) => (named.test(text) ? 'uses' : null))];
   }
-  const className = /^\s*(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+(\w+)/mu.exec(source)?.[1];
   if (!className) return required;
   const namespace = /^\s*namespace\s+([\w\\]+)\s*[;{]/mu.exec(source)?.[1];
-  return [...required, ...phpClassLines(className, namespace ? `${namespace}\\${className}` : className, grep)];
+  return [...required, ...phpClassLines(className, namespace ? `${namespace}\\${className}` : className, lines)];
 }
 
 // ── Godot: a res:// path, a script's class_name, or the file's uid.
