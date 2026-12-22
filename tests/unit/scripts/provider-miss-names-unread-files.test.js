@@ -21,20 +21,20 @@ beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'apg-unread-'));
   mkdirSync(join(root, 'game'));
   writeFileSync(join(root, 'tool.js'), 'export function keeper() { return 1; }\nexport function user() { return keeper(); }\n');
-  writeFileSync(join(root, 'game', 'ball.gd'), 'extends Node\n\nfunc launch_ball(power):\n\treturn power\n');
-  writeFileSync(join(root, 'game', 'club.gd'), 'func swing():\n\tball.launch_ball(3)\n\tball.launch_ball(4)\n');
+  writeFileSync(join(root, 'game', 'ball.lua'), 'extends Node\n\nfunc launch_ball(power):\n\treturn power\n');
+  writeFileSync(join(root, 'game', 'club.lua'), 'func swing():\n\tball.launch_ball(3)\n\tball.launch_ball(4)\n');
   writeFileSync(join(root, 'README.md'), 'Only the readme says documented_name.\n');
   await git('init', '-q');
   writeFileSync(join(root, '.git', 'info', 'exclude'), '.aify-graph/\n');
   await git('add', '--all');
   await git('commit', '-qm', 'one');
   head = await git('rev-parse', 'HEAD');
-  clubBlob = await git('rev-parse', 'HEAD:game/club.gd');
+  clubBlob = await git('rev-parse', 'HEAD:game/club.lua');
   await ensureFresh({ repoRoot: root });
 }, 120_000);
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 
-const NOTE = /NOT INDEXED HERE: "launch_ball" occurs in 2 files this graph does not read \(2 \.gd\), first game\/ball\.gd:3\./u;
+const NOTE = /NOT INDEXED HERE: "launch_ball" occurs in 2 files this graph does not read \(2 \.lua\), first game\/ball\.lua:3\./u;
 
 it('the refusal names the unread files that hold the name, and nothing for an invented name', () => {
   expect(callers('launch_ball')).toMatchObject({ ok: false, reasonCode: 'not_in_index', problem: expect.stringMatching(NOTE) });
@@ -51,13 +51,13 @@ it('a mention in a document is not reported: documents are read, and a mention t
 
 it('a qualified name is searched by its last part; a path or a very short name is not searched', () => {
   expect(unreadFilesNote(root, 'Ball.launch_ball', head)).toMatch(NOTE);
-  expect(unreadFilesNote(root, 'game/ball.gd', head)).toBe('');
+  expect(unreadFilesNote(root, 'game/ball.lua', head)).toBe('');
   expect(unreadFilesNote(root, 'ai', head)).toBe('');
 });
 
 it('it answers for the commit, not for what is lying in the folder', () => {
-  writeFileSync(join(root, 'game', 'new.gd'), 'func fresh_name():\n\tpass\n');
-  try { expect(unreadFilesNote(root, 'fresh_name', head)).toBe(''); } finally { rmSync(join(root, 'game', 'new.gd')); }
+  writeFileSync(join(root, 'game', 'new.lua'), 'func fresh_name():\n\tpass\n');
+  try { expect(unreadFilesNote(root, 'fresh_name', head)).toBe(''); } finally { rmSync(join(root, 'game', 'new.lua')); }
 });
 
 it('a search that could not run is null, not an empty result', () => {

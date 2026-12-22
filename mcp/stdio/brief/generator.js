@@ -388,7 +388,7 @@ function primaryLangExt(snapshot) {
     'java': 'java', 'kotlin': 'kt',
     'php': 'php', 'go': 'go', 'rust': 'rs', 'ruby': 'rb',
     'c++': 'cpp', 'cpp': 'cpp', 'c': 'c',
-    'css': 'css', 'glsl': 'glsl', 'gdscript': 'gd',
+    'css': 'css', 'glsl': 'glsl', 'gdscript': 'gd', 'shell': 'sh',
   };
   return map[top] || null;
 }

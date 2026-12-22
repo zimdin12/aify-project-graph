@@ -73,6 +73,23 @@ const FILES = {
   'py/run.py': 'from pkg import core\n',
   'py/plain.py': 'import os, pkg.core as c\n',
   'py/words.py': 'from os import path  # core\nimport score\n',
+  // Astro
+  'web/site/Card.astro': '---\nimport { at } from "../src/at.ts";\n---\n<p/>\n',
+  'web/site/pages/index.astro': '---\nimport Card from "../Card.astro";\n---\n<Card/>\n',
+  // Shell
+  'sh/lib/net.sh': 'ping() { :; }\n',
+  'sh/other/net.sh': ':\n',
+  'sh/lib/beside.sh': '. "$HERE/net.sh"\n',
+  'sh/other/beside.sh': 'source "$HERE/net.sh"\n',
+  'sh/run.sh': '# sh/lib/net.sh sets it up\necho "see sh/lib/net.sh"\nbash "$ROOT/lib/net.sh" now\n',
+  'sh/in-a-copy.sh': 'exec bash "$MOUNT/app/sh/lib/net.sh" "$@"\n',
+  'sh/unclear.sh': 'bash "$ANY/net.sh"\n',
+  'sh/subnet.sh': 'bash ./my-net.sh; net.shuffle\n',
+  'sh/launch.sh.in': ':\n',
+  'tools/start.py': '"""Calls `net.sh`, and sh/lib/net.sh too."""\nrun([ROOT / "sh" / "lib/net.sh"])\n',
+  'tools/start.mjs': "// 'sh/lib/net.sh'\nconst says = 'run sh/lib/net.sh first';\nspawn('bash', ['sh/launch.sh.in']);\n",
+  'Dockerfile': 'COPY sh/lib/net.sh /net.sh\n',
+  'evidence.json': '{"file": "sh/lib/net.sh"}\n',
   // Nothing uses this one, and no rule reads the other
   'web/src/alone.ts': 'export const alone = 1;\n',
   'README.md': '[at](web/src/at.ts)\n',
@@ -109,7 +126,7 @@ afterAll(() => { if (repoRoot) rmSync(repoRoot, { recursive: true, force: true }
 describe('each language names the files that use one, and not the look-alikes', () => {
   it('★★★ JavaScript resolves relative imports, and a method of the same name is not a use', () => {
     expect(usersOf('web/src/at.ts')).toEqual(['tools/far.mjs:1', 'web/src/Panel.svelte:2', 'web/src/bare.ts:1',
-      'web/src/deep/js-spelling.ts:1', 'web/src/near.ts:4', 'web/tests/at.test.ts:1']);
+      'web/src/deep/js-spelling.ts:1', 'web/src/near.ts:4', 'web/tests/at.test.ts:1', 'web/site/Card.astro:2'].sort());
     expect(usersOf('web/src/other/at.ts')).toEqual(['web/src/other/uses-other.ts:1']);
   });
 
@@ -142,6 +159,17 @@ describe('each language names the files that use one, and not the look-alikes', 
     expect(usersOf('game/sim/flock.gd')).toEqual(['game/tests/test_flock.gd:1', 'game/ui/loads.gd:2', 'game/ui/names.gd:1', 'game/ui/scene.tscn:1']);
   });
 
+  it('Astro pages and components import like any script', () => {
+    expect(usersOf('web/site/Card.astro')).toEqual(['web/site/pages/index.astro:2']);
+  });
+
+  it('a shell script is used where it is sourced, started or copied, not where it is spoken of', () => {
+    expect(usersOf('sh/lib/net.sh')).toEqual(['Dockerfile:1', 'sh/in-a-copy.sh:1', 'sh/lib/beside.sh:1', 'sh/run.sh:3', 'tools/start.py:2']);
+    expect(usersOf('sh/other/net.sh'), 'the one beside the script that names it').toEqual(['sh/other/beside.sh:1']);
+    expect(ask({ file: 'sh/lib/net.sh' }).value.ambiguous, 'only a name, in a folder nobody knows').toBe(1);
+    expect(usersOf('sh/launch.sh.in')).toEqual(['tools/start.mjs:3']);
+  });
+
   it('Python resolves relative and dotted imports', () => {
     expect(usersOf('py/pkg/core.py')).toEqual(['py/pkg/relative.py:1', 'py/pkg/sibling.py:1', 'py/plain.py:1', 'py/run.py:1']);
   });
@@ -150,8 +178,8 @@ describe('each language names the files that use one, and not the look-alikes', 
 describe('what the answer says about itself', () => {
   it('★★★ lists product files before tests, nearest first, and keeps the full counts when it is cut', () => {
     const { value } = ask({ file: 'web/src/at.ts', limit: 5 });
-    expect(value.users.map(({ path }) => path)).toEqual(['web/src/Panel.svelte', 'web/src/bare.ts', 'web/src/deep/js-spelling.ts', 'web/src/near.ts', 'tools/far.mjs']);
-    expect(value).toMatchObject({ commit: head, language: 'javascript', matched: { product: 5, test: 1 }, truncated: true, ambiguous: 0 });
+    expect(value.users.map(({ path }) => path)).toEqual(['web/src/Panel.svelte', 'web/src/bare.ts', 'web/src/deep/js-spelling.ts', 'web/src/near.ts', 'web/site/Card.astro']);
+    expect(value).toMatchObject({ commit: head, language: 'javascript', matched: { product: 6, test: 1 }, truncated: true, ambiguous: 0 });
     expect(value.users[1]).toEqual({ path: 'web/src/bare.ts', line: 1, text: "import { at } from './at';", test: false });
   });
 

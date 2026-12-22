@@ -1449,11 +1449,11 @@ function newExtensions(manifest) {
  * them, and a graph would answer "not found" for their declarations until its next full rebuild.
  */
 async function filesOfNewExtensions({ db, repoRoot, ignoredDirs, manifest }) {
-  const added = new Set(newExtensions(manifest));
-  if (added.size === 0) return [];
+  const added = newExtensions(manifest);
+  if (added.length === 0) return [];
   const held = new Set(db.all("SELECT file_path FROM nodes WHERE type = 'File'").map((row) => row.file_path));
   const files = await listRepoFiles(repoRoot, repoRoot, ignoredDirs);
-  return files.filter((path) => added.has(extname(path).toLowerCase()) && !held.has(path));
+  return files.filter((path) => added.some((ext) => path.toLowerCase().endsWith(ext)) && !held.has(path));
 }
 
 async function listRepoFiles(repoRoot, currentDir = repoRoot, ignoredDirs = IGNORED_DIRS) {

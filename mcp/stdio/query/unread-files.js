@@ -7,12 +7,11 @@
 // Which files those are is computed, not listed: every text file in the commit, minus what the language registry and
 // the file sweep cover. A language that gains an extractor leaves this note by itself.
 import { extname } from 'node:path';
-import { EXTENSION_ROWS } from '../language-registry.js';
+import { hasLanguageConfig } from '../ingest/languages/index.js';
 import { openCommit } from './commit-text.js';
 import { sweepFileKind } from '../ingest/sweep.js';
 
-const INDEXED = new Set(EXTENSION_ROWS.filter((row) => row.treeSitter).map((row) => row.ext));
-const isRead = (path) => INDEXED.has(extname(path).toLowerCase()) || sweepFileKind(path) !== null;
+const isRead = (path) => hasLanguageConfig(path) || sweepFileKind(path) !== null;
 const kindOf = (path) => extname(path).toLowerCase() || 'extensionless';
 
 const KINDS_SHOWN = 3;

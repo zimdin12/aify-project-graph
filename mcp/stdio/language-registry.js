@@ -52,6 +52,9 @@ const ROWS = Object.freeze([
   ['.gd',     'gdscript',   'gdscript',   null,         null],
   ['.svelte', 'svelte',     'component',  null,         null],
   ['.astro',  'astro',      'component',  null,         null],
+  ['.sh',     'shell',      'shell',      null,         null],
+  ['.bash',   'shell',      'shell',      null,         null],
+  ['.sh.in',  'shell',      'shell',      null,         null], // a template that becomes a script when it is installed
   ...['.glsl', '.vert', '.frag', '.geom', '.tesc', '.tese', '.comp', '.mesh', '.task',
     '.rgen', '.rmiss', '.rchit', '.rahit', '.rint', '.rcall'].map((ext) => [ext, 'glsl', 'glsl', null, null]),
 ].map(([ext, language, treeSitter, lsp, cppRole]) => Object.freeze({ ext, language, treeSitter, lsp, cppRole })));

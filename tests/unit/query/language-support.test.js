@@ -28,7 +28,7 @@ const FILES = {
   'a.svelte': '<script>function alpha() {}\nfunction beta() { alpha(); }</script>\n', 'a.gd': 'func alpha():\n\treturn 1\nfunc beta():\n\treturn alpha()\n', 'a.astro': '---\nfunction alpha() {}\nfunction beta() { alpha(); }\n---\n',
   'a.sh': 'alpha() { echo 1; }\n', 'a.cs': 'class A { int alpha() { return 1; } }\n', 'a.pyi': 'def alpha() -> int: ...\n',
 };
-const NOT_READ = ['C#', 'Python (.pyi)', 'Shell'];
+const NOT_READ = ['C#', 'Python (.pyi)'];
 
 let root;
 let head;
@@ -83,7 +83,7 @@ describe('the stated levels are what the lookups do', () => {
 describe('the languages call', () => {
   it('meets the schema through a real worker, which names languages as its refusals do', () => {
     const requests = [{ id: 'l', call: 'languages', args: {}, repoRoot: root }, { id: 'extra', call: 'languages', args: { x: 1 }, repoRoot: root },
-      ...['sh/a.sh', 'pyi/a.pyi', 'README.md', 'LICENSE', 'odd.zzz'].map((file) => ({ id: file, call: 'uses', args: { file }, repoRoot: root }))];
+      ...['cs/a.cs', 'pyi/a.pyi', 'README.md', 'LICENSE', 'odd.zzz'].map((file) => ({ id: file, call: 'uses', args: { file }, repoRoot: root }))];
     const child = spawnSync(process.execPath, [cli, 'provide'], { cwd: root, input: `${requests.map((r) => JSON.stringify(r)).join('\n')}\n`, encoding: 'utf8', timeout: 30000 });
     expect(child.status, child.stderr).toBe(0);
     const [answer, extra, ...refused] = child.stdout.trim().split('\n').map((line) => {
@@ -101,7 +101,7 @@ describe('the languages call', () => {
     const unread = refused.map(({ value }) => value.unread);
     expect(unread.slice(0, 2).every(({ language }) => names.includes(language))).toBe(true);
     expect(unread.map(({ kind, language }) => `${kind} ${language}`)).toEqual(
-      ['not_read Shell', 'not_read Python (.pyi)', 'not_code .md', 'not_judged no extension', 'not_judged .zzz']);
+      ['not_read C#', 'not_read Python (.pyi)', 'not_code .md', 'not_judged no extension', 'not_judged .zzz']);
   });
 
   it('says that a language server is missing, and lowers the level', async () => {
@@ -122,7 +122,7 @@ describe('the languages call', () => {
 
 describe('a template', () => {
   it.each([
-    ['bin/launch.sh.in', { kind: 'code', name: 'Shell' }], ['config.json.example', { kind: 'not_code' }], ['.env.example', { kind: 'not_code' }],
+    ['bin/launch.sh.in', { kind: 'code', name: 'Shell', reads: { uses: true, find: true, callers: 'none' } }], ['bin/run.ps1.in', { kind: 'code', name: 'PowerShell' }], ['config.json.example', { kind: 'not_code' }], ['.env.example', { kind: 'not_code' }],
     ['Dockerfile.in', { kind: 'not_code' }],
     // No lookup reads the template of a file, also where it reads the file.
     ['app.js.tmpl', { kind: 'code', name: 'JavaScript (.js.tmpl)', reads: { uses: false, find: false, callers: 'none' } }],
@@ -147,8 +147,8 @@ describe('the names', () => {
 });
 
 describe('building a graph', () => {
-  const line = 'Not read: C# (1 file), Python (.pyi) (1 file), Shell (1 file); search their text. Read in part: Astro (1 file), '
-    + 'CSS (1 file), GDScript (1 file), GLSL (1 file), Go (1 file), Java (1 file), PHP (1 file), Ruby (1 file), 2 more. Support could be added.';
+  const line = 'Not read: C# (1 file), Python (.pyi) (1 file); search their text. Read in part: Astro (1 file), '
+    + 'CSS (1 file), GDScript (1 file), GLSL (1 file), Go (1 file), Java (1 file), PHP (1 file), Ruby (1 file), 3 more. Support could be added.';
   it('ends with one line that names the languages not read, and those read in part', () => { expect(unreadLanguagesNotice(root)).toBe(line); });
   it('says so when the commit cannot be read', () => { expect(unreadLanguagesNotice(join(root, 'absent'))).toMatch(/^Languages not checked/u); });
   it('reaches the reader of graph_index, of apg index and of the hook log', async () => {

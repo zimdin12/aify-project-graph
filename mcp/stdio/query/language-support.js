@@ -16,7 +16,7 @@ const words = (text) => text.trim().split(/\s+/u);
 /** What the registry's languages are called. Which extensions they have is the registry's to say. */
 const REGISTERED = Object.freeze({
   typescript: 'TypeScript', javascript: 'JavaScript', python: 'Python', c: 'C/C++', cpp: 'C/C++', php: 'PHP', go: 'Go',
-  rust: 'Rust', ruby: 'Ruby', java: 'Java', kotlin: 'Kotlin', css: 'CSS', glsl: 'GLSL', gdscript: 'GDScript', svelte: 'Svelte', astro: 'Astro',
+  rust: 'Rust', ruby: 'Ruby', java: 'Java', kotlin: 'Kotlin', css: 'CSS', glsl: 'GLSL', gdscript: 'GDScript', svelte: 'Svelte', astro: 'Astro', shell: 'Shell',
 });
 
 /** Code the registry has no row for, by name. */
@@ -28,7 +28,7 @@ const UNREGISTERED = Object.freeze({
   'C#': '.cs .razor .cshtml .csx',
   'F#': '.fs .fsx .fsi',
   'Visual Basic': '.vb',
-  Shell: '.sh .bash .zsh .ksh .fish',
+  Shell: '.zsh .ksh .fish',
   PowerShell: '.ps1 .psm1',
   Batch: '.bat .cmd',
   AutoHotkey: '.ahk',

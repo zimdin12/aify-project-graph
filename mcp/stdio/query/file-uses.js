@@ -198,6 +198,42 @@ function pythonUses({ file, paths, grep }) {
   });
 }
 
+// ── Shell: a path in a command or in quotes that ends in the script's name.
+
+const SHELL = ['.sh', '.bash', '.sh.in'];
+/** Where a script is sourced, started or copied from. Documents name scripts too, and use none. */
+const STARTS_SCRIPTS = [...globsOf(SHELL), ...globsOf(JS_EXTENSIONS), '*.py', '*.ps1', '*.cmd', '*.bat', '*package.json', '*hooks*.json',
+  '*.yml', '*.yaml', '*.toml', '*Dockerfile*', '*Makefile', '*.mk'];
+
+function shellUses({ file, paths, grep }) {
+  const name = basename(file);
+  // What stands before the name: a quote or a gap, then the path as written, with any variable in it.
+  const written = new RegExp(`(^|["'\`\\s=(:,])([^\\s"'\`=(,;|&<>]*)${escape(name)}(?=(["'\`]?)(?:[\\s"'\`;|&),\\]]|$))`, 'gu');
+  return judged(grep([name], STARTS_SCRIPTS), ({ path, text }) => {
+    if (isCommentLine(text) || /^(?:#|rem\b|::)/iu.test(text)) return null;
+    const hash = /\.(?:py|ya?ml|toml|mk|sh|bash|in)$|(?:Dockerfile|Makefile)[^/]*$/u.test(path);
+    const code = hash ? text.replace(/(^|\s)#.*$/u, '') : text;
+    // What a script says about another one is not a use of it.
+    if (SHELL.some((extension) => path.endsWith(extension)) && /^(?:echo|printf)\b/u.test(code)) return null;
+    return strongest([...code.matchAll(written)].map(({ index, 1: gap, 2: before, 3: closing }) => {
+      // In a Python docstring, backticks only set a name off from the prose.
+      const quoted = (path.endsWith('.py') ? /["']/u : /["'`]/u).test(gap) && gap === closing;
+      const started = /(?:^|[\s;&|(!"'`])(?:source|\.|bash|sh|exec|command)\s+["']?$/u.test(code.slice(0, index + gap.length));
+      // Where code is not itself commands, a bare path is prose.
+      if (!quoted && !started && (/\.(?:py|json|[cm]?[jt]sx?|svelte|vue|astro)$/u.test(path) || !before.includes('/'))) return null;
+      // `$HERE/lib/x.sh` says `lib/x.sh` of a folder only the running script knows.
+      const said = before.replace(/^.*[$@{}%][^/]*\//u, '');
+      const tail = `${said.replace(/^(?:\.{1,2}\/)+/u, '')}${name}`;
+      const beside = join(dirname(path), tail);
+      const known = paths.has(beside) ? beside : paths.has(tail) ? tail : null;
+      if (known !== null) return known === file ? 'uses' : null;
+      // The unknown folder may itself hold a copy of this repository: `$MOUNT/app/scripts/x.sh` for `scripts/x.sh`.
+      const inCopy = said !== before && tail.endsWith(`/${file}`) && file.includes('/');
+      return inCopy ? 'uses' : byPathTail(tail, file, paths);
+    }));
+  });
+}
+
 const RULES = [
   { language: 'javascript', extensions: JS_EXTENSIONS, find: javascriptUses,
     cannotSee: ['imports through a package name or a path alias', 'a file name put together while the program runs',
@@ -211,6 +247,8 @@ const RULES = [
     cannotSee: ['a resource path put together while the game runs', 'functions called by name, by signal or through a group'] },
   { language: 'python', extensions: ['.py'], find: pythonUses,
     cannotSee: ['modules imported by a name put together while the program runs', 'names listed over several lines of one import'] },
+  { language: 'shell', extensions: SHELL, find: shellUses,
+    cannotSee: ['a path put together while the script runs', 'a script started by its installed name, or from a program without a file ending'] },
 ];
 
 /** The rule for this file, or null when no language here covers it. */

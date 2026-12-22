@@ -28,6 +28,7 @@
     "proper-lockfile": "^4.1.2",
     "pyright": "^1.1.410",
     "tree-sitter": "^0.22.0",
+    "tree-sitter-bash": "^0.23.3",
     "tree-sitter-c": "^0.23.0",
     "tree-sitter-cpp": "^0.23.0",
     "tree-sitter-css": "^0.23.2",

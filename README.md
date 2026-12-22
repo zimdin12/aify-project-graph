@@ -1,6 +1,6 @@
 # aify-project-graph
 
-On-demand codebase graph map for coding agents. Scans any project with tree-sitter (13 languages), builds a structural graph + precomputed briefs (with EXPORTS list, execution PATHS, feature overlay), and hands the agent a 300-1100-token orientation substrate instead of forcing it to explore with shell.
+On-demand codebase graph map for coding agents. Scans any project with tree-sitter (16 languages), builds a structural graph + precomputed briefs (with EXPORTS list, execution PATHS, feature overlay), and hands the agent a 300-1100-token orientation substrate instead of forcing it to explore with shell.
 
 **Honest measurement, n=1 per arm — read the caveats.** The static brief + overlay reliably beat Grep-only on planning shapes by **~15-20% wall-clock and tool calls** with structurally better feature taxonomy across multiple runs (apg dogfood + 2026-04-26 echoes A/B). That's the consistent win.
 
@@ -192,7 +192,7 @@ The [LLM Wiki critique](https://medium.com/data-science-in-your-pocket/andrej-ka
 | **Storage** | In-memory NetworkX (ephemeral) | SQLite (persistent across sessions) |
 | **Scale** | ~100k nodes (Python memory limit) | 350k+ nodes tested, 1M target |
 | **Freshness** | Full rebuild every run | Git-diff-aware incremental |
-| **Languages** | Per-language Python extractors | Config-driven generic walker (13 languages; configs of 29 to 622 lines) |
+| **Languages** | Per-language Python extractors | Config-driven generic walker (16 languages; configs of 29 to 622 lines) |
 | **Node types** | Code symbols only | Code + directories, docs, configs, routes, entry points, schemas |
 | **Path tracing** | No | `graph_path` — readable execution stories |
 | **Community detection** | Leiden | Leiden (ngraph.leiden, MIT) — matched |
@@ -474,7 +474,7 @@ PATH handleRequest src/server.ts:10
 
 ## Languages
 
-13 languages are extracted by one config-driven walker (`mcp/stdio/ingest/languages/`); which extensions each covers is
+16 languages are extracted by one config-driven walker (`mcp/stdio/ingest/languages/`); which extensions each covers is
 in `mcp/stdio/language-registry.js`.
 
 What the graph gets right is asserted per construct in `tests/unit/ingest/language-matrix.test.js`, on the edges the index
@@ -489,6 +489,7 @@ never measured.
 | Rust (tree-sitter alone; no language server, see #22) | one node per struct, enum and trait; methods in an `impl` contained by their type, also when the `impl` is in another file (bound by the type's name); a trait's required and default methods contained by the trait; `impl Trait for Type`, plain and generic, as IMPLEMENTS; `Type::f()` calls, also through a `use … as` alias, `Self::` and a module path; a free function called through a re-exporting module; `use` items and `mod` files, as `name.rs` or `name/mod.rs`; a method call that several impls could answer binds to none | calls inside macros (`println!`, `vec!`); IMPLEMENTS for an `impl` in a different file from its type (its methods still bind); a blanket `impl<T> Trait for T`, whose methods stay functions of their file with no owner; `extern` function declarations |
 | GDScript (Godot 4) | functions, inner classes with their methods, `class_name`, and enums, signals and constants of a script or class. On one game of 913 scripts every function, class, signal, constant and enum the text declares was found, 15,753 in all; 70 scripts have a spot the grammar cannot read, and lost nothing by it | calls, `extends`, member variables; which files use a script is answered from the text |
 | Svelte, Astro | the script parts, as TypeScript: functions, types, imports and calls, on their own lines. Measured on a site with 26 Astro files (33 declarations) and an interface with 34 Svelte files (40): every one the text shows was found | the markup, so a call made only there has no caller; what a page is used for by its place in the folder |
+| Shell (`.sh`, `.bash`, `.sh.in`) | functions. On two projects with 60 scripts all 214 were found; what looked like three more were JavaScript inside a script | calls: a command's name does not say which script, program or function answers it |
 | Python, TypeScript, C | one function, one call to a helper, one import, per tiny fixture | everything else is unmeasured |
 | JavaScript, Go, Ruby, Java, GLSL, CSS | unmeasured | a probe for #15 found Go method receivers, Java constructors, `new` and records, and Ruby modules, `def self.` and superclasses not extracted |
 
@@ -501,12 +502,12 @@ These gaps come from [the language registry](mcp/stdio/language-registry.js). Th
 against its current rows, so changes cannot silently leave a stale support list here.
 
 <!-- registry-support:start -->
-- No live code-intel backend: `astro`, `css`, `gdscript`, `glsl`, `go`, `java`, `kotlin`, `php`, `ruby`, `rust`, `svelte`.
+- No live code-intel backend: `astro`, `css`, `gdscript`, `glsl`, `go`, `java`, `kotlin`, `php`, `ruby`, `rust`, `shell`, `svelte`.
 - No static symbol extraction for these registered extensions: `.c++`, `.cp`, `.h++`, `.inc`, `.inl`, `.ipp`, `.kt`, `.pyi`.
 <!-- registry-support:end -->
 
 The graph says so itself. `graph_index`, `apg index` and the git hook's log end with one line that names the languages
-in the last commit that nothing reads, or that are read only in part: "Not read: Shell (30 files); search their text.
+in the last commit that nothing reads, or that are read only in part: "Not read: C# (30 files); search their text.
 Read in part: CSS (2 files). Support could be added." The dashboard asks the `languages` call for the same list, with what works for each language and whether its language server is installed.
 The levels are computed from the tables the lookups run on, and a test compares them with real lookups, in
 `tests/unit/query/language-support.test.js`. A web framework that no plugin knows costs only its extra links, such as a
