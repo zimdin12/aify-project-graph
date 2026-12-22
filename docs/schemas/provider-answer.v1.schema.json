@@ -9,7 +9,7 @@
       "required": ["ok", "value", "provenance"],
       "properties": {
         "ok": { "const": true },
-        "value": { "oneOf": [{ "$ref": "#/$defs/subgraph" }, { "$ref": "#/$defs/resolve" }, { "$ref": "#/$defs/stamp" }, { "$ref": "#/$defs/find" }, { "$ref": "#/$defs/callers" }, { "$ref": "#/$defs/references" }, { "$ref": "#/$defs/definitions" }, { "$ref": "#/$defs/impact" }, { "$ref": "#/$defs/uses" }] },
+        "value": { "oneOf": [{ "$ref": "#/$defs/subgraph" }, { "$ref": "#/$defs/resolve" }, { "$ref": "#/$defs/stamp" }, { "$ref": "#/$defs/find" }, { "$ref": "#/$defs/callers" }, { "$ref": "#/$defs/references" }, { "$ref": "#/$defs/definitions" }, { "$ref": "#/$defs/impact" }, { "$ref": "#/$defs/uses" }, { "$ref": "#/$defs/languages" }] },
         "provenance": { "$ref": "#/$defs/provenance" }
       }
     },
@@ -28,7 +28,17 @@
             "reasonCode": { "type": "string", "minLength": 1 },
             "enable": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 2, "maxItems": 2 },
             "candidates": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/graphNode" } },
-            "matched": { "$ref": "#/$defs/count" }, "truncated": { "type": "boolean" }
+            "matched": { "$ref": "#/$defs/count" }, "truncated": { "type": "boolean" },
+            "unread": {
+              "description": "With language_unsupported from uses. kind says whether the file is code that this call does not read, or no code at all (a document, data, a project file). line is there for not_read only: one sentence to show as it is.",
+              "type": "object", "required": ["kind", "language"], "additionalProperties": false,
+              "properties": {
+                "kind": { "enum": ["not_read", "not_code"] },
+                "language": { "type": "string", "minLength": 1 },
+                "line": { "type": "string", "minLength": 1, "maxLength": 240 }
+              },
+              "if": { "properties": { "kind": { "const": "not_read" } } }, "then": { "required": ["line"] }, "else": { "not": { "required": ["line"] } }
+            }
           }
         },
         "provenance": { "$ref": "#/$defs/provenance" }
@@ -37,6 +47,42 @@
   ],
   "$defs": {
     "count": { "type": "integer", "minimum": 0 },
+    "languages": {
+      "description": "Which languages one commit holds and which lookups work for each, from its file list. reads says whether a lookup works for the language, not that every answer is complete. find and callers also need the project's code graph; no_index says when there is none.",
+      "type": "object",
+      "required": ["formatVersion", "commit", "languages", "notCode", "frameworks"],
+      "properties": {
+        "formatVersion": { "$ref": "#/$defs/formatVersion" },
+        "commit": { "description": "The commit whose files were counted, in full.", "type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$" },
+        "languages": {
+          "description": "Every language with at least one file in the commit, most files first. Each name is there once: where some extensions of a language are read less than the others, those have their own row, such as \"Python (.pyi)\". A file type nothing here knows is listed under its extension, as code nobody reads.",
+          "type": "array", "maxItems": 200,
+          "items": {
+            "type": "object", "required": ["name", "extensions", "files", "level", "reads", "server"], "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "extensions": { "description": "Those found in this commit.", "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^\\.[^/]+$" } },
+              "files": { "type": "integer", "minimum": 1 },
+              "level": { "description": "full: uses, find and checked callers. none: none of the three. partly: anything between.", "enum": ["full", "partly", "none"] },
+              "reads": {
+                "type": "object", "required": ["uses", "find", "callers"], "additionalProperties": false,
+                "properties": {
+                  "uses": { "type": "boolean" }, "find": { "type": "boolean" },
+                  "callers": { "description": "checked: a language server confirms them. by_name: links that share a name, unchecked.", "enum": ["checked", "by_name", "none"] }
+                }
+              },
+              "server": { "description": "The language server on this machine. none: this provider uses none for the language. With missing, callers is by_name.", "enum": ["here", "missing", "none"] },
+              "line": { "description": "For partly and none: one sentence to show as it is, with what one can do.", "type": "string", "minLength": 1, "maxLength": 240 }
+            }
+          }
+        },
+        "notCode": { "description": "Files that are no code: documents, data, project files, and files without an extension.", "type": "object", "required": ["files"], "additionalProperties": false, "properties": { "files": { "$ref": "#/$defs/count" } } },
+        "frameworks": {
+          "description": "The web frameworks found in this project whose extra links are made, such as a route to its controller. Found by each plugin's own test on the files on disk, not in the commit. A framework that is not here costs those links only: its language is read as reads says. language is the plugin's main language, spelled as in languages.",
+          "type": "array", "items": { "type": "object", "required": ["name", "language"], "additionalProperties": false, "properties": { "name": { "type": "string", "minLength": 1 }, "language": { "type": "string", "minLength": 1 } } }
+        }
+      }
+    },
     "uses": {
       "description": "Which files use one file, read from the text of one commit; no index is involved. A user is a line that names the file (an import, an include, a res:// path, a class name): a use, not a proven call. users lists product files first, then test files, each group nearest folder first, with one line per file. matched counts all the files found. An empty list is not proof that nothing uses the file: cannotSee says what this search misses, and a reader always shows it.",
       "type": "object",
