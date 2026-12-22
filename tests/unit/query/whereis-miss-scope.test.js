@@ -5,7 +5,7 @@
 // row at all: tree-sitter extraction has no path that emits one, and the only producer is the
 // code-intel importer, which needs a collection this repo does not have.
 //
-// ⇒ `graph_whereis("SEARCH_TYPES")` — an exported const declared in whereis.js itself and
+// ⇒ `graph_whereis("SEARCH_TYPES")` — an exported const
 // imported elsewhere — answers `NO MATCH … Try graph_search`. That sentence is shaped like a
 // fact about the repository. The true fact is about this verb's DECLARATION TABLE.
 //
@@ -22,7 +22,8 @@ import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { graphWhereis, SEARCH_TYPES } from '../../../mcp/stdio/query/verbs/whereis.js';
+import { graphWhereis } from '../../../mcp/stdio/query/verbs/whereis.js';
+import { SEARCH_TYPES } from '../../../mcp/stdio/storage/taxonomy.js';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
 
 let repoRoot;

@@ -1,8 +1,7 @@
 // Structured exact-name definitions, and what the index holds about one function's callers, from the attested index.
-import { SEARCH_TYPES } from '../../mcp/stdio/query/verbs/whereis.js';
 import { unreadFilesNote } from '../../mcp/stdio/query/unread-files.js';
 import { identityNodeIds } from '../../mcp/stdio/query/verbs/symbol_lookup.js';
-import { EXECUTION_FAMILY, CALL_FAMILY, IMPORT_FAMILY } from '../../mcp/stdio/storage/taxonomy.js';
+import { EXECUTION_FAMILY, CALL_FAMILY, IMPORT_FAMILY, SEARCH_TYPES } from '../../mcp/stdio/storage/taxonomy.js';
 import { GraphView, nodeEntry, resolutionOf, SUBGRAPH_HOW } from './provider-subgraph.mjs';
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
 import { repoRelativeProblem } from './provider-paths.mjs';

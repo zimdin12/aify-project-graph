@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
 import { openExistingDb } from '../../../mcp/stdio/storage/db.js';
 import { EXECUTION_FAMILY, CALL_FAMILY } from '../../../mcp/stdio/storage/taxonomy.js';
-import { SEARCH_TYPES } from '../../../mcp/stdio/query/verbs/whereis.js';
+import { SEARCH_TYPES } from '../../../mcp/stdio/storage/taxonomy.js';
 import { answerRequest } from '../../../scripts/lib/provider-requests.mjs';
 import { readDeclarations } from '../../../scripts/lib/provider-lookups.mjs';
 import { readCallers } from '../../../scripts/lib/provider-callers.mjs';

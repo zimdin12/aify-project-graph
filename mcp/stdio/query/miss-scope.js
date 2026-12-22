@@ -10,7 +10,7 @@
 // `mcp/` have no declaration node, and the node-type histogram has NO `Variable` row at all.
 // Tree-sitter extraction has no path that emits one; the only producer is the code-intel
 // importer, which needs a collection most repos do not have. So `graph_whereis("SEARCH_TYPES")`
-// — a constant declared in whereis.js itself — answers NO MATCH.
+// — an exported constant — answers NO MATCH.
 //
 // ★ SCOPE THE DOUBT TO ITS CAUSE, exactly as tightly as a claim. A blanket "results may be
 // incomplete" costs the reader the same as a false statement, because they go and verify

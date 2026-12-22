@@ -72,7 +72,7 @@ export function decayFromCoveredFiles(covered, latest, head, repoRoot) {
 
 import { computeCoverage, isLspVerifiableLanguage } from '../coverage-denominator.js';
 import { openExistingDb, captureExistingSnapshot } from '../../storage/db.js';
-import { CODE_NODE_TYPES } from '../../storage/taxonomy.js';
+import { CODE_NODE_TYPES, SEARCH_TYPES } from '../../storage/taxonomy.js';
 import { readTrustClassificationInputs } from '../../storage/unresolved-refs.js';
 import { classifyPublication, readGraphPublication, ATTESTATION } from '../../storage/publication-schema.js';
 import { loadManifest } from '../../freshness/manifest.js';
@@ -90,7 +90,6 @@ import { getLatestCollection } from '../../code-intel/query.js';
 import { prepareCompileDb } from '../../code-intel/compile-db.js';
 import { resolveClangCl } from '../../code-intel/resolve-clangd.js';
 import { refreshMechanismVerdict } from '../../freshness/refresh-verdict.js';
-import { SEARCH_TYPES } from './whereis.js';
 import { eligibleFilePaths, coveredFilePaths, countInCorpus,
   LANGUAGE_FILE_EXTENSIONS } from './collect_code_intel.js';
 

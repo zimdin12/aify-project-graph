@@ -1,11 +1,10 @@
 import { join } from 'node:path';
 import { openExistingDb } from '../../storage/db.js';
+import { SEARCH_TYPES } from '../../storage/taxonomy.js';
 import { renderCompact } from '../renderer.js';
 import { inspectReadFreshness, prefixReadWarnings, staleNotFoundCaveat } from './read_freshness.js';
 import { noMatchMessage } from '../did-you-mean.js';
 import { missScopeNote, emptyTypesAmong } from '../miss-scope.js';
-
-export const SEARCH_TYPES = ['Function', 'Method', 'Class', 'Interface', 'Type', 'Variable', 'Test', 'Route', 'Entrypoint'];
 
 export async function graphWhereis({ repoRoot, symbol, limit = 5, expand = false }) {
   // ⛔ `limit: 0` ANSWERED A REAL SYMBOL WITH A MISS. the reviewer executed it: the schema
@@ -147,7 +146,7 @@ ${shown} of ${population} — ${basis}. Nothing was truncated.`;
       // the repository; what was actually searched is `label` over SEARCH_TYPES. Measured on
       // this repo's own graph: no `Variable` node exists at all — tree-sitter emits none, and
       // the only producer is the code-intel importer — so every module constant answers NO
-      // MATCH. `graph_whereis("SEARCH_TYPES")`, a constant declared in THIS FILE, was one.
+      // MATCH. `graph_whereis("SEARCH_TYPES")`, an exported constant, was one.
       //
       // ⚠ BOTH MISS ROUTES GET IT. `noMatchMessage` returns suggestions OR the bare wording,
       // and a fix applied to one branch while its sibling keeps the old behaviour is the most

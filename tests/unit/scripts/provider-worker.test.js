@@ -1,5 +1,5 @@
 import { beforeAll, afterAll, it, expect } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -60,6 +60,19 @@ it.each(['relative', 'subfolder'])('refuses a %s repoRoot rather than reading fi
   expect(child.status, child.stderr).toBe(0);
   const out = JSON.parse(child.stdout);
   expect(out).toMatchObject({ id: 'bad-root', ok: false, value: { reasonCode: kind === 'relative' ? 'invalid_request' : 'repository_root_required' } });
+});
+
+// Starting a process can take half a second on a busy PC, and a lookup waits for each one in turn.
+it('a uses question starts four git processes, also as the first question of a fresh worker', () => {
+  const trace = join(empty, '.aify-graph-trace');
+  const ask = (id) => ({ id, call: 'uses', args: { file: 'src/a.js' }, repoRoot: empty });
+  const child = spawnSync(process.execPath, [cli, 'provide'], { cwd: empty, input: `${['one', 'two'].map((id) => JSON.stringify(ask(id))).join('\n')}\n`,
+    encoding: 'utf8', timeout: 30000, env: { ...process.env, GIT_TRACE: trace } });
+  expect(child.status, child.stderr).toBe(0);
+  expect(child.stdout.trim().split('\n').map((line) => JSON.parse(line).ok)).toEqual([true, true]);
+  const started = [...readFileSync(trace, 'utf8').matchAll(/built-in: git (\S+)/gu)].map(([, command]) => command);
+  const perQuestion = ['rev-parse', 'ls-tree', 'show', 'grep'];
+  expect(started).toEqual([...perQuestion, ...perQuestion]);
 });
 
 it('the importable loop is serial, reports malformed input in band and closes its owned resources', async () => {

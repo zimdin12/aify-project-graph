@@ -1,6 +1,6 @@
 // A TYPE THE QUERY LAYER SEARCHES MUST BE A TYPE SOME EXTRACTOR CAN PRODUCE.
 //
-// ⛔ MEASURED 2026-08-19, and it had been true for months. `whereis.js:SEARCH_TYPES` lists nine
+// ⛔ MEASURED 2026-08-19, and it had been true for months. `SEARCH_TYPES` lists nine
 // declaration types. This repo's own graph has ZERO nodes for four of them — Interface, Type,
 // Variable, Route — because no JS/TS extraction path emits them. `Variable` in particular has
 // exactly one producer in the whole codebase, `ingest/code-intel/schema.js` mapping the LSP
@@ -24,7 +24,7 @@
 import { describe, it, expect } from 'vitest';
 import { extractFile } from '../../../mcp/stdio/ingest/extractors/generic.js';
 import { getLanguageConfig } from '../../../mcp/stdio/ingest/languages/index.js';
-import { SEARCH_TYPES } from '../../../mcp/stdio/query/verbs/whereis.js';
+import { SEARCH_TYPES } from '../../../mcp/stdio/storage/taxonomy.js';
 
 // Every construct whose declaration type the query layer claims to search, in one file, so a
 // zero count means "no rule for this AST shape" and not "the fixture never exercised it".

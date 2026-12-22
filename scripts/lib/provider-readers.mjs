@@ -4,7 +4,7 @@ import { realpathSync, statSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { resolveAnchor } from './anchor-resolver.mjs';
-import { makeInstruments, headOf } from './provider-runtime.mjs';
+import { makeInstruments } from './provider-runtime.mjs';
 import { readImpact } from './provider-impact.mjs';
 import { readSubgraph } from './provider-subgraph.mjs';
 import { readDeclarations } from './provider-lookups.mjs';
@@ -20,9 +20,9 @@ export function readProviderRepository(requestedRoot) {
   try {
     const repoRoot = realpathSync(requestedRoot);
     if (!statSync(repoRoot).isDirectory()) throw new Error('not a directory');
-    const gitRoot = realpathSync(execFileSync('git', ['-C', repoRoot, 'rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
-    if (gitRoot !== repoRoot) return { ok: false, problem: 'the granted folder must be the git top level; the provider will not expand the grant to its parent', reasonCode: 'repository_root_required' };
-    return { ok: true, repoRoot, head: headOf(repoRoot) };
+    const [topLevel, head] = execFileSync('git', ['-C', repoRoot, 'rev-parse', '--show-toplevel', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n');
+    if (realpathSync(topLevel) !== repoRoot) return { ok: false, problem: 'the granted folder must be the git top level; the provider will not expand the grant to its parent', reasonCode: 'repository_root_required' };
+    return { ok: true, repoRoot, head };
   } catch {
     return { ok: false, problem: 'the granted repository or its HEAD could not be read', reasonCode: 'repository_unavailable' };
   }

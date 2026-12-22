@@ -23,8 +23,7 @@
 // PRODUCER-EMISSION INVENTORY checked against NODE_TYPES, which is a different instrument and is
 // not built here.
 import { describe, it, expect } from 'vitest';
-import { NODE_TYPES } from '../../../mcp/stdio/storage/taxonomy.js';
-import { SEARCH_TYPES } from '../../../mcp/stdio/query/verbs/whereis.js';
+import { NODE_TYPES, SEARCH_TYPES } from '../../../mcp/stdio/storage/taxonomy.js';
 
 // ⚠ IMPORTED, NOT PARSED. The first version read `SPECIAL_TYPES` out of the orchestrator's SOURCE
 // with a regex, because the list was module-private. the reviewer: "a source parse is

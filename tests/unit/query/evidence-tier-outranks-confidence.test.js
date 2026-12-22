@@ -9,7 +9,7 @@ import { upsertNode } from '../../../mcp/stdio/storage/nodes.js';
 import { upsertEdge } from '../../../mcp/stdio/storage/edges.js';
 import { graphPreflight } from '../../../mcp/stdio/query/verbs/preflight.js';
 import { graphFile } from '../../../mcp/stdio/query/verbs/file.js';
-import { provenanceRank, provenanceRankSql } from '../../../mcp/stdio/query/lsp-evidence.js';
+import { provenanceRank, provenanceRankSql } from '../../../mcp/stdio/query/provenance-rank.js';
 
 // ⛔ CONFIDENCE IS NOT AN EVIDENCE TIER, AND TWO VERBS RANKED BY IT.
 //

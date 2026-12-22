@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { openExistingDb } from '../../storage/db.js';
 import { inspectReadFreshness, prefixReadWarnings } from './read_freshness.js';
-import { SEARCH_TYPES } from './whereis.js';
+import { SEARCH_TYPES } from '../../storage/taxonomy.js';
 import { missScopeNote } from '../miss-scope.js';
 
 function formatLocation(filePath, line) {

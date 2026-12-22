@@ -221,6 +221,9 @@ export const FILE_LEVEL_TYPES = Object.freeze(['File', 'Document', 'Config', 'En
 // A list is right here; THREE copies of a list is the defect.
 export const CODE_NODE_TYPES = Object.freeze(['Function', 'Method', 'Class', 'Interface', 'Type', 'Symbol', 'Test']);
 
+/** The declaration types a search by name looks at. */
+export const SEARCH_TYPES = Object.freeze(['Function', 'Method', 'Class', 'Interface', 'Type', 'Variable', 'Test', 'Route', 'Entrypoint']);
+
 // Provenance-mix call family — the exact set whose EXTRACTED/INFERRED/
 // CODE_INTEL/LSP_VERIFIED split is the analytics trust signal. (Was
 // analytics.js CALL_FAMILY_RELATIONS.) Kept distinct from CALL_FAMILY because it

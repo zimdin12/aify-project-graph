@@ -9,7 +9,7 @@
 // that needs a per-candidate caller summary that is CHEAP enough to run for every candidate shown,
 // which is why this returns a bounded summary rather than the caller rows a verb would render.
 import { CALL_FAMILY } from '../storage/taxonomy.js';
-import { provenanceRankSql } from './lsp-evidence.js';
+import { provenanceRankSql } from './provenance-rank.js';
 
 const asSqlList = (family) => family.map((relation) => `'${relation}'`).join(',');
 
