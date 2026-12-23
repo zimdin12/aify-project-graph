@@ -58,6 +58,7 @@ function outgoing(item) { return { to: item, fromRanges: [item.selectionRange] }
 const _parsedUris = new Set();
 
 // FAKE_LSP_LISTS_FILES_MS=n: like pyright, it logs "Found 2 source files" after n ms and finds no reference before that.
+// With FAKE_LSP_PROGRESS=1 its progress ends then too, like TypeScript's while it loads the project.
 const _listsAfter = Number(process.env.FAKE_LSP_LISTS_FILES_MS ?? 0);
 let _listed = _listsAfter === 0;
 
@@ -90,7 +91,7 @@ function handle(msg) {
         // had an UNREACHABLE branch and passed by never running it (the reviewer, review of
         // b396c0a). The state has to be constructible before a test of it can mean anything.
         if (process.env.FAKE_LSP_INDEXING_FOREVER !== '1') {
-          setTimeout(() => notify('$/progress', { token: 'index', value: { kind: 'end', message: 'ready' } }), 20);
+          setTimeout(() => notify('$/progress', { token: 'index', value: { kind: 'end', message: 'ready' } }), _listsAfter || 20);
         }
       }
       return;

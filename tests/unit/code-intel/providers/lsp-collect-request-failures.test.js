@@ -51,6 +51,11 @@ describe('a server that lists the project first', () => {
     expect(asked.session).toMatchObject({ refsFoundSymbols: 0, refsNotFoundSymbols: 1 });
   }, 30000);
 
+  it('is waited for by its progress when it has no such line, as TypeScript has not', async () => {
+    const out = await collectFrom({ ...lists(4000), FAKE_LSP_PROGRESS: '1' }, undefined);
+    expect(out.session).toMatchObject({ refsFoundSymbols: 1, refsNotFoundSymbols: 0 });
+  }, 30000);
+
   it('makes the collection partial when it takes longer than the budget', async () => {
     const out = await collectFrom(lists(60000), readyMessage, 2000);
     expect(out.status).toBe('partial');

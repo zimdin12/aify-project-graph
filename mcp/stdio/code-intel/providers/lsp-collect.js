@@ -301,6 +301,7 @@ export async function collectViaLsp({ req, language, providerName, providerVersi
   const prov = `${providerName}@${providerVersion}`;
   const fresh = `${freshnessBasis}:${freshnessValue}`;
   let filesProcessed = 0;
+  let waitedForProject = false;
   let budgetExhausted = false;
   let refsFoundSymbols = 0;
   let refsNotFoundSymbols = 0;
@@ -362,8 +363,12 @@ export async function collectViaLsp({ req, language, providerName, providerVersi
       let text = '';
       try { text = fs.readFileSync(abs, 'utf8'); } catch { continue; }
       await client.didOpen(uri, language, text);
-      // Asked before the server knows the project's files, a references answer lacks the callers in the others.
-      if (client.readyMessage) await client.waitForReady(budgetMs - (Date.now() - budgetStart));
+      // Asked before the server knows the project's files, a references answer lacks the callers in the others. Opening the
+      // first file is what makes TypeScript's server load the project, so the wait comes after it.
+      if (!waitedForProject) {
+        await client.waitForIndexReady({ timeoutMs: budgetMs - (Date.now() - budgetStart) });
+        waitedForProject = true;
+      }
       // Wait briefly for the server's first diagnostics publish = parse-ready.
       try {
         const pc = client.diagnosticPublishCount(uri);
