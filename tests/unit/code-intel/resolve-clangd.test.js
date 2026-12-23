@@ -59,6 +59,7 @@ describe('buildClangdSpawn', () => {
     expect(args).toContain('--pch-storage=memory');
     expect(args).toContain('-j=4');
     expect(args).toContain('--limit-results=2000');
+    expect(args, 'clangd would cut at 1,000 without a word').toContain('--limit-references=0');
     expect(args).not.toContain('--background-index=false');
     expect(args.some(a => a.startsWith('--compile-commands-dir'))).toBe(false);
   });

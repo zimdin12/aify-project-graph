@@ -162,6 +162,8 @@ export const CLANGD_RESOURCE_ARGS = Object.freeze([
   '--pch-storage=memory',
   '-j=4',
   '--limit-results=2000',
+  // Without it clangd stops at 1,000 references and does not say so. The callers of ours cut the list, and do say so.
+  '--limit-references=0',
 ]);
 
 // The tuned clangd flags shared by both transports.

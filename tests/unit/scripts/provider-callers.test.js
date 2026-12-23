@@ -12,6 +12,7 @@ import { openExistingDb } from '../../../mcp/stdio/storage/db.js';
 import { expectAbsentWithLiveMatcher } from '../../helpers/live-matcher.js';
 import { answerRequest } from '../../../scripts/lib/provider-requests.mjs';
 import { providerReaders } from '../../../scripts/lib/provider-readers.mjs';
+import { LIVE_BOUNDS } from '../../../scripts/lib/provider-live.mjs';
 
 const validate = new Ajv2020({ strict: false, allErrors: true }).compile(JSON.parse(
   readFileSync(new URL('../../../docs/schemas/provider-answer.v1.schema.json', import.meta.url), 'utf8')));
@@ -132,6 +133,14 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     expect(value.sameName.links, 'CONTROL: the index has a call from a file that includes it').toEqual([{ path: 'src/use.cpp', line: 2, text: 'int go() { return turn(2); }' }]);
     expect(asked.length).toBeGreaterThan(0);
     for (const { warmupFiles } of asked) expect(warmupFiles).toEqual(['src/gear.h']);
+  });
+
+  it('a function with more uses than one answer looks at says so, though the server is ready', async () => {
+    const many = (n) => Array.from({ length: n }, () => REAL[1]);
+    const over = await ask({ symbol: 'split' }, serverSays(many(LIVE_BOUNDS.limit.max + 200)));
+    expect(over.value.checkedBy).toEqual({ languageServer: true, problem: 'only the first 1000 of 1200 uses were looked at. Calls may be missing' });
+    const exact = await ask({ symbol: 'split' }, serverSays(many(LIVE_BOUNDS.limit.max)));
+    expect(exact.value.checkedBy.problem).toBeNull();
   });
 
   it('a ready server that finds no use is believed, and asked twice first', async () => {

@@ -67,8 +67,9 @@ async function askLanguageServer({ target, links, repoRoot, linesOf, invoke }) {
   }
   if (answer.reasonCode === 'language_unsupported') return without(`no language server reads ${extname(target.path)} files here`);
   if (!answer.ok) return without(answer.problem);
-  const { references } = answer.value;
-  const doubt = readingDoubt(answer.value);
+  const { references, matched } = answer.value;
+  const cut = matched.references > references.length ? `only the first ${references.length} of ${matched.references} uses were looked at` : null;
+  const doubt = [readingDoubt(answer.value), cut].filter(Boolean).join('; ') || null;
   if (references.length === 0 && doubt !== null) return without(`${doubt}. It found no use`);
   // What it named is real, whatever it has not read yet.
   return { references, calls: references.filter((reference) => isCall(reference, linesOf)), answered: true, problem: doubt && `${doubt}. Calls may be missing` };
