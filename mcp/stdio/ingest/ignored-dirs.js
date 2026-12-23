@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 
 // Default directory names excluded from both file walking (orchestrator) and
 // special-node sweeping (sweep). Kept here so they stay in sync.
@@ -212,6 +213,11 @@ export function loadEffectiveIgnoredDirs(repoRoot, { env = process.env, skipGiti
   });
 
   return effective;
+}
+
+/** The rules as one short value, to tell whether a graph was built with the same ones. */
+export function ignoreRulesHash(ignoredDirs) {
+  return createHash('sha256').update(JSON.stringify([[...ignoredDirs].sort(), getPathPatterns(ignoredDirs)])).digest('hex').slice(0, 16);
 }
 
 // Returns true if either override file exists — used by the freshness layer

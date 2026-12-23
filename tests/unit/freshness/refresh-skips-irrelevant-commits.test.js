@@ -62,6 +62,10 @@ beforeEach(async () => {
   write('src/a.js', "import logo from './logo.vue';\nexport function a() { return missing(logo); }\n");
   write('game/player.lua', 'function hit() end\n');
   write('only/here.lua', 'function alone() end\n');
+  write('lib/tool.js', 'export function tool() { return 1; }\n');
+  write('lib/made.gen.js', 'export function made() { return 1; }\n');
+  write('vendor/kept.js', 'export function kept() { return 1; }\n');
+  write('src/user.js', "import { tool } from '../lib/tool.js';\nimport { made } from '../lib/made.gen.js';\nexport function user() { return tool() + made(); }\n");
   write('README.md', '# Repo\n\nSee `game/player.lua`, `src/logo.vue` and `src/a.js`.\n');
   commit();
   await ensureFresh({ repoRoot: repo });
@@ -85,6 +89,11 @@ describe('a commit that can change the graph is not', () => {
     ['adds a file nothing reads in a NEW folder, which gets a node', () => write('levels/one.lua', 'x\n')],
     ['deletes the last file in a folder, whose node goes', () => unlinkSync(join(repo, 'only', 'here.lua'))],
     ['changes which files are indexed', () => write('.aifyignore', 'game\n')],
+    ['ignores a folder of code that other code uses', () => write('.aifyignore', 'lib\n')],
+    ['ignores one kind of file', () => write('.aifyignore', '**/*.gen.js\n')],
+    ['ignores a folder in .gitignore', () => write('.gitignore', '.aify-graph/\nlib\n')],
+    ['reads a folder that is left out by default', () => write('.aifyinclude', 'vendor\n')],
+    ['ignores a folder and edits the code that used it', () => { write('.aifyignore', 'lib\n'); write('src/user.js', 'export function user() { return 1; }\n'); }],
     ['adds a CMake file, read by a plugin and by no extractor', () => write('build.cmake', 'add_library(core src/core.cpp)\n')],
     ['adds a Kotlin file, read by a plugin and by no extractor', () => write('src/App.kt', '@RestController\nclass App { @GetMapping("/hi") fun hi() = 1 }\n')],
     ['edits a document', () => write('README.md', '# Repo\n\nSee `src/a.js`.\n')],

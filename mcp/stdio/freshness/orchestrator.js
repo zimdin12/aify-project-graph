@@ -53,6 +53,7 @@ import {
   IGNORED_DIRS,
   isIgnoredDirName,
   isIgnoreRuleFile,
+  ignoreRulesHash,
   loadEffectiveIgnoredDirs,
   normalizeRepoRelativePath,
   pathContainsIgnoredDir,
@@ -463,8 +464,9 @@ export async function ensureFresh({
         const dirtyEntryMap = new Map(dirtyEntries.map((entry) => [entry.path, entry]));
         const structuralChanged = [];
         const cosmetic = [];
-        const newlyReadable = await filesOfNewExtensions({ db, repoRoot, ignoredDirs: effectiveIgnoredDirs, manifest });
-        for (const relPath of new Set([...initialChanged, ...newlyReadable])) {
+        const { entered, left } = readsWhatThisBuildReads(manifest, effectiveIgnoredDirs) ? { entered: [], left: [] }
+          : await filesEnteringAndLeaving({ db, repoRoot, ignoredDirs: effectiveIgnoredDirs });
+        for (const relPath of new Set([...initialChanged, ...entered])) {
           if (pathContainsIgnoredDir(relPath, effectiveIgnoredDirs)) continue;
           if (shouldDeferUntrackedFreshness(db, relPath, dirtyEntryMap.get(relPath))) continue;
           if (cannotChangeGraph(db, repoRoot, relPath)) continue;
@@ -481,7 +483,7 @@ export async function ensureFresh({
 
         // Only structural changes pull in their callers for re-resolution — a
         // cosmetic edit can't have altered any edge, so dependents are safe.
-        filesToProcess = await expandAffectedFiles(db, repoRoot, structuralChanged);
+        filesToProcess = await expandAffectedFiles(db, repoRoot, [...structuralChanged, ...left]);
         // A cosmetic file may have been re-added as a caller of a structural
         // file; if so it must be re-resolved (its calls into the structural
         // file matter), so drop it from the cosmetic set in that case.
@@ -492,7 +494,8 @@ export async function ensureFresh({
           .filter((filePath) => {
             const entry = dirtyEntryMap.get(filePath);
             return !shouldDeferUntrackedFreshness(db, filePath, entry);
-          });
+          })
+          .concat(left);
 
         // Preserve stored fingerprints for the cosmetic-skipped files so the
         // rewritten table stays complete (they keep their old, still-correct
@@ -535,8 +538,8 @@ export async function ensureFresh({
         // manifest commit so we don't re-diff the same range next call, but
         // leave node/edge state and fingerprints untouched.
         if ((commit && manifest.commit !== commit) || JSON.stringify(manifest.dirtyFiles) !== JSON.stringify(indexedDirty)
-          || newExtensions(manifest).length > 0) {
-          await writeManifest(graphDir, { ...manifest, commit, dirtyFiles: indexedDirty, extractedExtensions: EXTRACTED_EXTENSIONS, status: 'ok' });
+          || !readsWhatThisBuildReads(manifest, effectiveIgnoredDirs)) {
+          await writeManifest(graphDir, { ...manifest, commit, dirtyFiles: indexedDirty, ...whatThisBuildReads(effectiveIgnoredDirs), status: 'ok' });
         }
         if (!indexedDirty.length) freshCache.set(repoRoot, { ts: Date.now(), commit: commit ?? undefined, result: noopResult });
         return noopResult;
@@ -640,7 +643,7 @@ export async function ensureFresh({
           // spelling still reads as present on Windows, so this branch was skipped and the loop
           // below REBUILT src/middle.js's nodes from Middle.js's bytes — one file on disk, two File
           // nodes in the graph. Measured; see path-exists.js.
-          if (!existsWithExactCase(repoRoot, relPath)) {
+          if (!existsWithExactCase(repoRoot, relPath) || pathContainsIgnoredDir(relPath, effectiveIgnoredDirs)) {
             deleteNodesForFile(db, relPath);
             continue;
           }
@@ -1027,7 +1030,7 @@ export async function ensureFresh({
         schemaVersion: SCHEMA_VERSION,
         extractorVersion: EXTRACTOR_VERSION,
         parserBundleVersion: PARSER_BUNDLE_VERSION,
-        extractedExtensions: EXTRACTED_EXTENSIONS,
+        ...whatThisBuildReads(effectiveIgnoredDirs),
         dirtyFiles: indexedDirty,
         // Manifest keeps a 500-row SAMPLE for breakdown queries (status/health).
         // ⚠ THE FULL AUTHORITATIVE LIST IS IN THE unresolved_refs TABLE, published by the same
@@ -1439,21 +1442,27 @@ async function expandAffectedFiles(db, repoRoot, changedFiles) {
   return [...affected];
 }
 
-/** Extensions extracted today that this graph was not built with. All of them, for a graph that did not record any. */
-function newExtensions(manifest) {
-  return EXTRACTED_EXTENSIONS.filter((ext) => !(manifest.extractedExtensions ?? []).includes(ext));
+/** What decides which files a build reads, besides the files themselves. The manifest keeps it for the next refresh. */
+const whatThisBuildReads = (ignoredDirs) => ({ extractedExtensions: EXTRACTED_EXTENSIONS, ignoreRules: ignoreRulesHash(ignoredDirs) });
+
+/** Whether the graph was built with today's languages and ignore rules. A graph that did not record them was not. */
+function readsWhatThisBuildReads(manifest, ignoredDirs) {
+  return manifest.ignoreRules === ignoreRulesHash(ignoredDirs)
+    && EXTRACTED_EXTENSIONS.every((ext) => manifest.extractedExtensions?.includes(ext));
 }
 
 /**
- * The files a language added since the last build makes readable. Nothing about them changed in git, so no delta names
- * them, and a graph would answer "not found" for their declarations until its next full rebuild.
+ * The files a new language or a changed ignore rule makes readable, and those of the graph that a rule now leaves out.
+ * Nothing about them changed in git, so no delta names them: the graph would answer "not found" for the first, and keep
+ * answering from the second, until its next full rebuild.
  */
-async function filesOfNewExtensions({ db, repoRoot, ignoredDirs, manifest }) {
-  const added = newExtensions(manifest);
-  if (added.length === 0) return [];
+async function filesEnteringAndLeaving({ db, repoRoot, ignoredDirs }) {
   const held = new Set(db.all("SELECT file_path FROM nodes WHERE type = 'File'").map((row) => row.file_path));
   const files = await listRepoFiles(repoRoot, repoRoot, ignoredDirs);
-  return files.filter((path) => added.some((ext) => path.toLowerCase().endsWith(ext)) && !held.has(path));
+  return {
+    entered: files.filter((path) => hasLanguageConfig(path) && !held.has(path)),
+    left: [...held].filter((path) => hasLanguageConfig(path) && pathContainsIgnoredDir(path, ignoredDirs)),
+  };
 }
 
 async function listRepoFiles(repoRoot, currentDir = repoRoot, ignoredDirs = IGNORED_DIRS) {
