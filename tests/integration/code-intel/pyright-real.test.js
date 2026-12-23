@@ -88,6 +88,15 @@ d('pyright (real): a use in a file nobody opened', () => {
     expect(files, 'a file git ignores is not in the graph').not.toContain('made/copy.py');
   }, 60000);
 
+  it('is said to be possibly missing after its file was renamed, which the server does not know', async () => {
+    const ask = () => providerReaders({ repoRoot: project, head: 'HEAD' }).readLive('references', { file: 'a_core.py', line: 1, col: 5 });
+    expect((await ask()).value.references.map(({ path: file }) => file)).toContain('z_use.py');
+    fs.renameSync(path.join(project, 'z_use.py'), path.join(project, 'z_new.py'));
+    const { value } = await ask();
+    expect(value.references.map(({ path: file }) => file)).not.toContain('z_use.py');
+    expect(value.evidence).toMatchObject({ ready: false, fallback: expect.stringMatching(/added or renamed since/u) });
+  }, 60000);
+
   it('is said to be possibly missing when the configuration names no file', async () => {
     await shutdownAllSessions();
     fs.writeFileSync(path.join(project, 'pyrightconfig.json'), '{ "include": ["nowhere"] }');

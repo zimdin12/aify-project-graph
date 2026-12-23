@@ -58,10 +58,11 @@ it('references waits for a server that is still reading the project, and definit
 it('a use in a file that was deleted since is left out, and the others are answered', async () => {
   const at = (file) => ({ file, range: { start: { line: 1, col: 1 }, end: { line: 1, col: 2 } } });
   const readers = providerReaders({ repoRoot: root, head, invoke: async () => ({
-    status: 'ok', evidence: { exhaustive: false }, referenceLocations: [at('src/deleted.cpp'), at('src/a.cpp'), at('gone/deleted.cpp')], definitionLocations: [],
+    status: 'ok', freshness: 'fresh', evidence: { exhaustive: false, ready: true }, referenceLocations: [at('src/deleted.cpp'), at('src/a.cpp'), at('gone/deleted.cpp')], definitionLocations: [],
   }) });
   const out = await answerRequest({ request: { call: 'references', args: { file: 'src/a.cpp', line: 1, col: 1 } }, head, ...readers });
-  expect(out).toMatchObject({ ok: true, value: { references: [{ path: 'src/a.cpp' }], matched: { references: 1 } } });
+  expect(out).toMatchObject({ ok: true, value: { references: [{ path: 'src/a.cpp' }], matched: { references: 1 },
+    evidence: { ready: false, fallback: expect.stringMatching(/^Locations may be missing: .*no longer there.*added or renamed since\. Read/u) } } });
 });
 
 it('a use in a file that is there and cannot be checked still refuses the answer', async () => {

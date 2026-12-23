@@ -40,11 +40,15 @@ export const LIVE_BOUNDS = Object.freeze({ limit: Object.freeze({ fallback: 100,
 export const READY_WAIT_MS = 15_000;
 
 /** Still at work, as opposed to a server that never says whether it is done, as TypeScript's does without a tsconfig.json. */
-export const isLoading = ({ evidence, freshness }) => evidence.ready === false && freshness !== 'unknown';
+export const isLoading = ({ evidence, freshness }) => evidence.ready === false && freshness !== 'unknown' && freshness !== FILES_CHANGED;
+
+/** The freshness of an answer that named a file which is gone: the server's list of files is older than the folder. */
+const FILES_CHANGED = 'files_changed';
 
 /** Why the server may not have read the whole project, or null when it says that it is ready. */
 export const readingDoubt = ({ evidence, freshness }) => {
   if (evidence.ready !== false) return null;
+  if (freshness === FILES_CHANGED) return 'the language server named a file that is no longer there, so it may not know files added or renamed since';
   return isLoading({ evidence, freshness }) ? 'the language server is still reading the project; ask again'
     : 'the language server does not say whether it read the whole project';
 };
@@ -141,6 +145,7 @@ const refusalOf = ({ ok, problem, reasonCode }) => ({ ok, problem, reasonCode })
 async function checkReturnedPaths({ raw, call, repoRoot, guardPath }) {
   const value = { ...raw };
   const keys = SHAPERS[call].locations;
+  let gone = false;
   for (const key of keys) {
     if (!Array.isArray(raw[key])) continue; // the shaper reports malformed arrays below
     const entries = [];
@@ -151,11 +156,15 @@ async function checkReturnedPaths({ raw, call, repoRoot, guardPath }) {
       }
       const verdict = await checkGuard(guardPath, { repoRoot, file: entry.file });
       // The server still knows a file that was deleted since. What it says about it holds no longer; the rest does.
-      if (verdict.gone) continue;
+      if (verdict.gone) { gone = true; continue; }
       if (!verdict.ok && verdict.reasonCode !== 'path_outside_repository') return refusalOf(verdict);
       entries.push(verdict.ok ? entry : { ...entry, outsideRepo: true });
     }
     value[key] = entries;
+  }
+  if (gone) {
+    value.freshness = FILES_CHANGED;
+    value.evidence = { ...raw.evidence, ready: false };
   }
   return { ok: true, value };
 }
