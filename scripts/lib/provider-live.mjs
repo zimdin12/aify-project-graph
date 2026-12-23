@@ -105,7 +105,7 @@ export async function readLive({ call, args, repoRoot, guardPath, invoke }) {
   const { file, line, col, limit } = parsed.value;
 
   const guarded = await checkGuard(guardPath, { repoRoot, file });
-  if (!guarded.ok) return guarded;
+  if (!guarded.ok) return refusalOf(guarded);
 
   let raw;
   try {
@@ -130,10 +130,12 @@ async function checkGuard(guardPath, request) {
   try { verdict = await guardPath(request); } catch (error) { return unavailable(error?.message ?? String(error)); }
   if (verdict?.ok === true) return { ok: true };
   if (verdict?.ok === false && typeof verdict.problem === 'string' && verdict.problem !== '') {
-    return { ok: false, problem: verdict.problem, reasonCode: typeof verdict.reasonCode === 'string' && verdict.reasonCode !== '' ? verdict.reasonCode : 'path_outside_repository' };
+    return { ok: false, problem: verdict.problem, reasonCode: typeof verdict.reasonCode === 'string' && verdict.reasonCode !== '' ? verdict.reasonCode : 'path_outside_repository', gone: verdict.gone === true };
   }
   return unavailable('the path check gave no verdict');
 }
+
+const refusalOf = ({ ok, problem, reasonCode }) => ({ ok, problem, reasonCode });
 
 /** Resolve returned paths too: a lexically local location may be a junction into another repository. */
 async function checkReturnedPaths({ raw, call, repoRoot, guardPath }) {
@@ -148,7 +150,9 @@ async function checkReturnedPaths({ raw, call, repoRoot, guardPath }) {
         continue;
       }
       const verdict = await checkGuard(guardPath, { repoRoot, file: entry.file });
-      if (!verdict.ok && verdict.reasonCode !== 'path_outside_repository') return verdict;
+      // The server still knows a file that was deleted since. What it says about it holds no longer; the rest does.
+      if (verdict.gone) continue;
+      if (!verdict.ok && verdict.reasonCode !== 'path_outside_repository') return refusalOf(verdict);
       entries.push(verdict.ok ? entry : { ...entry, outsideRepo: true });
     }
     value[key] = entries;

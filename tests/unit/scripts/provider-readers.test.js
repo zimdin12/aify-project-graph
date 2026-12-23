@@ -55,6 +55,23 @@ it('references waits for a server that is still reading the project, and definit
   expect(handlers.codeIntelDefinitions.mock.calls[0][0].waitForReadyMs).toBeUndefined();
 });
 
+it('a use in a file that was deleted since is left out, and the others are answered', async () => {
+  const at = (file) => ({ file, range: { start: { line: 1, col: 1 }, end: { line: 1, col: 2 } } });
+  const readers = providerReaders({ repoRoot: root, head, invoke: async () => ({
+    status: 'ok', evidence: { exhaustive: false }, referenceLocations: [at('src/deleted.cpp'), at('src/a.cpp'), at('gone/deleted.cpp')], definitionLocations: [],
+  }) });
+  const out = await answerRequest({ request: { call: 'references', args: { file: 'src/a.cpp', line: 1, col: 1 } }, head, ...readers });
+  expect(out).toMatchObject({ ok: true, value: { references: [{ path: 'src/a.cpp' }], matched: { references: 1 } } });
+});
+
+it('a use in a file that is there and cannot be checked still refuses the answer', async () => {
+  const { readLive } = await import('../../../scripts/lib/provider-live.mjs');
+  const out = await readLive({ call: 'references', args: { file: 'src/a.cpp', line: 1, col: 1 }, repoRoot: root,
+    invoke: async () => ({ status: 'ok', evidence: { exhaustive: false }, referenceLocations: [{ file: 'src/locked.cpp', range: null }], definitionLocations: [] }),
+    guardPath: ({ file }) => (file === 'src/locked.cpp' ? { ok: false, reasonCode: 'file_unavailable', problem: 'src/locked.cpp could not be read' } : { ok: true }) });
+  expect(out).toEqual({ ok: false, reasonCode: 'file_unavailable', problem: 'src/locked.cpp could not be read' });
+});
+
 it('a returned repository-relative path resolving outside is withheld before presentation', async () => {
   const readers = providerReaders({ repoRoot: root, head, invoke: async () => ({
     status: 'ok', evidence: { exhaustive: false },

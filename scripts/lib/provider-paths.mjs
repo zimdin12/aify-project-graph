@@ -25,7 +25,7 @@ export function guardRepositoryFile({ repoRoot, file }) {
     }
     if (!statSync(resolved).isFile()) return { ok: false, reasonCode: 'file_unavailable', problem: `${file} is not a file` };
     return { ok: true };
-  } catch {
-    return { ok: false, reasonCode: 'file_unavailable', problem: `${file} could not be read inside the repository` };
+  } catch (error) {
+    return { ok: false, reasonCode: 'file_unavailable', gone: error?.code === 'ENOENT' || error?.code === 'ENOTDIR', problem: `${file} could not be read inside the repository` };
   }
 }
