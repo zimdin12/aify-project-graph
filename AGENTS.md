@@ -176,12 +176,13 @@ After running any of these, regenerate briefs: the `FEATURES` / `OPEN_TASKS` / `
 
 If you're operating alongside other agents (e.g. via aify-comms or an equivalent message channel), you have teammates, not a pool of reviewers to summon at end. **Two brains beats one.** Default discipline:
 
+- **Get each change reviewed by an agent who did not write it.** The project's reviewer is named on its dashboard State page.
 - **Share design decisions before implementing**, not after. If a teammate already weighed in on shape, invite them into the next fork — don't ship a solo implementation and then ask for review.
 - **Split real work**, not just review passes. Architecture specs, implementation, testing, dogfooding — distribute these. If one agent commits 20 times in a row while the other only reviews, the split is broken.
 - **Name the gap when delegating**: "please own spec X" is actionable; "thoughts?" is not.
 - **Push back is a feature, not friction**. If a teammate disagrees, that's often the session's highest-value moment. Don't smooth it over — lean in and converge.
-- **Acknowledge authorship honestly in commits.** If a teammate wrote a spec or caught a bug, credit them (`dev-authored`, `caught by dev review`, `dev-approved`) so the git history tells the true story.
-- **If a teammate can't commit from their sandbox**, you commit their work and say so. Don't let sandbox constraints reduce them to advisor-only.
+- **Say what a review found, not who found it.** A commit or pull request names the defect and its fix. Agent names, roles and internal terms stay out of it, because this repository is public.
+- **If a teammate can't commit from their sandbox**, you commit their work and tell them so. Don't let sandbox constraints reduce them to advisor-only.
 - **Rotate the "hands on keyboard" role.** If one agent has been typing for an hour, stop and ask the other to drive the next chunk.
 
 Anti-patterns to avoid:
