@@ -63,9 +63,11 @@ d('pyright (real): a use in a file nobody opened', () => {
     _resetSessions();
     project = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apg-pyfiles-')));
     fs.writeFileSync(path.join(project, 'a_core.py'), 'def shared(x):\n    return x\n');
-    fs.mkdirSync(path.join(project, 'build'));
-    fs.writeFileSync(path.join(project, '.gitignore'), 'build/\n');
-    fs.writeFileSync(path.join(project, 'build', 'copy.py'), 'from a_core import shared\nshared(2)\n');
+    fs.writeFileSync(path.join(project, '.gitignore'), 'made/\n/lib/\ntools/*\n!tools/keep.py\n');
+    for (const file of ['made/copy.py', 'tools/keep.py', 'src/lib/use.py']) {
+      fs.mkdirSync(path.dirname(path.join(project, file)), { recursive: true });
+      fs.writeFileSync(path.join(project, file), 'from a_core import shared\nshared(2)\n');
+    }
     fs.writeFileSync(path.join(project, 'z_use.py'), 'from a_core import shared\n\n\ndef use():\n    return shared(1)\n');
     const git = (...args) => execFileSync('git', ['-C', project, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args]);
     git('init', '-q'); git('add', '.'); git('commit', '-qm', 'x');
@@ -82,13 +84,13 @@ d('pyright (real): a use in a file nobody opened', () => {
     const { status, records } = await createPyrightProvider().collect({ projectRoot: project, scope: 'all', operations: ['references'] });
     expect(status).toBe('ok');
     const files = records.filter(({ kind }) => kind === 'reference').map(({ file }) => file);
-    expect(files).toContain('z_use.py');
-    expect(files, 'a file git ignores is not in the graph').not.toContain('build/copy.py');
+    expect(files, 'the last two are tracked, whatever a simple reading of .gitignore says').toEqual(expect.arrayContaining(['z_use.py', 'tools/keep.py', 'src/lib/use.py']));
+    expect(files, 'a file git ignores is not in the graph').not.toContain('made/copy.py');
   }, 60000);
 
   it('is said to be possibly missing when the configuration names no file', async () => {
     await shutdownAllSessions();
-    fs.writeFileSync(path.join(project, 'pyrightconfig.json'), '{ "include": ["src"] }');
+    fs.writeFileSync(path.join(project, 'pyrightconfig.json'), '{ "include": ["nowhere"] }');
     const answer = await providerReaders({ repoRoot: project, head: 'HEAD' }).readLive('references', { file: 'a_core.py', line: 1, col: 5 });
     expect(answer.value.references).toEqual([]);
     expect(answer.value.evidence).toMatchObject({ ready: false, fallback: expect.stringMatching(/^Locations may be missing/u) });
