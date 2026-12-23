@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { isAbsolute } from 'node:path';
 import { answerRequest, PROVIDER_FORMAT_VERSION } from './provider-requests.mjs';
 import { providerReaders, readProviderRepository } from './provider-readers.mjs';
-import { retainLiveSessions, shutdownAllSessions } from '../../mcp/stdio/code-intel/live.js';
+import { indexingSessions, retainLiveSessions, shutdownAllSessions } from '../../mcp/stdio/code-intel/live.js';
 
 const object = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -33,10 +33,22 @@ export async function answerProviderRequest(request, { invoke } = {}) {
   return answerRequest({ request, head, ...providerReaders({ repoRoot, head, invoke }) });
 }
 
-async function answerLine(line, answer) {
+/**
+ * The host's own question about this worker, `{ id, call: 'indexing', args: {} }`: is a language server still building its
+ * index? The host does not end the worker then (aify-env#97), and shows `servers: [{ repoRoot, language, since }]`. It names
+ * no repository, and is not one of the calls the dashboard may ask.
+ */
+const isWorkerQuestion = (request) => object(request) && request.call === 'indexing' && typeof request.id === 'string' && request.id !== ''
+  && object(request.args) && Object.keys(request.args).length === 0 && Object.keys(request).length === 3;
+
+async function answerLine(line, answer, indexing) {
   let request;
   try { request = JSON.parse(line); }
   catch { return { id: null, ...refusal('each input line must contain one JSON request', 'invalid_request') }; }
+  if (isWorkerQuestion(request)) {
+    const servers = indexing();
+    return { id: request.id, ok: true, indexing: servers.length > 0, ...(servers.length > 0 ? { servers } : {}) };
+  }
   const id = typeof request?.id === 'string' ? request.id : null;
   const problem = wireProblem(request);
   if (problem) return { id, ...refusal(problem, 'invalid_request') };
@@ -51,7 +63,7 @@ async function writeAnswer(output, answer) {
 /** Importable entry. One awaited line at a time; closing stdin drains that request and closes owned LSP sessions. */
 export async function runProvide(argv = [], {
   input = process.stdin, output = process.stdout, errorOutput = process.stderr,
-  answer = answerProviderRequest, close = shutdownAllSessions,
+  answer = answerProviderRequest, indexing = indexingSessions, close = shutdownAllSessions,
 } = {}) {
   if (argv.length > 0) {
     errorOutput.write('Usage: apg provide\nReads {id, call, args, repoRoot} as one JSON request per stdin line.\n');
@@ -60,7 +72,7 @@ export async function runProvide(argv = [], {
   const release = retainLiveSessions();
   const lines = createInterface({ input, crlfDelay: Infinity, terminal: false });
   try {
-    for await (const line of lines) await writeAnswer(output, await answerLine(line, answer));
+    for await (const line of lines) await writeAnswer(output, await answerLine(line, answer, indexing));
     return 0;
   } catch {
     errorOutput.write('apg provide: worker input/output failed\n');

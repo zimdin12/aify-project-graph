@@ -139,6 +139,15 @@ export function retainLiveSessions() {
   };
 }
 
+/**
+ * The open language servers that are building their index, by their own reports. Ending one now loses that work. One that
+ * hangs in the middle stays in this list, with the time it began, until it ends.
+ */
+export function indexingSessions() {
+  return [...SESSIONS.values()].filter(({ client }) => !client.dead && client.indexingSince)
+    .map(({ client, language, projectRoot }) => ({ repoRoot: projectRoot, language, since: client.indexingSince.toISOString() }));
+}
+
 export async function shutdownAllSessions() {
   for (const session of SESSIONS.values()) {
     clearTimeout(session.idleTimer);

@@ -106,3 +106,29 @@ it('the importable loop is serial, reports malformed input in band and closes it
   expect(maxActive).toBe(1);
   expect(closed).toBe(1);
 });
+
+it('answers the host whether an index is being built, between other questions and only in that exact form', async () => {
+  const { runProvide } = await import('../../../scripts/lib/provider-worker.mjs');
+  const input = new PassThrough();
+  let output = '';
+  const stream = new Writable({ write(chunk, _encoding, done) { output += chunk; done(); } });
+  const server = { repoRoot: indexed, language: 'cpp', since: '2026-12-23T01:05:00.000Z' };
+  const states = [[server], []];
+  const asked = [];
+  const run = runProvide([], { input, output: stream, errorOutput: stream, indexing: () => states.shift(), close: async () => {},
+    answer: async (request) => { asked.push(request.id); return { ok: false, problem: 'fixture' }; } });
+  input.end([{ id: 'busy', call: 'indexing', args: {} }, { id: 'find', call: 'find', args: {}, repoRoot: indexed }, { id: 'done', call: 'indexing', args: {} },
+    { id: 'with-args', call: 'indexing', args: { x: 1 } }, { id: 'with-root', call: 'indexing', args: {}, repoRoot: indexed }, { call: 'indexing', args: {} }]
+    .map((request) => JSON.stringify(request)).join('\n'));
+  expect(await run).toBe(0);
+  const answers = output.trim().split('\n').map(JSON.parse);
+  expect(answers[0]).toEqual({ id: 'busy', ok: true, indexing: true, servers: [server] });
+  expect(answers[2]).toEqual({ id: 'done', ok: true, indexing: false });
+  expect(answers.slice(3).map(({ ok }) => ok)).toEqual([false, false, false]);
+  expect(asked, 'the worker question never reaches the project calls').toEqual(['find', 'with-root']);
+});
+
+it('the real CLI says no index is being built when no language server is open', () => {
+  const child = spawnSync(process.execPath, [cli, 'provide'], { cwd: indexed, input: '{"id":"a","call":"indexing","args":{}}\n', encoding: 'utf8', timeout: 30000 });
+  expect(JSON.parse(child.stdout)).toEqual({ id: 'a', ok: true, indexing: false });
+});

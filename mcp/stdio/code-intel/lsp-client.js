@@ -124,6 +124,8 @@ export class LspClient extends EventEmitter {
     this.indexingState = 'unknown';
     /** The server looked for the project's files and found none, so it knows only the open ones, and waiting changes nothing. */
     this.foundNoProject = false;
+    /** When the server reported that it began to build its index, or null while it is not building one. */
+    this.indexingSince = null;
     // Plan #14 Step B: workspace-warm evidence counter. Distinguishes
     // 'cold' (zero files opened in this session — no readiness possible)
     // from 'unknown' (older adapter can't classify) and from 'fresh'
@@ -570,10 +572,12 @@ export class LspClient extends EventEmitter {
 
   _markIndexingStarted() {
     this.indexingState = 'indexing';
+    this.indexingSince ??= new Date();
   }
 
   _markIndexingEnded() {
     this.indexingState = this.progressTokens.size > 0 ? 'indexing' : 'ready';
+    if (this.indexingState === 'ready') this.indexingSince = null;
     this._resolveReadyWaiters();
   }
 
