@@ -14,6 +14,7 @@
 import { describe, it, expect } from 'vitest';
 import { constructCoverageClause, NOT_MODELLED_BY_LANGUAGE } from '../../../mcp/stdio/query/lsp-evidence.js';
 import { LANGUAGE_CONFIGS } from '../../../mcp/stdio/ingest/languages/index.js';
+import { extractFile } from '../../../mcp/stdio/ingest/extractors/generic.js';
 
 // ⛔ The registry is an ARRAY of config objects. My first measurement called Object.keys on it and
 // read the INDICES as language names, reporting "0 of 12" — including cpp, which demonstrably has a
@@ -76,6 +77,15 @@ describe('the NOT MODELLED contract covers the whole language registry', () => {
       expect(constructCoverageClause(lang), `${lang} must name the received-parameter case`)
         .toMatch(/received as a parameter/);
     }
+  });
+
+  it('Godot and shell scripts say that no call at all is read, as long as the extractor reads none', () => {
+    const callsOf = (language, filePath, source) => extractFile({ filePath, source, config: LANGUAGE_CONFIGS.find((c) => c.language === language) })
+      .refs.filter(({ relation }) => relation === 'CALLS').map(({ target }) => target);
+    expect(callsOf('python', 'a.py', 'def sink():\n    pass\ndef direct():\n    sink()\n'), 'control: a language whose calls are read').toEqual(['sink']);
+    expect(callsOf('gdscript', 'a.gd', 'func sink():\n\tpass\nfunc direct():\n\tsink()\n')).toEqual([]);
+    expect(callsOf('shell', 'a.sh', 'sink() { :; }\ndirect() { sink; }\n')).toEqual([]);
+    for (const lang of ['gdscript', 'shell']) expect(constructCoverageClause(lang)).toMatch(/NOT MODELLED: calls\./);
   });
 
   it('⛔ every clause disclaims that it is about the ANALYSIS, not about this symbol', () => {

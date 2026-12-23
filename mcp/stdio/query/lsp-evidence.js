@@ -401,6 +401,11 @@ export const NOT_MODELLED_BY_LANGUAGE = Object.freeze({
     + ' to the heuristic graph.' + DYNAMIC_DISPATCH_NOTE,
   rust: ' NOT MODELLED: a call through a function value the caller received as a parameter is'
     + ' invisible to the heuristic graph.' + DYNAMIC_DISPATCH_NOTE,
+  // These are read for declarations only, so "no callers" is what every function in them gets.
+  gdscript: ' NOT MODELLED: calls. Godot scripts are read for their declarations only, so no call in one is in the graph.'
+    + ' Search the text for callers.' + DYNAMIC_DISPATCH_NOTE,
+  shell: ' NOT MODELLED: calls. Shell scripts are read for their declarations only, so no call in one is in the graph.'
+    + ' Search the text for callers.' + DYNAMIC_DISPATCH_NOTE,
   // ⚠ STILL MEASURED-SILENT AND UNINVESTIGATED. No fixture has established what our extractor misses
   // for these, and a clause asserting a blind spot without one would be invented. `null` is a
   // recorded decision; the forced-door test below requires the KEY, not a clause.
