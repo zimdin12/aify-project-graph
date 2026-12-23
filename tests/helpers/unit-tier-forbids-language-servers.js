@@ -18,6 +18,8 @@ const LANGUAGE_SERVER = /clangd|typescript-language-server|tsserver|pyright|lang
 
 function refuseIfLanguageServer(name, command, rest) {
   const args = Array.isArray(rest[0]) ? rest[0] : [];
+  // Asking its version starts no server. On Linux clangd is found by name on PATH, and the product asks that first.
+  if (args.length === 1 && args[0] === '--version') return;
   const commandLine = [command, ...args].join(' ');
   if (!LANGUAGE_SERVER.test(commandLine)) return;
   const file = process.env.APG_UNIT_TEST_FILE ?? '(unknown test file)';

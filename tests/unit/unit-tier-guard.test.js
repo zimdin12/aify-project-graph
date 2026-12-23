@@ -24,9 +24,16 @@ afterEach(() => {
 
 describe('the unit-tier language-server guard', () => {
   it('★★★ a refusal that the caller swallows is still recorded, with this file named', () => {
-    try { spawnSync('clangd-apg-guard-probe', ['--version']); } catch { /* product code does this */ }
+    try { spawnSync('clangd-apg-guard-probe', ['--background-index']); } catch { /* product code does this */ }
     expect(recorded()).toContain('unit-tier-guard.test.js');
-    expect(recorded()).toContain('clangd-apg-guard-probe --version');
+    expect(recorded()).toContain('clangd-apg-guard-probe --background-index');
+  });
+
+  it('asking only for the version starts no server and is let through; with anything else it is refused', () => {
+    expect(spawnSync('clangd-apg-guard-probe', ['--version']).error?.code).toBe('ENOENT');
+    expect(recorded()).toBe('');
+    expect(() => spawnSync('clangd-apg-guard-probe', ['--version', '--background-index'])).toThrow(/language server/u);
+    expect(recorded()).toContain('--version --background-index');
   });
 
   it('★★★ a node child the test starts carries the guard, and its refusal is recorded too', () => {

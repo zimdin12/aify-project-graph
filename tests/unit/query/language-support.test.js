@@ -57,9 +57,10 @@ describe('the stated levels are what the lookups do', () => {
   it.each(Object.keys(FILES))('%s', async (file) => {
     const path = `${file.slice(2)}/${file}`;
     const { reads, name, line } = rowOf(file);
-    // A language called checked must have a server to ask, and that server is not started here. For every other one the
-    // real live path runs, which must refuse before it starts anything.
-    const invoke = reads.callers === 'checked' ? async () => ({ status: 'ok', references: [] }) : undefined;
+    // A language called checked must have a server to ask, and that server is not started here. It is not called so where
+    // the server is not installed. For every other language the real live path runs, which must refuse before it starts anything.
+    const served = liveLanguageFor({ file }) !== null;
+    const invoke = served ? async () => ({ status: 'ok', references: [] }) : undefined;
     const readers = providerReaders({ repoRoot: root, head, invoke });
 
     const uses = await ask('uses', { file: path }, readers);
@@ -70,8 +71,8 @@ describe('the stated levels are what the lookups do', () => {
 
     const callers = await ask('callers', { symbol: 'alpha', file: path }, readers);
     expect(callers.ok, 'callers').toBe(reads.find);
-    if (reads.callers === 'checked') expect(liveLanguageFor({ file })).not.toBeNull();
-    else if (reads.find) expect(callers.value.checkedBy).toEqual({ languageServer: false, problem: expect.stringContaining('no language server reads') });
+    if (reads.callers === 'checked') expect(served).toBe(true);
+    else if (reads.find && !served) expect(callers.value.checkedBy).toEqual({ languageServer: false, problem: expect.stringContaining('no language server reads') });
     if (reads.find && reads.callers !== 'checked') expect(callers.value.sameName.matched > 0, 'callers by name').toBe(reads.callers === 'by_name');
   });
 
