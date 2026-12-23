@@ -192,7 +192,7 @@ The [LLM Wiki critique](https://medium.com/data-science-in-your-pocket/andrej-ka
 | **Storage** | In-memory NetworkX (ephemeral) | SQLite (persistent across sessions) |
 | **Scale** | ~100k nodes (Python memory limit) | 350k+ nodes tested, 1M target |
 | **Freshness** | Full rebuild every run | Git-diff-aware incremental |
-| **Languages** | Per-language Python extractors | Config-driven generic walker (16 languages; configs of 29 to 622 lines) |
+| **Languages** | Per-language Python extractors | Config-driven generic walker (16 languages; configs of 15 to 624 lines) |
 | **Node types** | Code symbols only | Code + directories, docs, configs, routes, entry points, schemas |
 | **Path tracing** | No | `graph_path` — readable execution stories |
 | **Community detection** | Leiden | Leiden (ngraph.leiden, MIT) — matched |
