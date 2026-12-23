@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import path from 'node:path';
 import { LspClient, canonicalUri } from '../../../mcp/stdio/code-intel/lsp-client.js';
+import { getBackend } from '../../../mcp/stdio/code-intel/backends.js';
 
 const itWin = process.platform === 'win32' ? it : it.skip;
 
@@ -145,6 +146,38 @@ describe('LspClient (against fake server)', () => {
     const hover = await client.hover('file:///r/src/foo.cpp', { line: 0, character: 5 });
     expect(hover.contents.value).toMatch(/void foo/);
     await client.shutdown();
+  });
+});
+
+describe('a server that says in its log when it knows the project (pyright)', () => {
+  const notify = (client, method, params) => client._handle({ jsonrpc: '2.0', method, params });
+  const progress = (client, kind) => notify(client, '$/progress', { token: 't', value: { kind, title: 'Finding references' } });
+  const log = (client, message) => notify(client, 'window/logMessage', { type: 3, message });
+  const startedAs = async (spawn) => {
+    const client = new LspClient({ command: process.execPath, args: [fakeServer], rootUri: 'file:///r', ...spawn });
+    await client.start();
+    await client.didOpen('file:///r/a.py', 'python', 'x = 1');
+    return client;
+  };
+  const { readyMessage } = getBackend('python').spawnFor(process.cwd());
+
+  it.each(['Found 1 source file', 'Found 1008 source files', 'No source files found.'])('is reading until it logs "%s", whatever its own progress says', async (line) => {
+    const client = await startedAs({ readyMessage });
+    try {
+      progress(client, 'begin'); progress(client, 'end');
+      log(client, 'No include entries specified; assuming /r');
+      expect(client.navigationFreshness()).toBe('stale');
+      log(client, line);
+      expect(client.navigationFreshness()).toBe('fresh');
+    } finally { await client.shutdown(); }
+  });
+
+  it('takes no log line as ready from a server that reports progress', async () => {
+    const client = await startedAs({});
+    try {
+      log(client, 'Found 6 source files');
+      expect(client.navigationFreshness()).toBe('unknown');
+    } finally { await client.shutdown(); }
   });
 });
 

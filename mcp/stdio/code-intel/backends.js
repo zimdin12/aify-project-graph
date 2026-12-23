@@ -27,8 +27,11 @@ function tsSpawnFor(projectRoot) {
   return nodeLspSpawn({ pkgName: 'typescript-language-server', binName: 'typescript-language-server', args: ['--stdio'], projectRoot });
 }
 
-function pythonSpawnFor(projectRoot) {
-  return nodeLspSpawn({ pkgName: 'pyright', binName: 'pyright-langserver', args: ['--stdio'], projectRoot });
+/** pyright lists the project's files first, and logs this when it is done. A references answer before that lacks files. */
+const PYRIGHT_LISTED_FILES = /^(?:Found \d+ source files?|No source files found\.)$/u;
+
+export function pythonSpawnFor(projectRoot) {
+  return { ...nodeLspSpawn({ pkgName: 'pyright', binName: 'pyright-langserver', args: ['--stdio'], projectRoot }), readyMessage: PYRIGHT_LISTED_FILES };
 }
 
 // language → backend descriptor.

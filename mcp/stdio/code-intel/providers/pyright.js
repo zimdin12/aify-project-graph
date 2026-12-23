@@ -8,7 +8,7 @@
 // Python caller set to a FLOOR rather than "safe to delete".
 
 import { lspExtensions } from '../../language-registry.js';
-import { nodeLspSpawn } from '../node-bin.js';
+import { pythonSpawnFor } from '../backends.js';
 import { collectViaLsp } from './lsp-collect.js';
 import { enumerateFirstPartyFiles } from '../enumerate-first-party.js';
 
@@ -22,10 +22,6 @@ const EXTS = ADMITTED_EXTENSIONS;
 // real Python concerns that a generic .gitignore may not name; everything else (node_modules,
 // build output, and this repo's `reference/`) comes from the repository's own configuration.
 const PY_EXTRA_SKIP_DIRS = ['site-packages', '.mypy_cache'];
-
-export function pythonSpawnFor(projectRoot) {
-  return nodeLspSpawn({ pkgName: 'pyright', binName: 'pyright-langserver', args: ['--stdio'], projectRoot });
-}
 
 function enumeratePyFiles(projectRoot, { maxFiles = 200 } = {}) {
   return enumerateFirstPartyFiles(projectRoot, {
@@ -57,4 +53,4 @@ export function createPyrightProvider({ spawn } = {}) {
   };
 }
 
-export { enumeratePyFiles };
+export { enumeratePyFiles, pythonSpawnFor };

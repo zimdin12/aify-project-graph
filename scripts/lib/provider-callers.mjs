@@ -13,18 +13,13 @@ import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { inferLanguage } from '../../mcp/stdio/code-intel/backends.js';
 import { readIndexedCallers } from './provider-lookups.mjs';
-import { readLive, LIVE_BOUNDS } from './provider-live.mjs';
+import { isLoading, readingDoubt, readLive, LIVE_BOUNDS, READY_WAIT_MS } from './provider-live.mjs';
 import { guardRepositoryFile } from './provider-paths.mjs';
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
 import { GraphView, nodeEntry } from './provider-subgraph.mjs';
 
 const SAME_NAME_SHOWN = 5;
 const TEXT_SHOWN = 160;
-/**
- * How long one question may wait, in all, for a server that is reading the project; a ready server does not wait. One
- * worker answers every project's questions in turn, so the others wait as long.
- */
-const READY_WAIT_MS = 15_000;
 /** How many files with a possible call are opened for the server in one question. */
 const FILES_OPENED = 30;
 const SAME_NAME_NOTE = 'These lines call something of this name. Nothing checked that it is this one.';
@@ -72,16 +67,12 @@ async function askLanguageServer({ target, links, repoRoot, linesOf, invoke }) {
   }
   if (answer.reasonCode === 'language_unsupported') return without(`no language server reads ${extname(target.path)} files here`);
   if (!answer.ok) return without(answer.problem);
-  const { references, evidence } = answer.value;
-  const doubt = evidence.ready !== false ? null : isLoading(answer.value) ? 'the language server is still reading the project; ask again'
-    : 'the language server does not say whether it read the whole project';
+  const { references } = answer.value;
+  const doubt = readingDoubt(answer.value);
   if (references.length === 0 && doubt !== null) return without(`${doubt}. It found no use`);
   // What it named is real, whatever it has not read yet.
   return { references, calls: references.filter((reference) => isCall(reference, linesOf)), answered: true, problem: doubt && `${doubt}. Calls may be missing` };
 }
-
-/** Still at work, as opposed to a server that never says whether it is done, as TypeScript's does without a tsconfig.json. */
-const isLoading = ({ evidence, freshness }) => evidence.ready === false && freshness !== 'unknown';
 
 /**
  * Files that import the target and hold a link, and in which the server named no use. A TypeScript server without a tsconfig.json knows

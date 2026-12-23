@@ -353,6 +353,8 @@ export async function collectViaLsp({ req, language, providerName, providerVersi
       let text = '';
       try { text = fs.readFileSync(abs, 'utf8'); } catch { continue; }
       await client.didOpen(uri, language, text);
+      // Asked before the server knows the project's files, a references answer lacks the callers in the others.
+      if (client.readyMessage) await client.waitForReady(budgetMs - (Date.now() - budgetStart));
       // Wait briefly for the server's first diagnostics publish = parse-ready.
       try {
         const pc = client.diagnosticPublishCount(uri);

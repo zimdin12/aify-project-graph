@@ -14,6 +14,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { collectViaLsp } from '../../../../mcp/stdio/code-intel/providers/lsp-collect.js';
+import { getBackend } from '../../../../mcp/stdio/code-intel/backends.js';
 
 const fakeServer = path.resolve('tests/fixtures/code-intel/lsp/fake-lsp-server.mjs');
 const spawnWith = (env) => () => ({ command: process.execPath, args: [fakeServer], env: { ...process.env, ...env } });
@@ -31,6 +32,30 @@ const collect = (env, operations = ['symbols', 'references']) => collectViaLsp({
   req: { projectRoot: repo, scope: 'all', operations },
   language: 'typescript', providerName: 'ts-langserver', providerVersion: 'test',
   spawnFor: spawnWith(env), enumerateFiles, freshnessBasis: 'tsconfig_hash', freshnessValue: 'x',
+});
+
+describe('a server that lists the project first', () => {
+  const lists = (ms) => ({ FAKE_LSP_LISTS_FILES_MS: String(ms) });
+  const collectFrom = (env, readyMessage, budgetMs) => collectViaLsp({
+    req: { projectRoot: repo, scope: 'all', operations: ['references'], budgetMs },
+    language: 'python', providerName: 'pyright', providerVersion: 'test',
+    spawnFor: () => ({ ...spawnWith(env)(), readyMessage }), enumerateFiles, freshnessBasis: 'mtime', freshnessValue: 'x',
+  });
+  const { readyMessage } = getBackend('python').spawnFor(process.cwd());
+
+  it('is asked for references only after it has', async () => {
+    const waited = await collectFrom(lists(4000), readyMessage);
+    expect(waited.session).toMatchObject({ refsFoundSymbols: 1, refsNotFoundSymbols: 0 });
+    // The same server, not known to list first: this is the empty answer the wait prevents.
+    const asked = await collectFrom(lists(4000), undefined);
+    expect(asked.session).toMatchObject({ refsFoundSymbols: 0, refsNotFoundSymbols: 1 });
+  }, 30000);
+
+  it('makes the collection partial when it takes longer than the budget', async () => {
+    const out = await collectFrom(lists(60000), readyMessage, 2000);
+    expect(out.status).toBe('partial');
+    expect(out.notes.map(({ code }) => code)).toContain('budget_exhausted');
+  }, 30000);
 });
 
 describe('a failed request makes the collection partial, and says so', () => {

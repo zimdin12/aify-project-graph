@@ -11,7 +11,7 @@ import { readDeclarations } from './provider-lookups.mjs';
 import { readCallers } from './provider-callers.mjs';
 import { readUses } from './provider-uses.mjs';
 import { readLanguages } from './provider-languages.mjs';
-import { readLive } from './provider-live.mjs';
+import { readLive, READY_WAIT_MS } from './provider-live.mjs';
 
 /** Git's object paths are top-level-relative even under git -C subfolder. Never expand a folder grant upwards. */
 export function readProviderRepository(requestedRoot) {
@@ -35,7 +35,7 @@ async function invokeLive({ call, ...request }) {
   // the provider never opens an unguarded file: the query file is guarded, and callers guards the ones it adds.
   // The worker lives for days, so only the files a question names stay open.
   const guardedRequest = { warmupFiles: [request.file], onlyNamedOpen: true, ...request };
-  if (call === 'references') return codeIntelReferences({ ...guardedRequest, acceptEvidenceContractVersion: 2 });
+  if (call === 'references') return codeIntelReferences({ waitForReadyMs: READY_WAIT_MS, ...guardedRequest, acceptEvidenceContractVersion: 2 });
   if (call === 'definitions') return codeIntelDefinitions(guardedRequest);
   throw new Error('unknown live call');
 }

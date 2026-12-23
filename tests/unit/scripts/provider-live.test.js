@@ -189,6 +189,15 @@ describe('references', () => {
     }
   });
 
+  it.each([
+    ['a server that is still reading', { ready: false }, 'stale', /^Locations may be missing: .*still reading.*ask again\. Read the working-tree/u],
+    ['a server that never says it is done', { ready: false }, 'unknown', /^Locations may be missing: .*does not say.*project\. Read the working-tree/u],
+    ['a server that is ready', { ready: true }, 'fresh', /^Read the working-tree/u],
+  ])('says in the advice what an empty answer means from %s', async (_, over, freshness, advice) => {
+    const out = await ask('references', { file: 'src/t.cpp', line: 3, col: 5 }, deps({ answer: { ...referencesOk({ evidence: evidence(over), referenceLocations: [] }), freshness } }));
+    expect(out.value.evidence.fallback).toMatch(advice);
+  });
+
   it('★★★ empty is answered as empty, with the result state that says the server looked twice', async () => {
     const out = await ask('references', { file: 'src/t.cpp', line: 3, col: 5 }, deps({
       answer: referencesOk({ result_state: 'not_found_after_retry', references: [], referenceLocations: [], definitionLocations: [], definitionSource: 'none' }),

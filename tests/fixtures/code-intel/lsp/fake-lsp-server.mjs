@@ -57,6 +57,10 @@ function outgoing(item) { return { to: item, fromRanges: [item.selectionRange] }
 // signal). The verb's cold-retry waits on that publish and re-prepares.
 const _parsedUris = new Set();
 
+// FAKE_LSP_LISTS_FILES_MS=n: like pyright, it logs "Found 2 source files" after n ms and finds no reference before that.
+const _listsAfter = Number(process.env.FAKE_LSP_LISTS_FILES_MS ?? 0);
+let _listed = _listsAfter === 0;
+
 function handle(msg) {
   switch (msg.method) {
     case 'initialize':
@@ -75,6 +79,7 @@ function handle(msg) {
         serverInfo: { name: 'fake-lsp', version: '0.0.1' }
       });
     case 'initialized':
+      if (!_listed) setTimeout(() => { _listed = true; notify('window/logMessage', { type: 3, message: 'Found 2 source files' }); }, _listsAfter);
       if (process.env.FAKE_LSP_PROGRESS === '1') {
         notify('$/progress', { token: 'index', value: { kind: 'begin', title: 'indexing' } });
         // FAKE_LSP_INDEXING_FOREVER: begin indexing and never end it, so waitForIndexReady
@@ -150,6 +155,7 @@ function handle(msg) {
         }]
       });
     case 'textDocument/references': {
+      if (!_listed) return reply(msg.id, []);
       // FAKE_LSP_REFS_ERROR: every references request fails. The provider used to swallow that per symbol
       // and report the collection `ok`, so a failed request read as "nobody calls this".
       if (process.env.FAKE_LSP_REFS_ERROR === '1') return replyError(msg.id, 'fake references failure');

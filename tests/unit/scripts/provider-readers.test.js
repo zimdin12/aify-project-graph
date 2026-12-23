@@ -1,10 +1,14 @@
-import { beforeAll, afterAll, it, expect } from 'vitest';
+import { beforeAll, afterAll, it, expect, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { providerReaders } from '../../../scripts/lib/provider-readers.mjs';
 import { answerRequest } from '../../../scripts/lib/provider-requests.mjs';
+import { READY_WAIT_MS } from '../../../scripts/lib/provider-live.mjs';
+
+const handlers = vi.hoisted(() => ({ codeIntelReferences: vi.fn(), codeIntelDefinitions: vi.fn() }));
+vi.mock('../../../mcp/stdio/query/verbs/code_intel_live.js', () => handlers);
 
 let root;
 let outside;
@@ -40,6 +44,15 @@ it.each(['references', 'definitions'])('%s uses the real containment guard befor
   expect(invokes).toBe(1);
   expect(await ask('src/missing.cpp')).toMatchObject({ ok: false, value: { reasonCode: 'file_unavailable' } });
   expect(invokes).toBe(1);
+});
+
+it('references waits for a server that is still reading the project, and definitions, which do not need it, do not', async () => {
+  handlers.codeIntelReferences.mockResolvedValue({ status: 'ok', evidence: { exhaustive: false }, referenceLocations: [], definitionLocations: [] });
+  handlers.codeIntelDefinitions.mockResolvedValue({ status: 'ok', evidence: { exhaustive: false }, definitions: [] });
+  const { readLive } = providerReaders({ repoRoot: root, head });
+  for (const call of ['references', 'definitions']) expect(await readLive(call, { file: 'src/a.cpp', line: 1, col: 5 })).toMatchObject({ ok: true });
+  expect(handlers.codeIntelReferences.mock.calls).toEqual([[expect.objectContaining({ waitForReadyMs: READY_WAIT_MS })]]);
+  expect(handlers.codeIntelDefinitions.mock.calls[0][0].waitForReadyMs).toBeUndefined();
 });
 
 it('a returned repository-relative path resolving outside is withheld before presentation', async () => {

@@ -95,7 +95,7 @@ function rewriteUris(node, dir) {
 }
 
 export class LspClient extends EventEmitter {
-  constructor({ command, args = [], cwd, env, rootUri, timeoutMs = 10000, pathMode } = {}) {
+  constructor({ command, args = [], cwd, env, rootUri, timeoutMs = 10000, pathMode, readyMessage = null } = {}) {
     super();
     this.command = command;
     this.args = args;
@@ -107,6 +107,8 @@ export class LspClient extends EventEmitter {
     // transport so clangd's workspace root is a Linux path too.
     this.rootUri = (pathMode === 'wsl' && rootUri) ? translateUri(rootUri, 'out') : (rootUri || `file:///`);
     this.timeoutMs = timeoutMs;
+    /** The log line that says this server knows the project's files, for a server whose progress reports say something else. */
+    this.readyMessage = readyMessage;
     this.proc = null;
     this.buffer = Buffer.alloc(0);
     this.nextId = 1;
@@ -219,9 +221,12 @@ export class LspClient extends EventEmitter {
     // this.emit('error', ...) call would bubble to uncaughtException since
     // nothing subscribes to LspClient's 'error' event.
 
+    if (this.readyMessage) this._markIndexingStarted();
     const initPromise = this._request('initialize', {
       processId: process.pid,
       rootUri: this.rootUri,
+      // pyright does not read rootUri. Without this it opens no project and knows only the files we open.
+      workspaceFolders: [{ uri: this.rootUri, name: this.rootUri.split('/').filter(Boolean).pop() ?? 'root' }],
       capabilities: {
         textDocument: {
           synchronization: { didOpen: true, didClose: true },
@@ -567,6 +572,8 @@ export class LspClient extends EventEmitter {
   }
 
   _handleProgress(params = {}) {
+    // pyright reports progress for each references request; its end says nothing about the project.
+    if (this.readyMessage) return;
     const kind = params.value?.kind;
     if (kind === 'begin') {
       this.progressTokens.add(params.token);
@@ -651,6 +658,11 @@ export class LspClient extends EventEmitter {
 
     if (msg.method === '$/progress') {
       this._handleProgress(msg.params);
+      return;
+    }
+
+    if (msg.method === 'window/logMessage' && this.readyMessage?.test(msg.params?.message ?? '')) {
+      this._markIndexingEnded();
       return;
     }
 

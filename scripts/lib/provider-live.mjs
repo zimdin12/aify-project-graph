@@ -33,6 +33,22 @@ export const LIVE_CALLS = Object.freeze(Object.keys(SHAPERS));
 /** The agreed bound on how many locations one answer lists. */
 export const LIVE_BOUNDS = Object.freeze({ limit: Object.freeze({ fallback: 100, max: 1000 }) });
 
+/**
+ * How long one question may wait, in all, for a server that is reading the project; a ready server does not wait. One
+ * worker answers every project's questions in turn, so the others wait as long.
+ */
+export const READY_WAIT_MS = 15_000;
+
+/** Still at work, as opposed to a server that never says whether it is done, as TypeScript's does without a tsconfig.json. */
+export const isLoading = ({ evidence, freshness }) => evidence.ready === false && freshness !== 'unknown';
+
+/** Why the server may not have read the whole project, or null when it says that it is ready. */
+export const readingDoubt = ({ evidence, freshness }) => {
+  if (evidence.ready !== false) return null;
+  return isLoading({ evidence, freshness }) ? 'the language server is still reading the project; ask again'
+    : 'the language server does not say whether it read the whole project';
+};
+
 /** How a live answer was computed, in this provider's own words. Travels as the answer's provenance. */
 export const LIVE_HOW = 'apg live language server over the working tree, not the commit (locations are '
   + 'compiler-resolved; the set is a floor, never complete)';
@@ -159,7 +175,7 @@ function upstreamFailure(raw) {
 
 function shapeReferences(raw, limit) {
   if (!Array.isArray(raw.referenceLocations) || !Array.isArray(raw.definitionLocations)) return null;
-  const evidence = shapeEvidence(raw.evidence);
+  const evidence = shapeEvidence(raw.evidence, raw.freshness);
   const refs = splitByRepository(raw.referenceLocations);
   const decls = splitByRepository(raw.definitionLocations);
   if (!evidence || !refs || !decls) return null;
@@ -178,7 +194,7 @@ function shapeReferences(raw, limit) {
 
 function shapeDefinitions(raw, limit) {
   if (!Array.isArray(raw.definitions)) return null;
-  const evidence = shapeEvidence(raw.evidence);
+  const evidence = shapeEvidence(raw.evidence, raw.freshness);
   const defs = splitByRepository(raw.definitions);
   if (!evidence || !defs) return null;
   return {
@@ -212,10 +228,12 @@ const isRange = (r) => isPlainObject(r) && isPoint(r.start) && isPoint(r.end)
  * Factual evidence fields, with `exhaustive` always false. Advice is rendered for this provider, not copied from
  * the retiring MCP verbs. The deprecated degraded booleans are left behind.
  */
-function shapeEvidence(evidence) {
+function shapeEvidence(evidence, freshness) {
   if (!isPlainObject(evidence)) return null;
+  const doubt = readingDoubt({ evidence, freshness });
   const out = { exhaustive: false,
-    fallback: 'Read the working-tree source and search the repository before making an absence, deletion or rename decision.' };
+    fallback: `${doubt === null ? '' : `Locations may be missing: ${doubt}. `}`
+      + 'Read the working-tree source and search the repository before making an absence, deletion or rename decision.' };
   for (const key of ['ready', 'cause', 'confidence', 'contractVersion', 'translationUnitFailed', 'previouslyDegraded']) {
     if (evidence[key] !== undefined) out[key] = evidence[key];
   }
