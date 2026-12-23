@@ -714,11 +714,16 @@ export async function awaitFreshness(session, waitForReadyMs = 0) {
   const budget = Math.min(Math.max(Number(waitForReadyMs) || 0, 0), 30000);
   if (budget <= 0) return session.client.waitForReady(0);
   if (typeof session.client.waitForIndexReady === 'function') {
+    // A server that said nothing during one whole grace window, as TypeScript's does without a tsconfig.json, says
+    // nothing later either. Waiting it out again cost every further question 1.5 s.
+    if (session.neverReports && session.client.navigationFreshness() === 'unknown') return 'unknown';
     // Resolves as soon as there is no background work left — immediately when already fresh, after
     // the grace window when the index was already on disk, and after the drain when indexing is
     // genuinely in flight. Its `ready` flag is intentionally discarded.
     await session.client.waitForIndexReady({ timeoutMs: budget });
-    return session.client.navigationFreshness();
+    const freshness = session.client.navigationFreshness();
+    session.neverReports = freshness === 'unknown';
+    return freshness;
   }
   return session.client.waitForReady(budget);
 }

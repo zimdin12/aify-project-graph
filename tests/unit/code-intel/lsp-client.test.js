@@ -161,7 +161,7 @@ describe('a server that says in its log when it knows the project (pyright)', ()
   };
   const { readyMessage } = getBackend('python').spawnFor(process.cwd());
 
-  it.each(['Found 1 source file', 'Found 1008 source files', 'No source files found.'])('is reading until it logs "%s", whatever its own progress says', async (line) => {
+  it.each(['Found 1 source file', 'Found 1008 source files'])('is reading until it logs "%s", whatever its own progress says', async (line) => {
     const client = await startedAs({ readyMessage });
     try {
       progress(client, 'begin'); progress(client, 'end');
@@ -171,6 +171,18 @@ describe('a server that says in its log when it knows the project (pyright)', ()
       expect(client.navigationFreshness()).toBe('fresh');
     } finally { await client.shutdown(); }
   });
+
+  it('is not ready when it found no project, and nobody waits for more', async () => {
+    const client = await startedAs({ readyMessage });
+    try {
+      const waiting = client.waitForReady(60_000);
+      log(client, 'No source files found.');
+      expect(await waiting).toBe('unknown');
+      expect(await client.waitForReady(60_000)).toBe('unknown');
+      log(client, 'Found 2 source files');
+      expect(client.navigationFreshness(), 'a corrected configuration makes it list again').toBe('fresh');
+    } finally { await client.shutdown(); }
+  }, 10_000);
 
   it('takes no log line as ready from a server that reports progress', async () => {
     const client = await startedAs({});

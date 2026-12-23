@@ -107,7 +107,10 @@ export class LspClient extends EventEmitter {
     // transport so clangd's workspace root is a Linux path too.
     this.rootUri = (pathMode === 'wsl' && rootUri) ? translateUri(rootUri, 'out') : (rootUri || `file:///`);
     this.timeoutMs = timeoutMs;
-    /** The log line that says this server knows the project's files, for a server whose progress reports say something else. */
+    /**
+     * The log line with which this server ends its search for the project's files, for one whose progress reports say
+     * something else. Its first group is the number found, and missing when there were none.
+     */
     this.readyMessage = readyMessage;
     this.proc = null;
     this.buffer = Buffer.alloc(0);
@@ -119,6 +122,8 @@ export class LspClient extends EventEmitter {
     this.readyWaiters = new Set();
     this.progressTokens = new Set();
     this.indexingState = 'unknown';
+    /** The server looked for the project's files and found none, so it knows only the open ones, and waiting changes nothing. */
+    this.foundNoProject = false;
     // Plan #14 Step B: workspace-warm evidence counter. Distinguishes
     // 'cold' (zero files opened in this session — no readiness possible)
     // from 'unknown' (older adapter can't classify) and from 'fresh'
@@ -487,13 +492,14 @@ export class LspClient extends EventEmitter {
     // `fresh` requires BOTH ready-signal AND actual workspace warm.
     if (this.indexingState === 'indexing') return 'stale';
     if (this.workspaceWarmCount === 0) return 'cold';
+    if (this.foundNoProject) return 'unknown';
     if (this.indexingState === 'ready') return 'fresh';
     return 'unknown';
   }
 
   waitForReady(timeoutMs = 0) {
     const freshness = this.navigationFreshness();
-    if (freshness === 'fresh' || timeoutMs <= 0) {
+    if (freshness === 'fresh' || this.foundNoProject || timeoutMs <= 0) {
       return Promise.resolve(freshness);
     }
 
@@ -571,6 +577,11 @@ export class LspClient extends EventEmitter {
     this._resolveReadyWaiters();
   }
 
+  _markFilesListed({ none }) {
+    this.foundNoProject = none;
+    this._markIndexingEnded();
+  }
+
   _handleProgress(params = {}) {
     // pyright reports progress for each references request; its end says nothing about the project.
     if (this.readyMessage) return;
@@ -587,10 +598,11 @@ export class LspClient extends EventEmitter {
   }
 
   _resolveReadyWaiters() {
-    if (this.navigationFreshness() !== 'fresh') return;
+    const freshness = this.navigationFreshness();
+    if (freshness !== 'fresh' && !this.foundNoProject) return;
     for (const waiter of this.readyWaiters) {
       clearTimeout(waiter.timer);
-      waiter.resolve('fresh');
+      waiter.resolve(freshness);
     }
     this.readyWaiters.clear();
   }
@@ -661,8 +673,9 @@ export class LspClient extends EventEmitter {
       return;
     }
 
-    if (msg.method === 'window/logMessage' && this.readyMessage?.test(msg.params?.message ?? '')) {
-      this._markIndexingEnded();
+    if (msg.method === 'window/logMessage' && this.readyMessage) {
+      const said = this.readyMessage.exec(msg.params?.message ?? '');
+      if (said) this._markFilesListed({ none: said[1] === undefined });
       return;
     }
 

@@ -51,6 +51,19 @@ describe('the readiness wait stops burning its budget to learn nothing', () => {
     expect(ms, `readiness took ${ms} ms of a 15000 ms budget`).toBeLessThan(5000);
   }, 30_000);
 
+  it('asks a server that never reports for the grace window once, not at every question', async () => {
+    const session = onDiskIndexSession();
+    await awaitFreshness(session, 15000);
+    const started = Date.now();
+    expect(await awaitFreshness(session, 15000)).toBe('unknown');
+    expect(Date.now() - started).toBeLessThan(200);
+    // It waits again once the server does say that it is at work.
+    session.client._markIndexingStarted();
+    const waiting = awaitFreshness(session, 15000);
+    session.client._markIndexingEnded();
+    expect(await waiting).toBe('fresh');
+  }, 30_000);
+
   it('★★★ and the FRESHNESS VALUE is unchanged — this is a latency fix, not a trust upgrade', async () => {
     // ⛔ THE GATE THAT STOPS THE CLAIM HALF SMUGGLING IN. `waitForIndexReady` reports
     // `{ ready: true, reason: 'no_progress_signalled' }` in this state, and mapping that to

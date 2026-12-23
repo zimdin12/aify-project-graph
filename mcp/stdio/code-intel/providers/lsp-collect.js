@@ -17,6 +17,7 @@ import { findIdentifierPosition, leafNameOf, isAnonymousSymbolName } from '../id
 import { readLedger, writeLedger, pendingFiles, graphEvidenceWitness } from '../collect-ledger.js';
 import { admitLocations, SCOPE_ELIGIBLE } from '../location-coherence.js';
 import { createDocumentSnapshot } from '../document-snapshot.js';
+import { loadEffectiveIgnoredDirs, pathContainsIgnoredDir } from '../../ingest/ignored-dirs.js';
 
 function realpath(p) {
   try { return fs.realpathSync.native(p); } catch { return p; }
@@ -315,6 +316,7 @@ export async function collectViaLsp({ req, language, providerName, providerVersi
   // without saying so would replace a wrong answer with an unexplained gap, so the count travels
   // with the collection: a reader can see the caller set is a floor for a NAMED reason.
   let outOfRepoSkipped = 0;
+  let ignoredSkipped = 0;
   // ⚠ THIS COLLECTION'S OWN SNAPSHOT. Not shared with another provider and never with another
   // collection — a snapshot that outlived a collection would validate an edited file against
   // pre-edit bytes, which the no-eviction contract exists to prevent.
@@ -324,7 +326,14 @@ export async function collectViaLsp({ req, language, providerName, providerVersi
   // wider world and NOT a node in this graph: pyright resolves imports into installed
   // site-packages and its own typeshed stubs. Refusing them here is deliberate, and it is a SCOPE
   // decision — never a coherence refusal.
-  const scope = (uri) => (relativizeUri(uri, realRoot) ? SCOPE_ELIGIBLE : 'out_of_repo');
+  // A server reads the files the repository ignores too. The graph leaves them out, so a use in one is no edge of it.
+  const ignoredDirs = loadEffectiveIgnoredDirs(projectRoot);
+  const scope = (uri) => {
+    const file = relativizeUri(uri, realRoot);
+    if (!file) return 'out_of_repo';
+    return pathContainsIgnoredDir(file, ignoredDirs) ? 'ignored' : SCOPE_ELIGIBLE;
+  };
+  const countSkipped = ({ scopeSkipped }) => { for (const { reason } of scopeSkipped) reason === 'ignored' ? ignoredSkipped += 1 : outOfRepoSkipped += 1; };
   const incoherentLocations = [];
   const unverifiedLocations = [];
   let anyResult = false;
@@ -411,7 +420,7 @@ export async function collectViaLsp({ req, language, providerName, providerVersi
             const defGate = admitLocations(defsRaw, { method: 'textDocument/definition', expectedToken: qname, readDocument, scope });
             for (const r of defGate.refused) incoherentLocations.push({ ...r, qname });
             for (const r of defGate.unavailable) unverifiedLocations.push({ ...r, qname });
-            outOfRepoSkipped += defGate.scopeSkipped.length;
+            countSkipped(defGate);
             for (const d of defGate.admitted) {
               if (!d?.uri) continue;
               // A definition that resolves OUTSIDE the repository is real information, but it is
@@ -442,7 +451,7 @@ export async function collectViaLsp({ req, language, providerName, providerVersi
               const refGate = admitLocations(refs, { method: 'textDocument/references', expectedToken: qname, readDocument, scope });
               for (const r of refGate.refused) incoherentLocations.push({ ...r, qname });
               for (const r of refGate.unavailable) unverifiedLocations.push({ ...r, qname });
-              outOfRepoSkipped += refGate.scopeSkipped.length;
+              countSkipped(refGate);
               refs = refGate.admitted;
               // Gated BEFORE truncation, so a refusal can never be hidden by the per-symbol cap.
               const kept = refs.slice(0, MAX_REFS_PER_SYMBOL);
@@ -547,7 +556,7 @@ export async function collectViaLsp({ req, language, providerName, providerVersi
       refsFoundSymbols, refsNotFoundSymbols, failedRequests,
       // What was never asked — see the guards above. Without these a coverage
       // percentage over this collection reads as a rate when it is a FLOOR.
-      positionGuessSkipped, anonymousSkipped, refsTruncatedSymbols, outOfRepoSkipped,
+      positionGuessSkipped, anonymousSkipped, refsTruncatedSymbols, outOfRepoSkipped, ignoredSkipped,
       // Coherence and resource accounting. A filtered-to-zero result reporting success is
       // indistinguishable from "this symbol genuinely has no definition", so refusals travel with
       // the result rather than being counted and discarded.

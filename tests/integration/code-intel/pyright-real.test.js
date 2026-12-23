@@ -63,6 +63,9 @@ d('pyright (real): a use in a file nobody opened', () => {
     _resetSessions();
     project = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apg-pyfiles-')));
     fs.writeFileSync(path.join(project, 'a_core.py'), 'def shared(x):\n    return x\n');
+    fs.mkdirSync(path.join(project, 'build'));
+    fs.writeFileSync(path.join(project, '.gitignore'), 'build/\n');
+    fs.writeFileSync(path.join(project, 'build', 'copy.py'), 'from a_core import shared\nshared(2)\n');
     fs.writeFileSync(path.join(project, 'z_use.py'), 'from a_core import shared\n\n\ndef use():\n    return shared(1)\n');
     const git = (...args) => execFileSync('git', ['-C', project, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args]);
     git('init', '-q'); git('add', '.'); git('commit', '-qm', 'x');
@@ -78,6 +81,16 @@ d('pyright (real): a use in a file nobody opened', () => {
   it('is in a collection, which opens the files one after another', async () => {
     const { status, records } = await createPyrightProvider().collect({ projectRoot: project, scope: 'all', operations: ['references'] });
     expect(status).toBe('ok');
-    expect(records.filter(({ kind, file }) => kind === 'reference' && file === 'z_use.py')).not.toHaveLength(0);
+    const files = records.filter(({ kind }) => kind === 'reference').map(({ file }) => file);
+    expect(files).toContain('z_use.py');
+    expect(files, 'a file git ignores is not in the graph').not.toContain('build/copy.py');
+  }, 60000);
+
+  it('is said to be possibly missing when the configuration names no file', async () => {
+    await shutdownAllSessions();
+    fs.writeFileSync(path.join(project, 'pyrightconfig.json'), '{ "include": ["src"] }');
+    const answer = await providerReaders({ repoRoot: project, head: 'HEAD' }).readLive('references', { file: 'a_core.py', line: 1, col: 5 });
+    expect(answer.value.references).toEqual([]);
+    expect(answer.value.evidence).toMatchObject({ ready: false, fallback: expect.stringMatching(/^Locations may be missing/u) });
   }, 60000);
 });

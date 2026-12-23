@@ -28,7 +28,7 @@ function tsSpawnFor(projectRoot) {
 }
 
 /** pyright lists the project's files first, and logs this when it is done. A references answer before that lacks files. */
-const PYRIGHT_LISTED_FILES = /^(?:Found \d+ source files?|No source files found\.)$/u;
+const PYRIGHT_LISTED_FILES = /^(?:Found (\d+) source files?|No source files found\.)$/u;
 
 export function pythonSpawnFor(projectRoot) {
   return { ...nodeLspSpawn({ pkgName: 'pyright', binName: 'pyright-langserver', args: ['--stdio'], projectRoot }), readyMessage: PYRIGHT_LISTED_FILES };

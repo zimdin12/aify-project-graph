@@ -607,6 +607,7 @@ export async function graphCollectCodeIntel({ repoRoot, language, scope = 'chang
       // and no caller could see it — the same unreachable-by-the-consumer defect this audit keeps
       // turning up, committed inside the fix for another instance of it.
       outOfRepoSkipped: sess.outOfRepoSkipped ?? null,
+      ignoredSkipped: sess.ignoredSkipped ?? null,
       // RESUME STATE. `filesProcessed` resets every call, so on its own it cannot
       // show whether repeated runs are CONVERGING or just repeating — which is
       // exactly the ambiguity that let "run again to continue" stay false for so
