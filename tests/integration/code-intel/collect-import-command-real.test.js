@@ -40,6 +40,7 @@ it.skipIf(!installed).each([
       expect(db.all("SELECT COUNT(*) AS n FROM edges WHERE provenance = 'LSP_VERIFIED'")[0].n).toBeGreaterThan(0);
     } finally { db.close(); }
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    // Windows holds the folder until the servers of the command are gone, a moment after it.
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }, 120_000);
