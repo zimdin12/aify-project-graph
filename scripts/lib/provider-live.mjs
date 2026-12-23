@@ -146,6 +146,7 @@ async function checkReturnedPaths({ raw, call, repoRoot, guardPath }) {
   const value = { ...raw };
   const keys = SHAPERS[call].locations;
   let gone = false;
+  const verdicts = new Map();
   for (const key of keys) {
     if (!Array.isArray(raw[key])) continue; // the shaper reports malformed arrays below
     const entries = [];
@@ -154,7 +155,8 @@ async function checkReturnedPaths({ raw, call, repoRoot, guardPath }) {
         entries.push(entry);
         continue;
       }
-      const verdict = await checkGuard(guardPath, { repoRoot, file: entry.file });
+      if (!verdicts.has(entry.file)) verdicts.set(entry.file, await checkGuard(guardPath, { repoRoot, file: entry.file }));
+      const verdict = verdicts.get(entry.file);
       // The server still knows a file that was deleted since. What it says about it holds no longer; the rest does.
       if (verdict.gone) { gone = true; continue; }
       if (!verdict.ok && verdict.reasonCode !== 'path_outside_repository') return refusalOf(verdict);

@@ -131,6 +131,14 @@ describe('the path guard', () => {
     }
   });
 
+  it('a file with many uses is checked once for the answer, not once for each use', async () => {
+    const use = (file, line) => ({ file, range: { start: { line, col: 1 }, end: { line, col: 2 } }, provenance: 'CLANGD' });
+    const d = deps({ answer: referencesOk({ referenceLocations: [use('src/b.cpp', 1), use('src/b.cpp', 2), use('src/c.cpp', 1), use('src/b.cpp', 3)], definitionLocations: [] }) });
+    const out = await ask('references', { file: 'src/a.cpp', line: 1, col: 1 }, d);
+    expect(out.value.references).toHaveLength(4);
+    expect(d.calls.guard.map(({ file }) => file)).toEqual(['src/a.cpp', 'src/b.cpp', 'src/c.cpp']);
+  });
+
   it('★★★ CONTROL: past the guard, the server is asked with exactly file, line and col, and the repository', async () => {
     const d = deps();
     await ask('references', { file: 'src/a.cpp', line: 3, col: 5, limit: 7 }, d);
