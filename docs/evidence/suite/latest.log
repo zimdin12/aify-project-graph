@@ -1,23 +1,31 @@
- The full suite in 8 separate vitest runs, at most 4 workers each. Every test file on disk ran in exactly one.
+ The full suite in 16 separate vitest runs, at most 4 workers each. Every test file on disk ran in exactly one.
 
-   run 1: 83 files, 729 passed, 1 skipped, exit 0, 126 s
-   run 2: 83 files, 589 passed, 2 skipped, exit 0, 154 s
-   run 3: 83 files, 775 passed, 1 skipped, exit 0, 49 s
-   run 4: 83 files, 577 passed, 0 skipped, exit 0, 127 s
-   run 5: 83 files, 614 passed, 0 skipped, exit 0, 109 s
-   run 6: 83 files, 678 passed, 0 skipped, exit 0, 97 s
-   run 7: 82 files, 804 passed, 0 skipped, exit 0, 81 s
-   run 8: 14 files, 55 passed, 0 skipped, exit 0, 106 s
+   run 1: 39 files, 291 passed, 0 skipped, exit 0, 333 s
+   run 2: 39 files, 287 passed, 1 skipped, exit 0, 111 s
+   run 3: 39 files, 328 passed, 0 skipped, exit 0, 390 s
+   run 4: 39 files, 386 passed, 1 skipped, exit 0, 300 s
+   run 5: 39 files, 296 passed, 0 skipped, exit 0, 117 s
+   run 6: 39 files, 295 passed, 2 skipped, exit 0, 157 s
+   run 7: 39 files, 406 passed, 0 skipped, exit 0, 33 s
+   run 8: 39 files, 356 passed, 0 skipped, exit 0, 67 s
+   run 9: 39 files, 237 passed, 0 skipped, exit 0, 185 s
+   run 10: 39 files, 282 passed, 0 skipped, exit 0, 322 s
+   run 11: 39 files, 289 passed, 0 skipped, exit 0, 235 s
+   run 12: 39 files, 273 passed, 0 skipped, exit 0, 136 s
+   run 13: 39 files, 333 passed, 0 skipped, exit 0, 96 s
+   run 14: 39 files, 406 passed, 0 skipped, exit 0, 49 s
+   run 15: 35 files, 334 passed, 0 skipped, exit 0, 50 s
+   run 16: 14 files, 55 passed, 0 skipped, exit 0, 155 s
 
- Test Files  594 passed (594)
-      Tests  4821 passed | 4 skipped
+ Test Files  595 passed (595)
+      Tests  4854 passed | 4 skipped
 
 SKIPPED TESTS (4) — a skip is not a pass:
-  [skipped] tests/unit/code-intel/coverage-first-party-gate.test.js > compile-DB coverage requires first-party coverage keeps the foreign-toolchain verdict when the DB is also foreign
-  [skipped] tests/unit/eval/regression-invariants.test.js > invariant: target_rollup-style filenames survive ignore-prefix logic (regression for commit 27f4d86) bare filenames without a directory prefix are not in scope for the 27f4d86 fix
-  [skipped] tests/unit/code-intel/selection-digest-vectors.test.js > selected_tu_set_digest — metamorphic properties ★★★ a case-SIBLING tree is NOT inside the root (the executed WSL defect)
   [skipped] tests/unit/graph-identity-differential.test.js > graphIdentity refuses rather than reporting a partial identity ★★ SYMLINK — fails CLOSED, because stat() would have followed it out of the population
+  [skipped] tests/unit/code-intel/coverage-first-party-gate.test.js > compile-DB coverage requires first-party coverage keeps the foreign-toolchain verdict when the DB is also foreign
+  [skipped] tests/unit/code-intel/selection-digest-vectors.test.js > selected_tu_set_digest — metamorphic properties ★★★ a case-SIBLING tree is NOT inside the root (the executed WSL defect)
+  [skipped] tests/unit/eval/regression-invariants.test.js > invariant: target_rollup-style filenames survive ignore-prefix logic (regression for commit 27f4d86) bare filenames without a directory prefix are not in scope for the 27f4d86 fix
 
-SUITE FOR COMMIT 73ee691d8d336d815aeee353994e6400d7a36029
-FINISHED 2026-12-22T20:26:49.021Z
+SUITE FOR COMMIT e6cf6e37a6fcfbe885b30df8925963ab12da3b05
+FINISHED 2026-12-23T01:17:03.922Z
 VITEST_EXIT=0
