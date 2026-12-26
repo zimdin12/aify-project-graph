@@ -162,6 +162,30 @@ graph_pull(node="task/CU-123")
 
 Raw ids still work when unambiguous, but explicit forms are clearer.
 
+## What a verb's output holds
+
+**`graph_packet`** answers in about 500 to 900 tokens: MODE, STATUS, FEATURES, SNAPSHOT, READ FIRST,
+CONTRACTS, TESTS, RISKS, LIVE. For `feature:<id>` and `task:<id>` it reads the feature map and brief
+directly. For a bare symbol it spends one lookup to find the feature and prints `MATCHED VIA`. It is cheap
+because it is coarse: when you want depth on what it matched, go to `graph_consequences` or
+`graph_change_plan`. `mode="verify"` needs no target: pass `files:[...]` for diagnostics and a freshness
+verdict, `audited:true` to get `SOURCE_REQUIRED` for audited code, and `analyze:true` for clang-tidy or
+compile evidence.
+
+**`graph_consequences`** takes a symbol or a file path and joins: contracts of the features it belongs to,
+those features, their open tasks, tests nearby, the last commits, and risk flags (no test nearby, no owner,
+number of contracts).
+
+**`graph_search(mode="semantic")`** needs an embeddings sidecar. Without one it answers by name and says so.
+
+**Map quality**, in `graph_health()`, the briefs, and as hints in `graph_consequences`, `graph_pull` and
+`graph_change_plan`:
+- `OVERLAY` / `OVERLAY GAPS`: how many features have `tests[]`, `anchors.docs`, `depends_on` and `related_to`, and how many tasks are linked. A thin map orients you and does no more.
+- Task links are `strong` (from code or a tracker) or `broad` (a future or spec mapping). A broad link is a hint for planning.
+- `DIRTY` / `DIRTY SEAMS`: which features have uncommitted files.
+
+Reads answer from the stored graph and do not rebuild it, except the first read in a repo that has none.
+
 ## Ignore files
 
 Do not blur these together:
@@ -232,9 +256,8 @@ The graph's tree-sitter edges are heuristic. To upgrade them to compiler-verifie
 (`LSP_VERIFIED` / `[lsp✓]`) edges, run `graph_collect_code_intel` — it now drives a
 real language server for **C++ (clangd), TypeScript/JavaScript (typescript-language-server),
 and Python (pyright)**, auto-selected by file extension / repo markers. typescript-language-server
-and pyright ship with the plugin; clangd is not bundled (install LLVM, set `APG_CLANGD`, or put it on PATH). Honesty: C++ gated on compile-DB coverage; TS
-exhaustive only when the file is inside its nearest tsconfig project (not just present at the root); Python is never provably exhaustive (dynamic dispatch) → a
-verified floor, not "safe to delete".
+and pyright ship with the plugin; clangd is not bundled (install LLVM, set `APG_CLANGD`, or put it on PATH). In every language the result is a
+verified floor, not "safe to delete". What limits each server: `references/code-intel.md`.
 
 Legacy C++-only manual path (when a C++ repo has `compile_commands.json` and you want the raw scripts):
 

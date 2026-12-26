@@ -107,6 +107,36 @@ describe('shipped integration skills', () => {
     expect(drifted, 'run: node scripts/sync-skills.mjs').toEqual([]);
   });
 
+  // The Agent Skills standard recommends fewer than 5,000 tokens for SKILL.md, and after a compaction Claude Code keeps
+  // only the start of a skill (19,900 characters of a 35,000 character one, read from a real session on 2026-12-27).
+  // There is no tokenizer here, so the limit is in characters: these texts measured 2.63 to 3.0 characters per token
+  // with a Claude model, so 13,000 characters stay under 5,000 tokens. What does not fit goes into references/.
+  it('every SKILL.md stays under the size that survives a compaction', () => {
+    const skills = allShippedMarkdown().filter((f) => /[\\/]SKILL\.md$/u.test(f));
+    expect(skills.length).toBe(RUNTIMES.length * (skillNames().length + 1));
+    const tooLong = skills.map((f) => [f.slice(INTEGRATIONS.length + 1), readFileSync(f, 'utf8').length])
+      .filter(([, characters]) => characters > 13_000);
+    expect(tooLong, 'move what only some cases need into references/').toEqual([]);
+  });
+
+  // Text moved into references/ is lost to an agent when no file of the skill says when to read it.
+  it('every reference file is named by its skill, and every named one exists', () => {
+    const root = join(INTEGRATIONS, CANONICAL);
+    const files = allShippedMarkdown().filter((p) => p.startsWith(join(root, 'skill')))
+      .map((p) => p.slice(root.length + 1).replace(/\\/g, '/'));
+    const homeOf = (rel) => (rel.startsWith('skill/') ? 'skill' : rel.split('/').slice(0, 2).join('/'));
+    const pointers = (rel) => [...readFileSync(join(root, rel), 'utf8').matchAll(/references\/[\w/-]+\.md/gu)].map((m) => m[0]);
+    const references = files.filter((rel) => rel.includes('/references/'));
+    expect(references).toContain('skills/cpp-inner-loop/references/collect.md');
+    const unnamed = references.filter((rel) => !files.some((other) => other !== rel && homeOf(other) === homeOf(rel)
+      && pointers(other).includes(rel.slice(homeOf(rel).length + 1))));
+    expect(unnamed, 'reference files no file of their skill names').toEqual([]);
+    // A workflow skill may also point into the core skill, which ships beside it.
+    const dangling = files.flatMap((rel) => pointers(rel).filter((p) => !references.includes(`${homeOf(rel)}/${p}`)
+      && !references.includes(`skill/${p}`)).map((p) => `${rel}: ${p}`));
+    expect(dangling).toEqual([]);
+  });
+
   // The actual 2026-07-11 defect: a quoting escape leaked into rendered prose,
   // so agents read `it''s` / `can''t` in three of the four trees.
   it('no doubled-apostrophe quote-escape corruption leaks into shipped prose', () => {
