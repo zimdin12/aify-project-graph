@@ -9,10 +9,11 @@ The graph is a **map**, not the source of truth. Use it to choose which files to
 
 ## Rules that prevent a wrong deletion
 
-- **No answer from this graph proves that nothing uses something.** `evidence.exhaustive` is withheld on every call, and no other field licenses "no callers", "dead code" or "safe to delete". An empty result is not proof. Every caller list is a floor.
+- **No answer from this graph proves that nothing uses something.** `evidence.exhaustive` is withheld on every call, and no other field licenses "no callers", "dead code" or "safe to delete". An empty result is not proof.
 - **Before a deletion, a rename or a signature change, search the text too** (`rg`), and for a deletion follow the `safe-to-delete` skill. A text search covers only the files it searched: look by hand for callers through strings, generated code and other languages.
-- **`graph_impact` and `graph_callers` undercount** where calls are dynamic: C++ virtual and cross-file calls, PHP traits and Eloquent builders, registries, callbacks. In one bench `graph_impact` returned 2 callers where grep found about 65, and the agent wrongly said "go". Read the CONFIDENCE footer on a thin result.
-- **`[lsp✓]` / `LSP_VERIFIED` is about one link.** A language server confirmed it, so do not grep it again. It says nothing about the links that are missing.
+- **`graph_impact` and `graph_callers` list candidates, and can be wrong both ways.** Links without `[lsp✓]` are matched by name. They *miss* dynamic calls: C++ virtual and cross-file calls, PHP traits and Eloquent builders, registries, callbacks. In one bench `graph_impact` returned 2 callers where grep found about 65, and the agent wrongly said "go". They *add* calls to another function of the same name: a symbol called `has` collects every `Map.has`. Read the CONFIDENCE footer on a short list and on a long one.
+- **Only locations from a language server are a floor:** `code_intel_references`, and links marked `[lsp✓]`. Each one is real, and some may be missing.
+- **`[lsp✓]` / `LSP_VERIFIED` is about one link.** A language server confirmed it, so do not grep it again. It says nothing about missing links, nor whether the index was ready.
 - **A stale "not found" is not proof that a symbol is gone.** Run `graph_index()` and ask again.
 - **An empty feature or task list** means nobody recorded one, not that there is none.
 - **Read `evidence.cause`** to see what limited an answer. Ignore `degraded` and `operationallyDegraded`: they are set on nearly every answer. `references/code-intel.md` explains the causes.
@@ -67,13 +68,21 @@ Use the graph for what is *connected*. Use Read and Grep for what the code *says
 | A line-by-line audit | Grep and Read only, in several passes |
 
 - `graph_whereis` returns definitions, not mentions. When it says `SHOWING 5 OF 12`, ask again with `limit=12`.
-- `graph_callers` and `graph_impact` count functions and print the line where the calling function starts, not the call.
+- `graph_callers` and `graph_impact` print the line where the calling function starts, not the call. Their row count is not a number of callers.
+- Search with one strong word, not several (`graph_search`, `graph_find`).
 - "Find every X" needs several targeted searches. One grep in an audit missed 80% of the hits.
 - Verify in the source before you act on any answer.
 
 **Limit for a planning task: one brief and at most 3 live calls.** None is often right after the brief. Seven calls in one bench cost 52% more tokens than no graph at all. If the first one or two come back thin, use Grep; do not rephrase and retry. Make graph calls one at a time, and load their schemas only when you will use them.
 
-**Listed is not the same as reachable.** `tools/list` shows part of the verbs. Some hosts can call the others by name. A host that finds MCP tools through a search step can reach only the listed ones: if the search finds nothing, do not retry; use a listed verb or start the server with `--toolset=full`. Not listed by default: `graph_preflight`, `graph_change_plan`, `graph_path`, `graph_find`, `graph_file`, `graph_neighbors`, `graph_callees`, `graph_shader`, `graph_tour`.
+**Listed is not the same as reachable.** `tools/list` shows part of the verbs. Some hosts can call the others by name. A host that finds MCP tools through a search step can reach only the listed ones: if the search finds nothing, do not retry. Use a listed verb, or have the server started with the toolset that lists it. A toolset replaces the list, so no single one has them all:
+
+| Not listed by default | Listed with |
+|---|---|
+| `graph_path`, `graph_find`, `graph_file`, `graph_neighbors`, `graph_callees`, `graph_shader`, `graph_tour` | `--toolset=full` |
+| `graph_change_plan` | `--toolset=lean` |
+| `code_intel_definitions`, `code_intel_symbols`, `code_intel_hover`, `code_intel_diagnostics`, `code_intel_analyze`, `code_intel_replay` | `--toolset=code-intel` |
+| `graph_preflight` | none; use `graph_impact` |
 
 ## Can I trust the graph now?
 

@@ -36,6 +36,7 @@ For a subagent, or anywhere you should not start clangd:
 
 1. The parent session runs `graph_collect_code_intel({ language: "cpp", scope: "all" })` once.
 2. The subagent calls `code_intel_replay({ collectionId: "latest", symbol: "Foo::bar", kind: "references" })`, which reads the stored rows.
+   Where that verb cannot be reached (only `--toolset=code-intel` lists it), `graph_callers` shows the same links with `[lsp✓]`.
 
 Rows carry `provenance: "CODE_INTEL_REPLAY"` and are as old as the collection: see `codeIntel.collectedAt`
 in `graph_health`, and ask the parent to collect again when it is old. They have no `evidence` object and

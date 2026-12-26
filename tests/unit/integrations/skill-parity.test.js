@@ -127,10 +127,12 @@ describe('shipped integration skills', () => {
     const homeOf = (rel) => (rel.startsWith('skill/') ? 'skill' : rel.split('/').slice(0, 2).join('/'));
     const pointers = (rel) => [...readFileSync(join(root, rel), 'utf8').matchAll(/references\/[\w/-]+\.md/gu)].map((m) => m[0]);
     const references = files.filter((rel) => rel.includes('/references/'));
+    // A file directly in references/ needs its pointer in SKILL.md; one in a folder below it may be named by a reference.
+    const nested = (rel) => rel.split('/references/')[1].includes('/');
     expect(references).toContain('skills/cpp-inner-loop/references/collect.md');
-    const unnamed = references.filter((rel) => !files.some((other) => other !== rel && homeOf(other) === homeOf(rel)
+    const unnamed = references.filter((rel) => !files.some((other) => other !== rel && homeOf(other) === homeOf(rel) && (nested(rel) || other.endsWith('/SKILL.md'))
       && pointers(other).includes(rel.slice(homeOf(rel).length + 1))));
-    expect(unnamed, 'reference files no file of their skill names').toEqual([]);
+    expect(unnamed, 'reference files their SKILL.md does not name').toEqual([]);
     // A workflow skill may also point into the core skill, which ships beside it.
     const dangling = files.flatMap((rel) => pointers(rel).filter((p) => !references.includes(`${homeOf(rel)}/${p}`)
       && !references.includes(`skill/${p}`)).map((p) => `${rel}: ${p}`));

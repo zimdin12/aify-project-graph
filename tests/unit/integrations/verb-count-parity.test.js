@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { HIDDEN_FULL_TOOL_NAMES } from '../../../mcp/stdio/hidden-tools.js';
@@ -115,6 +116,28 @@ describe('documented verb counts match the server profiles', () => {
     expect([...defaults], 'HERMES_HOME must have one default').toHaveLength(1);
     // And it must be the home that actually holds config.yaml.
     expect([...defaults][0]).toBe('$HOME/.hermes');
+  });
+
+  // The skills say which toolset lists a verb. The old text said --toolset=full lists them all; it leaves out four.
+  it.each(['skill/SKILL.md', 'skills/cpp-inner-loop/SKILL.md'])('%s names a toolset that really lists each verb', (rel) => {
+    const listed = (profile) => {
+      const input = `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })}\n`;
+      const { stdout } = spawnSync(process.execPath, ['mcp/stdio/server.js', `--toolset=${profile}`],
+        { cwd: REPO, encoding: 'utf8', input, timeout: 10_000, windowsHide: true, env: { ...process.env, APG_MCP_TOOLS: '' } });
+      return JSON.parse(stdout.trim().split('\n').at(-1)).result.tools.map((t) => t.name);
+    };
+    const rows = readFileSync(join(REPO, 'integrations', 'claude-code', rel), 'utf8')
+      .split('| Not listed by default | Listed with |\n|---|---|\n')[1].split('\n\n')[0].trim().split('\n')
+      .map((row) => { const [, verbs, where] = row.split('|'); return { verbs: verbs.match(/\w+/gu), profile: /--toolset=([\w-]+)/u.exec(where)?.[1] }; });
+    expect(rows.length).toBeGreaterThanOrEqual(3);
+    const byDefault = listed('default');
+    expect(byDefault).toContain('code_intel_references');
+    for (const { verbs, profile } of rows) {
+      expect(verbs.filter((v) => byDefault.includes(v)), 'called unlisted, but the default lists it').toEqual([]);
+      const where = profile ? [profile] : ['full', 'lean', 'code-intel'];
+      const found = verbs.filter((v) => where.some((name) => listed(name).includes(v)));
+      expect(found, profile ? `--toolset=${profile}` : 'said to be in no toolset').toEqual(profile ? verbs : []);
+    }
   });
 
   it('the always-loaded session-start skill names no verb count at all', () => {
