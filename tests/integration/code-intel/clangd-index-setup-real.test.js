@@ -123,6 +123,22 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
     expect(await worker().callers(), 'edited while none ran').toEqual(['plain.cpp']);
   }, 120_000);
 
+  // clangd keeps one meaning of body.inl. Here it is that of guard.cpp, and other.cpp, which never has the call, keeps it in use.
+  it.each([
+    ['the source file', { 'guard.cpp': '#include "target.h"\n#define ENABLE 1\n#include "body.inl"\n' }, 'guard.cpp'],
+    ['a header before it', { 'mode.h': '#define ENABLE 1\n', 'guard.cpp': '#include "target.h"\n#include "mode.h"\n#include "body.inl"\n' }, 'mode.h'],
+  ])('★★★ loses a call in a file that two sources include, when an edit of %s switched it off', async (_, files, edited) => {
+    const write = (name, text) => fs.writeFileSync(path.join(repoRoot, name), text);
+    for (const [name, text] of Object.entries({ ...files, 'body.inl': GUARD, 'other.cpp': '#include "target.h"\n#include "body.inl"\n' })) write(name, text);
+    listed([...ALL, 'guard.cpp']);
+    const running = worker();
+    expect(await running.callers()).toEqual(['body.inl', 'plain.cpp']);
+    listed([...ALL, 'guard.cpp', 'other.cpp']);
+    expect(await running.callers(), 'CONTROL: the second source does not take it away').toEqual(['body.inl', 'plain.cpp']);
+    write(edited, files[edited].replace('ENABLE 1', 'ENABLE 0'));
+    expect(await running.callers()).toEqual(['plain.cpp']);
+  }, 120_000);
+
   it('★★★ answers after a new start with a call that a generated header switched on', async () => {
     fs.mkdirSync(path.join(repoRoot, 'build'));
     const generated = path.join(repoRoot, 'build', 'mode.h');
