@@ -39,12 +39,30 @@ function armIdle(key, session) {
   clearTimeout(session.idleTimer);
   if (retainers > 0) return;
   session.idleTimer = setTimeout(() => {
-    if (SESSIONS.get(key) !== session) return;
     if (session.client.pending?.size > 0) { armIdle(key, session); return; }
-    SESSIONS.delete(key);
+    if (SESSIONS.get(key) === session) SESSIONS.delete(key);
     session.client.shutdown().catch(() => { /* already gone */ });
   }, idleMsFrom());
   session.idleTimer.unref?.();
+}
+
+/**
+ * Whether a running session was started with what its backend would start now. clangd reads the list of files and flags,
+ * and its index, at the start, so one with an older setup leaves out new files and says ready. A backend that names no
+ * setup has nothing to compare.
+ */
+function hasPresentSetup(session) {
+  return session.setup === undefined || session.setup === getBackend(session.language).spawnFor(session.projectRoot).setup;
+}
+
+/**
+ * Take a session out of use. A host worker answers one question at a time, so nobody is using it and it ends now. In a
+ * standalone server another call may be: there it ends after the idle window, as one that is not used any more.
+ */
+function retire(key, session) {
+  SESSIONS.delete(key);
+  if (retainers > 0) session.client.shutdown().catch(() => { /* already gone */ });
+  else armIdle(key, session);
 }
 
 /**
@@ -58,8 +76,9 @@ export async function getLiveSession({ language, projectRoot, spawn } = {}) {
   const key = keyFor(lang, projectRoot);
   const existing = SESSIONS.get(key);
   // A crashed/exited client must never be handed back — evict and re-spawn.
-  if (existing && !existing.client.dead) { armIdle(key, existing); return existing; }
-  if (existing) SESSIONS.delete(key);
+  if (existing && !existing.client.dead && hasPresentSetup(existing)) { armIdle(key, existing); return existing; }
+  if (existing?.client.dead) SESSIONS.delete(key);
+  else if (existing) retire(key, existing);
 
   const inflight = STARTING.get(key);
   if (inflight) return inflight;
@@ -93,7 +112,7 @@ export async function getLiveSession({ language, projectRoot, spawn } = {}) {
     // remember the cause until a later ready+exhaustive result clears it.
     // Subsequent technically-clean results in the degraded window carry a
     // warning so an agent doesn't bump confidence prematurely.
-    const session = { language: lang, projectRoot, client, openedUris: new Set(), warmedOnce: false, referencesStickyDegraded: null };
+    const session = { language: lang, projectRoot, setup: spawnCfg.setup, client, openedUris: new Set(), warmedOnce: false, referencesStickyDegraded: null };
     try {
       await client.start();
     } catch (err) {

@@ -100,11 +100,12 @@ function responseFiles(words, directory, seen = new Set()) {
   });
 }
 
-/** The .clangd files that hold for a source file in `dir`. `known` keeps the answer for each folder. */
+/** The .clangd files that hold for a source file in `dir`, with their places: rules in them are relative to it. `known`
+ *  keeps the answer for each folder. */
 function configsAbove(dir, known) {
   if (!known.has(dir)) {
     const above = path.dirname(dir);
-    known.set(dir, [textOf(path.join(dir, '.clangd')), ...(above === dir ? [] : configsAbove(above, known))].filter((text) => text !== null));
+    known.set(dir, [[dir, textOf(path.join(dir, '.clangd'))], ...(above === dir ? [] : configsAbove(above, known))].filter(([, text]) => text !== null));
   }
   return known.get(dir);
 }

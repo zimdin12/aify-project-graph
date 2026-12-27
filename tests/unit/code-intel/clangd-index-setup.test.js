@@ -55,6 +55,7 @@ describe('the folder clangd keeps its index in', () => {
     ['other flags under another spelling of the file', () => start([{ ...entry('a.cpp', '-DENABLE=1'), file: '../a.cpp' }, entry('b.cpp')])],
     ['another text in a response file', () => { inRepo('f.rsp', '@more.rsp'); inRepo('more.rsp', '-DENABLE'); return start(RESPONSE()); }, () => { inRepo('f.rsp', '@more.rsp'); inRepo('more.rsp', '-O1'); return start(RESPONSE()); }],
     ['another .clangd above a file', () => { inRepo('.clangd', 'CompileFlags: { Add: [-DENABLE] }'); return start(RESPONSE()); }, () => { inRepo('.clangd', 'CompileFlags: {}'); return start(RESPONSE()); }],
+    ['the same .clangd in another place', () => { fs.rmSync(path.join(dir, 'src', '.clangd')); inRepo('.clangd', 'If: { PathMatch: a.cpp }'); return start(RESPONSE()); }, () => { inRepo('src/.clangd', 'If: { PathMatch: a.cpp }'); fs.rmSync(path.join(dir, '.clangd'), { force: true }); return start(RESPONSE()); }],
     ['another working directory', () => start(TWO.map((e) => ({ ...e, directory: '/r/other' })))],
   ])('is another one with %s, and the first is still there afterwards', (name, change, before = start) => {
     const first = before();
