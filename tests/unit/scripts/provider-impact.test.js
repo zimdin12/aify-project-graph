@@ -61,7 +61,7 @@ beforeAll(async () => {
   write('pieces.cpp', '#include "reactor.h"\n#include "utility.h"\nint Reactor::coolant() { return factory::Reactor(); }\n');
   write('real.cpp', '#include "reactor.h"\nint real() { return Reactor::coolant(); }\n');
   write('client.cpp', '#include "utility.h"\nint client() { return coolant(); }\n');
-  // PHP and Go see what is declared in their own namespace without an import. A method of the same name is still only a name.
+  // PHP sees the classes of its own namespace without an import. In Go one folder can hold two packages. A method of the same name is still only a name.
   mkdirSync(join(root, 'models')); mkdirSync(join(root, 'pkg')); mkdirSync(join(root, 'cmd'));
   write('models/Owner.php', '<?php\nnamespace Models;\nclass Owner { public function label() { return 1; } }\n');
   write('models/Boat.php', '<?php\nnamespace Models;\nclass Boat { public function owner() { return $this->belongsTo(Owner::class); } }\n');
@@ -72,15 +72,11 @@ beforeAll(async () => {
   write('models/Buoy.php', '<?php\nnamespace Models;\nclass Buoy { public function text($x) { return $x->label(); } }\n');
   write('cmd/Notice.php', '<?php\nnamespace Cmd;\nfunction notice() { return Owner::class; }\n');
   write('pkg/tide.go', 'package pkg\n\nfunc Tide() int { return 1 }\n');
-  write('pkg/moon.go', 'package pkg\n\nfunc Moon() int { return Tide() }\n');
-  // An index.go or index file has its folder's name in the index. A PHP file without a namespace has the name of its path.
+  write('pkg/moon_test.go', 'package pkg_test\n\nimport "testing"\n\nfunc TestMoon(t *testing.T) { t.Tide() }\n');
+  // A PHP file without a namespace has the name of its path in the index.
   mkdirSync(join(root, 'Dock')); mkdirSync(join(root, 'far'));
-  write('pkg/index.go', 'package pkg\n\nfunc Index() int { return Tide() }\n');
-  write('far/index.go', 'package far\n\nfunc Level() int { return 1 }\n');
-  write('cmd/index.go', 'package cmd\n\nfunc Reads() int { return Level() }\n');
   write('far/Crane.php', '<?php\nnamespace Dock;\nclass Crane {}\n');
   write('Dock/globals.php', '<?php\nfunction globals() { return Crane::class; }\n');
-  write('cmd/run.go', 'package cmd\n\nfunc Run() int { return Tide() }\n');
   git('init','-q'); git('add','-A'); git('-c','user.name=t','-c','user.email=t@t','commit','-qm','fixture');
   head = git('rev-parse','HEAD');
   const none = await ask();
@@ -149,7 +145,7 @@ it('takes only a class for the class of a C++ method', async () => {
   expect(out.reached.map(h => h.watchId)).toEqual(['real.cpp']);
   expect(out.nameOnly, 'CONTROL: the index has a link from the other file').toBeGreaterThan(0);
 });
-it('★★★ follows a link inside a namespace, where nobody writes an import', async () => {
+it('★★★ follows a link to a class of the same PHP namespace, where nobody writes an import', async () => {
   const reached = async (changed, paths) => {
     const out = await value({ changes:[change(file(changed))], watches: paths.map(p => watch(file(p),p)) });
     expect(out).toMatchObject({ status: 'bounded', unresolved: [] });
@@ -162,8 +158,7 @@ it('★★★ follows a link inside a namespace, where nobody writes an import',
   const label = { ...file('models/Owner.php'), kind: 'method', name: 'label', parentClass: 'Owner' };
   const named = await value({ changes:[change(label)], watches:['models/Dinghy.php','models/Buoy.php'].map(p => watch(file(p),p)) });
   expect(named.reached.map(h => h.watchId), 'a method of a class that the file uses').toEqual(['models/Dinghy.php']);
-  expect((await reached('pkg/tide.go', ['pkg/moon.go','pkg/index.go','cmd/run.go'])).sort()).toEqual(['pkg/index.go','pkg/moon.go']);
-  expect(await reached('far/index.go', ['cmd/index.go'])).toEqual([]);
+  expect(await reached('pkg/tide.go', ['pkg/moon_test.go']), 'one Go folder is no proof of one package').toEqual([]);
   expect(await reached('far/Crane.php', ['Dock/globals.php']), 'a file that declares no namespace').toEqual([]);
 });
 it('follows what a language server confirmed without an import', async () => {

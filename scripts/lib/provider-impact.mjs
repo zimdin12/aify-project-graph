@@ -53,8 +53,6 @@ const fileSeeds = JSON.stringify([...CODE_NODE_TYPES, 'Module']);
 const relations = JSON.stringify(IMPACT_FAMILY);
 const importRelations = JSON.stringify(IMPORT_FAMILY);
 const C_FAMILY = new Set(['c', 'cpp']);
-/** Where files share a namespace, one uses the types of another without an import. In Go it sees everything in its package. */
-const SHARED_TYPES = new Set(['php', 'java']);
 const TYPES = JSON.stringify(['Class', 'Interface', 'Type']);
 const stem = path => posix.basename(path, posix.extname(path));
 const columns = 'id, type, label, file_path, start_line, end_line, extra';
@@ -107,12 +105,6 @@ class ImpactView extends GraphView {
     return [file, ...rows];
   }
 
-  /** Whether two files are in one namespace. In Java and Go that is the folder, in PHP what both declare. */
-  sameNamespace(a, b, language) {
-    if (language !== 'php') return posix.dirname(a) === posix.dirname(b);
-    return this.declaredNamespace(a) !== null && this.declaredNamespace(a) === this.declaredNamespace(b);
-  }
-
   /**
    * The namespace a PHP file declares, or null when the index cannot tell. Its module is named after the declaration, and
    * after the path where there is none; a name that is the path's own can be either.
@@ -127,13 +119,16 @@ class ImpactView extends GraphView {
     return this.namespaces.get(path);
   }
 
-  /** The files a file imports, and those it takes a type from in its own namespace where that needs no import. */
+  /**
+   * The files a file imports, and in PHP those of its own namespace that it takes a type from, which needs no import. The
+   * folder alone is no such sign: in Go it also holds the package of external tests.
+   */
   importsOf(path) {
     if (!this.imports.has(path)) {
       const used = this.db.all(`SELECT DISTINCT t.file_path AS path, t.language, e.relation IN (SELECT value FROM json_each($importRelations)) AS imported
         FROM nodes f JOIN edges e ON e.from_id=f.id JOIN nodes t ON t.id=e.to_id WHERE f.file_path=$path
         AND (e.relation IN (SELECT value FROM json_each($importRelations)) OR t.type IN (SELECT value FROM json_each($types)))`, { path, importRelations, types: TYPES });
-      this.imports.set(path, new Set(used.filter(row => row.imported || (SHARED_TYPES.has(row.language) && this.sameNamespace(row.path, path, row.language))).map(row => row.path)));
+      this.imports.set(path, new Set(used.filter(row => row.imported || (row.language === 'php' && this.declaredNamespace(path) !== null && this.declaredNamespace(row.path) === this.declaredNamespace(path))).map(row => row.path)));
     }
     return this.imports.get(path);
   }
@@ -154,14 +149,14 @@ class ImpactView extends GraphView {
 
   /**
    * Whether more than a shared name ties a link to its target: a language server, an import of a file that declares it, or
-   * a namespace both are in. Without that, `assert.match()` leads to any method of the project called `match`. An override is tied by its class.
+   * a class of the same PHP namespace. Without that, `assert.match()` leads to any method of the project called `match`. An
+   * override is tied by its class.
    */
   supported({ to_id: to, relation, provenance, written }) {
     if (relation === 'OVERRIDDEN_BY' || resolutionOf({ relation, provenance }) === 'compiler') return true;
     const target = this.db.get(`SELECT ${columns}, language FROM nodes WHERE id=$id`, { id: to });
     const imports = this.importsOf(written);
-    return written === target.file_path || imports.has(target.file_path) || [...imports].some(path => this.declares(path, target))
-      || (target.language === 'go' && this.sameNamespace(written, target.file_path, 'go'));
+    return written === target.file_path || imports.has(target.file_path) || [...imports].some(path => this.declares(path, target));
   }
 
   edges(id, remaining) {
