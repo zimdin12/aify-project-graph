@@ -100,11 +100,12 @@ export function inputsOf({ dir, projectRoot, sources, folders }) {
   }
 
   function save() {
+    const time = timeOnDisk(path.join(dir, INPUTS));
     record.read();
     const disk = lookAtDisk();
     const { names, there } = presentFiles(disk);
     const files = [...inputs()].map(([key, file]) => [key, isBelow(projectRoot, file) ? textOf(key, file, disk) : { state: disk.look(file).state }]);
-    fs.writeFileSync(path.join(dir, INPUTS), JSON.stringify({ files, names: [...names], present: [...there] }));
+    fs.writeFileSync(path.join(dir, INPUTS), JSON.stringify({ time, files, names: [...names], present: [...there] }));
     before = load(path.join(dir, INPUTS));
   }
 }
@@ -126,11 +127,16 @@ function namesIn(folder) {
   try { return new Set(fs.readdirSync(folder).map(samePath)); } catch { return new Set(); }
 }
 
-/** The time of the file is the time of the look. It was written before clangd started. */
+/** The time now by the clock that the files get theirs from. It leaves the file empty: a start that ends here has not looked. */
+function timeOnDisk(file) {
+  fs.writeFileSync(file, '');
+  return fs.statSync(file).mtimeMs;
+}
+
 function load(file) {
   try {
-    const { files, names, present } = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { files: new Map(files), names: new Set(names), present: new Set(present), time: fs.statSync(file).mtimeMs };
+    const { time, files, names, present } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return { time, files: new Map(files), names: new Set(names), present: new Set(present) };
   } catch { return null; }
 }
 

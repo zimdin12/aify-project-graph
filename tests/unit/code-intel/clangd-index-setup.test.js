@@ -252,6 +252,17 @@ describe('a folder and the index in it', () => {
     });
   });
 
+  it('★★★ loses the index when a file changed that clangd read since the start, also when the folder was copied after that', () => {
+    inRepo('list.def', '// one');
+    const folder = withIndex();
+    build(folder, { 'a.cpp': ['mode.h', 'list.def'], 'list.def': [] });
+    inRepo('list.def', '// another');
+    // A copy has the time of the copying on some systems.
+    const later = new Date(Date.now() + 5000);
+    fs.utimesSync(path.join(folder, 'inputs.json'), later, later);
+    expect(after(() => {}, folder)).toEqual([]);
+  });
+
   it('has a record of each file, packed or not', () => {
     const folder = start();
     build(folder, { 'one.cpp': ['one.h'] });
