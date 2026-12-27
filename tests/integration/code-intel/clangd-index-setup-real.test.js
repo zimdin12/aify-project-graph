@@ -210,6 +210,25 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
     expect(await running.callers()).toEqual(['guard.cpp', 'plain.cpp']);
   }, 60_000);
 
+  // defaults/mode.h is found until a build makes one that comes first.
+  it.each([
+    ['-I', '-Ibuild -Idefaults'],
+    ['-I outside the project', '-I../headers -Idefaults', '../headers'],
+    ['a .clangd file', '-idirafter defaults', 'build', { '.clangd': 'CompileFlags: { Add: [-Ibuild] }\n' }],
+    ['the environment', '-idirafter defaults', 'build', {}, () => ({ CPATH: path.join(repoRoot, 'build') })],
+  ])('★★★ answers with a call that a new header switched on which comes before the one in use, by %s', async (_, flags, folder = 'build', files = {}, env = () => ({})) => {
+    for (const each of ['build', 'defaults']) fs.mkdirSync(path.join(repoRoot, each));
+    for (const [name, text] of Object.entries({ ...files, 'defaults/mode.h': '#define ENABLE 0\n', 'guard.cpp': `#include <mode.h>\n${plainGuard}` })) fs.writeFileSync(path.join(repoRoot, name), text);
+    withFlags(flags);
+    const running = worker(env());
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    fs.writeFileSync(path.join(repoRoot, folder, 'mode.h'), '#define ENABLE 1\n');
+    expect(await running.callers()).toEqual(['guard.cpp', 'plain.cpp']);
+    await running.stop();
+    fs.rmSync(path.join(repoRoot, folder, 'mode.h'));
+    expect(await worker(env()).callers(), 'gone while none ran').toEqual(['plain.cpp']);
+  }, 60_000);
+
   it('leaves the rest of the index alone after an edit of a source, and builds all of it again after one of a header', async () => {
     listed(ALL);
     const running = worker();

@@ -241,6 +241,17 @@ describe('a folder and the index in it', () => {
       expect(inputs.holds()).toBe(false);
     });
 
+    it('still holds when a header that clangd read asks for a file of a known name in another place', () => {
+      for (const folder of ['build/one', 'build/two']) { fs.mkdirSync(at(folder), { recursive: true }); inRepo(`${folder}/common.h`, ''); }
+      for (const [name, text] of [['a.cpp', '#include "one/common.h"\n#include "mode.h"\n'], ['mode.h', '#include "two/common.h"\n']]) inRepo(name, text);
+      const { dir: folder, inputs } = hold({ compileDb: databaseOf([source('a.cpp', '-Ibuild')]) });
+      build(folder, { 'a.cpp': ['build/one/common.h', 'mode.h'], 'mode.h': [] });
+      expect(inputs.holds()).toBe(true);
+      expect(folderOf(databaseOf([source('a.cpp', '-Ibuild')])), 'CONTROL: another folder, this one is in use').not.toBe(folder);
+      inRepo('build/two/common.h', 'changed');
+      expect(inputs.holds(), 'a file that nothing was known of, newer than the start').toBe(false);
+    });
+
     it('goes on with what it knows when the record cannot be read, instead of starting again for every question', () => {
       for (const name of ['a.cpp', 'b.cpp']) inRepo(name, '');
       const { dir: folder, inputs } = hold({ compileDb: databaseOf([source('a.cpp'), source('b.cpp')]) });

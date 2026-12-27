@@ -25,8 +25,8 @@ const NAMED = /"([^"\r\n]+)"|<([^<>\r\n]+)>|([^\s"'<>(),;:*?|=]+\.[\w+]+)/gu;
 const nameOf = (file) => path.posix.basename(file.replaceAll('\\', '/')).toLowerCase();
 
 /**
- * The inputs of the index in `dir`. `sources` are the files with a command, by their one spelling, and `folders` the include
- * folders of the project.
+ * The inputs of the index in `dir`. `sources` are the files with a command, by their one spelling, and `folders` the ones that
+ * a compiler looks for includes in.
  *   holds()     nothing changed that counts
  *   needsAll()  the whole index must be built again. If not, clangd itself builds what changed.
  *   unseen()    clangd has read files since the last answer, so that one says nothing about those
@@ -68,27 +68,29 @@ export function inputsOf({ dir, projectRoot, sources, folders }) {
 
   /** Whether a file that an include names has come or gone. It can be one that no compiler found until now. */
   function existenceChanged(disk) {
-    const { there, isOpen } = presentFiles(disk);
+    const { there, isOpen, places } = presentFiles(disk);
     if ([...before.present].some((file) => !there.has(file) && !disk.look(file).isFile)) return true;
+    const isNew = (file) => (isOpen.has(samePath(file)) ? isHeader(file) || before.names.has(nameOf(file)) : before.asked.has(places.get(file)));
     // One that is only looked for since clangd read more files may have been there all along.
-    return [...there].some((file) => !before.present.has(file) && ((isHeader(file) && isOpen.has(samePath(file))) || before.names.has(nameOf(file)) || disk.look(file).time >= before.time));
+    return [...there].some((file) => !before.present.has(file) && (isNew(file) || disk.look(file).time >= before.time));
   }
 
   /**
-   * `names`, everything the files of the project name, and `there`, the headers of the project, the files with such a name, and
-   * those that an include in it would find in an ignored folder, such as headers a build makes. For what is in an ignored
-   * folder itself, such as a downloaded library, a new file is looked for only in the project.
+   * `names`, everything the files of the project name, `asked`, the includes of those outside ignored folders, and `there`, the headers of the project, the files with such a name, and
+   * those at every place where an include in it is looked for, such as the folder a build makes headers in. Also when the
+   * compiler found one elsewhere: a new one can come before that. For what is in an ignored folder itself, such as a
+   * downloaded library, a new file is looked for only in the project.
    */
   function presentFiles(disk) {
     const open = filesOf(projectRoot);
     const isOpen = new Set(open.map(samePath));
     const says = [...inputs()].filter(([, file]) => isBelow(projectRoot, file)).map(([key, file]) => [file, textOf(key, file, disk).operands]);
     const names = new Set(says.flatMap(([, operands]) => operands.map(nameOf)));
-    const found = new Set([...record.files.values(), ...sources.values()].map(nameOf));
-    const missing = says.filter(([file]) => isOpen.has(samePath(file))).map(([file, operands]) => [path.dirname(file), operands.filter((operand) => !found.has(nameOf(operand)))]);
-    const all = [...new Set(missing.flatMap(([, operands]) => operands))];
-    const places = new Set([...missing, ...folders.map((folder) => [folder, all])].flatMap(([folder, operands]) => operands.map((operand) => path.join(folder, operand))));
-    return { names, isOpen, there: new Set([...open.filter((file) => isHeader(file) || names.has(nameOf(file))), ...[...places].filter(disk.has)]) };
+    const own = says.filter(([file]) => isOpen.has(samePath(file)));
+    const asked = new Set(own.flatMap(([, operands]) => operands));
+    const places = new Map([...own.map(([file, operands]) => [path.dirname(file), operands]), ...folders.map((folder) => [folder, [...asked]])]
+      .flatMap(([folder, operands]) => operands.map((operand) => [path.join(folder, operand), operand])));
+    return { names, asked, isOpen, places, there: new Set([...open.filter((file) => isHeader(file) || names.has(nameOf(file))), ...[...places.keys()].filter(disk.has)]) };
   }
 
   /** The includes of a file, read again only when it changed. */
@@ -103,9 +105,9 @@ export function inputsOf({ dir, projectRoot, sources, folders }) {
     const time = timeOnDisk(path.join(dir, INPUTS));
     record.read();
     const disk = lookAtDisk();
-    const { names, there } = presentFiles(disk);
+    const { names, asked, there } = presentFiles(disk);
     const files = [...inputs()].map(([key, file]) => [key, isBelow(projectRoot, file) ? textOf(key, file, disk) : { state: disk.look(file).state }]);
-    fs.writeFileSync(path.join(dir, INPUTS), JSON.stringify({ time, files, names: [...names], present: [...there] }));
+    fs.writeFileSync(path.join(dir, INPUTS), JSON.stringify({ time, files, names: [...names], asked: [...asked], present: [...there] }));
     before = load(path.join(dir, INPUTS));
   }
 }
@@ -135,8 +137,8 @@ function timeOnDisk(file) {
 
 function load(file) {
   try {
-    const { time, files, names, present } = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { time, files: new Map(files), names: new Set(names), present: new Set(present) };
+    const { time, files, names, asked, present } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return { time, files: new Map(files), names: new Set(names), asked: new Set(asked), present: new Set(present) };
   } catch { return null; }
 }
 

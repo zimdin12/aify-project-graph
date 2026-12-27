@@ -39,10 +39,12 @@ function randomProject() {
   const files = new Map(HEADERS.map((name, at) => [name, { mark: below(4) === 0, on: below(2), asks: [below(8), below(8)], includes: some(HEADERS.slice(0, at)) }]));
   for (let n = 0; n < 6; n += 1) files.set(`s${n}.cpp`, { mark: below(4) === 0, includes: some(HEADERS), asks: [below(8), below(8), below(8)] });
   const commands = new Map([...files.keys()].filter(isSource).map((name) => [name, below(5) === 0 ? pick(['-includeh1.h', '-include h5.h']) : '']));
-  return { files, commands };
+  return { files, commands, first: new Map() };
 }
 
 const EDIT = {
+  /** Another header of that name in a folder that comes first, with the other value. */
+  first: ({ files, first }) => { const name = pick(HEADERS); const made = `out/${path.basename(name)}`; if (!first.delete(made)) first.set(made, { ...files.get(name), on: 1 - files.get(name).on }); return `${made} ${first.has(made) ? 'made' : 'gone'}`; },
   toggle: ({ files }) => { const name = pick(HEADERS); files.get(name).on = 1 - files.get(name).on; return `${name} on ${files.get(name).on}`; },
   include: ({ files }) => {
     const name = pick([...files.keys()]);
@@ -66,12 +68,13 @@ function textOf(name, { mark, on, includes, asks }) {
 }
 
 /** Write what is different, so that the other files keep their time. */
-function write(root, { files, commands }) {
+function write(root, { files, commands, first }) {
   const put = (name, text) => { const file = path.join(root, name); if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text); };
   put('target.h', '#pragma once\nint target();\n');
   put('target.cpp', '#include "target.h"\nint target() { return 1; }\n');
   for (const [name, file] of files) { if (file.gone) fs.rmSync(path.join(root, name), { force: true }); else put(name, textOf(name, file)); }
-  put('compile_commands.json', JSON.stringify(['target.cpp', ...commands.keys()].map((file) => ({ directory: root, file, command: `clang++ -std=c++17 -I. -Ibuild ${commands.get(file) ?? ''} -c ${file}` }))));
+  for (const name of HEADERS.map((each) => `out/${path.basename(each)}`)) { if (first.has(name)) put(name, textOf(name, first.get(name))); else fs.rmSync(path.join(root, name), { force: true }); }
+  put('compile_commands.json', JSON.stringify(['target.cpp', ...commands.keys()].map((file) => ({ directory: root, file, command: `clang++ -std=c++17 -Iout -I. -Ibuild ${commands.get(file) ?? ''} -c ${file}` }))));
 }
 
 const roots = [];
@@ -79,7 +82,7 @@ const workers = new Set();
 function folder(project) {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apg-index-random-')));
   roots.push(root);
-  fs.mkdirSync(path.join(root, 'build'));
+  for (const each of ['build', 'out']) fs.mkdirSync(path.join(root, each));
   const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { windowsHide: true });
   git('init', '-q');
   git('commit', '-qm', 'x', '--allow-empty');
@@ -112,7 +115,7 @@ function worker(repoRoot) {
  */
 async function rightCalls(project) {
   const answers = await Promise.all(['target.cpp', ...project.commands.keys()].map(async (source) => {
-    const fresh = worker(folder({ files: project.files, commands: new Map([...project.commands].filter(([name]) => name === source)) }));
+    const fresh = worker(folder({ ...project, commands: new Map([...project.commands].filter(([name]) => name === source)) }));
     try { return await fresh.calls(); } finally { await fresh.end(); }
   }));
   return [...new Set(answers.flat())].sort();

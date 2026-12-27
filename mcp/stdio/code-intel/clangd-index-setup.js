@@ -50,7 +50,7 @@ export function claimFolder({ projectRoot, codeIntelDir, database, ...start }) {
     const known = setupDirs(codeIntelDir).filter((dir) => path.basename(dir).startsWith(`${PREFIX}${environment}-`) && agrees(commands, builtWith(dir))).sort(latestFirst);
     const { dir, lock } = firstFree(known) ?? newFolder(codeIntelDir, environment, known[0]);
     try {
-      const inputs = inputsOf({ dir, projectRoot, ...filesAndFolders(database, projectRoot) });
+      const inputs = inputsOf({ dir, projectRoot, ...filesAndFolders(database, start.env ?? process.env) });
       // A source without a command can have given a shared header its meaning.
       if (inputs.needsAll() || [...builtWith(dir)?.keys() ?? []].some((file) => !commands.has(file))) removeIndex(dir);
       writeIfOther(path.join(dir, COMMANDS), JSON.stringify([...commands]));
@@ -71,24 +71,29 @@ function removeIndex(dir) {
   for (const part of partsOf(dir)) fs.rmSync(path.join(dir, PARTS, part), { force: true });
 }
 
-/** The sources of a database, by their one spelling, and the folders in the project that its commands search for includes. */
-function filesAndFolders(database, projectRoot) {
+/** The sources of a database, by their one spelling, and the folders in which a compiler looks for includes: by the commands, the .clangd files above the sources, the user's config and the environment. */
+function filesAndFolders(database, env) {
   const sources = new Map();
-  const folders = new Set();
+  const folders = new Set(PATH_VARIABLES.flatMap((name) => (env[name] ?? '').split(path.delimiter)).filter((folder) => path.isAbsolute(folder)));
+  const configs = new Map();
+  const everywhere = includeFolders(wordsOfConfig([textOf(userConfig(env)), ...OPTION_VARIABLES.map((name) => env[name])]));
   for (const { file, directory, command, arguments: list } of JSON.parse(database)) {
     const full = path.resolve(directory, file);
     sources.set(samePath(full), full);
     const words = list ?? wordsOf(command ?? '');
-    for (const folder of includeFolders([...words, ...responseFiles(words, directory).flatMap((text) => wordsOf(text ?? ''))])) folders.add(path.resolve(directory, folder));
+    const all = [...words, ...responseFiles(words, directory).flatMap((text) => wordsOf(text ?? '')), ...wordsOfConfig(configsAbove(path.dirname(full), configs).map(([, text]) => text))];
+    for (const folder of [...everywhere, ...includeFolders(all)]) folders.add(path.resolve(directory, folder));
   }
-  const root = samePath(path.resolve(projectRoot));
-  return { sources, folders: [...folders].filter((folder) => samePath(folder).startsWith(root)) };
+  return { sources, folders: [...folders] };
 }
+
+/** The words of a config file, without what YAML puts around them. */
+const wordsOfConfig = (texts) => texts.flatMap((text) => (text ?? '').split(/[\s,[\]{}"']+/u)).filter(Boolean);
 
 /** The values of the options that name an include folder: -I and its relatives, joined to the value or before it. */
 function includeFolders(words) {
   return words.flatMap((word, at) => {
-    const [, value] = /^(?:[-/]I|-isystem|-iquote|-idirafter|[-/]imsvc|[-/]external:I)(.*)$/u.exec(word) ?? [];
+    const [, value] = /^(?:[-/]I|-isystem|-iquote|-idirafter|-cxx-isystem|--include-directory=?|[-/]imsvc|[-/]external:I)(.*)$/u.exec(word) ?? [];
     return value === undefined ? [] : [value || words[at + 1]].filter(Boolean);
   });
 }
