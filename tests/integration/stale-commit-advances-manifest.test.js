@@ -165,8 +165,7 @@ describe('a graph whose indexed commit vanished', () => {
     expect(r.resolvable, 'the induction must really be unresolvable').toBe(false);
     expect(r.betaInGraph, 'the symbol added in that commit is now IN the graph').toBe(true);
     expect(r.advanced, 'and the manifest advance is honest: the content was read').toBe(true);
-    // The rebuild really is a rebuild: it reprocessed the file that never changed too. That is the
-    // stated COST of this repair, asserted rather than left implicit in a design note.
-    expect(r.touchedUntouched, 'an unavailable delta forces a FULL rebuild — the stated cost').toBe(true);
+    // Without a delta every file is looked at, and still only the changed one is parsed.
+    expect(r.touchedUntouched, 'a file whose text was parsed before is not parsed again').toBe(false);
   }, 180_000);
 });

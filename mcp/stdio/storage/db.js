@@ -3,12 +3,25 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createSchema } from './schema.js';
 
+const KEPT_STATEMENTS = 200;
+
 function wrapDb(db) {
+  // A build runs the same few statements hundreds of thousands of times. The limit is for SQL that is put together from
+  // a list, where every length is a statement of its own.
+  const kept = new Map();
+  const prepared = (sql) => {
+    const known = kept.get(sql);
+    if (known) return known;
+    if (kept.size >= KEPT_STATEMENTS) kept.clear();
+    const statement = db.prepare(sql);
+    kept.set(sql, statement);
+    return statement;
+  };
   return {
     raw: db,
-    all: (sql, params) => db.prepare(sql).all(params ?? {}),
-    get: (sql, params) => db.prepare(sql).get(params ?? {}),
-    run: (sql, params) => db.prepare(sql).run(params ?? {}),
+    all: (sql, params) => prepared(sql).all(params ?? {}),
+    get: (sql, params) => prepared(sql).get(params ?? {}),
+    run: (sql, params) => prepared(sql).run(params ?? {}),
     exec: (sql) => db.exec(sql),
     transaction: (fn) => db.transaction(fn),
     close: () => db.close(),

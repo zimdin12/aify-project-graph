@@ -27,13 +27,22 @@ export function getLatestCollection(db, opts = {}) {
     ? `SELECT * FROM code_intel_collections WHERE language=$lang ORDER BY collected_at DESC LIMIT 1`
     : `SELECT * FROM code_intel_collections ORDER BY collected_at DESC LIMIT 1`;
   const row = lang ? db.get(sql, { lang }) : db.get(sql);
-  if (!row) return null;
+  return row ? collectionOf(row) : null;
+}
+
+/** Every stored collection, oldest first. */
+export function listCollections(db) {
+  return db.all('SELECT * FROM code_intel_collections ORDER BY collected_at').map(collectionOf);
+}
+
+function collectionOf(row) {
   let operations = {};
   try { operations = JSON.parse(row.operations_json || '{}'); } catch { /* ignore */ }
   // FIX A/B — readiness + reference-outcome signals. Prefer the dedicated
   // columns; fall back to operations._session (graphs that predate the
   // columns but were written by the new importer). NULL/undefined → unknown.
-  const sess = operations._session || {};
+  const { uncommitted = null, ...sess } = operations._session || {};
+  if (operations._session) operations._session = sess;
   const colReady = row.index_ready;
   const indexReady = colReady == null
     ? (sess.indexReady == null ? null : !!sess.indexReady)
@@ -49,6 +58,8 @@ export function getLatestCollection(db, opts = {}) {
     freshnessValue: row.freshness_value,
     compileDbHash: row.compile_db_hash,
     indexedCommit: row.indexed_commit,
+    // The files that differed from that commit, each with what it held. Null when the collection did not record them.
+    uncommitted,
     // ⛔ SCOPE. Column first, `operations._session` as the fallback for graphs written by the new
     // importer before the columns existed — the same pattern as indexReady above. NULL stays NULL:
     // a collection that did not record its coverage has UNKNOWN coverage, and unknown must not be

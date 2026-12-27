@@ -2,24 +2,16 @@
 //
 // The judge is a clean rebuild of the same commit: whatever the refresh decided, both graphs must be equal. The graph
 // generation says which path ran: it moves on every rebuild and stays put on a skip.
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-const existenceChecks = vi.hoisted(() => new Map());
-vi.mock('../../../mcp/stdio/freshness/path-exists.js', async (original) => {
-  const real = await original();
-  return { ...real, existsWithExactCase: (root, path) => {
-    existenceChecks.set(path, (existenceChecks.get(path) ?? 0) + 1);
-    return real.existsWithExactCase(root, path);
-  } };
-});
-
 const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
 const { openDb } = await import('../../../mcp/stdio/storage/db.js');
 
+const APP = "const express = require('express');\nconst app = express();\nfunction home(req, res) { res.end(); }\napp.get('/old', home);\n";
 let base; let repo;
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 const write = (path, text) => { mkdirSync(dirname(join(repo, path)), { recursive: true }); writeFileSync(join(repo, path), text); };
@@ -66,10 +58,11 @@ beforeEach(async () => {
   write('lib/made.gen.js', 'export function made() { return 1; }\n');
   write('vendor/kept.js', 'export function kept() { return 1; }\n');
   write('src/user.js', "import { tool } from '../lib/tool.js';\nimport { made } from '../lib/made.gen.js';\nexport function user() { return tool() + made(); }\n");
+  write('src/app.js', APP);
+  write('package.json', '{"dependencies":{"express":"^4"}}\n');
   write('README.md', '# Repo\n\nSee `game/player.lua`, `src/logo.vue` and `src/a.js`.\n');
   commit();
   await ensureFresh({ repoRoot: repo });
-  existenceChecks.clear();
 });
 afterEach(() => { try { rmSync(base, { recursive: true, force: true }); } catch { /* win lock */ } });
 
@@ -97,6 +90,7 @@ describe('a commit that can change the graph is not', () => {
     ['adds a CMake file, read by a plugin and by no extractor', () => write('build.cmake', 'add_library(core src/core.cpp)\n')],
     ['adds a Kotlin file, read by a plugin and by no extractor', () => write('src/App.kt', '@RestController\nclass App { @GetMapping("/hi") fun hi() = 1 }\n')],
     ['edits a document', () => write('README.md', '# Repo\n\nSee `src/a.js`.\n')],
+    ['edits only the text inside a function, where a route has its path', () => write('src/app.js', APP.replace('/old', '/new'))],
     ['edits code', () => write('src/a.js', 'export function b() { return 2; }\n')],
     ['edits code and a file nothing reads together', () => { write('src/a.js', 'export function c() { return 3; }\n'); write('game/player.lua', 'x\n'); }],
   ])('★★★ %s', async (_, change) => {
@@ -104,6 +98,31 @@ describe('a commit that can change the graph is not', () => {
     expect(await refreshAndRebuild()).toEqual({ skipped: false });
   }, 60_000);
 });
+
+it('★★★ an uncommitted edit is read once, and the next edit of the same file is read again', async () => {
+  const read = async () => { const { generation } = manifestOf(repo); await ensureFresh({ repoRoot: repo }); return manifestOf(repo).generation - generation; };
+  const names = () => graphOf(repo).nodes.filter((n) => n.file_path === 'lib/tool.js' && n.type === 'Function').map((n) => n.label);
+  write('lib/tool.js', 'export function first() { return 1; }\n');
+  write('README.md', '# Repo\n\nNot committed.\n');
+  expect([await read(), names()]).toEqual([1, ['first']]);
+  expect(await read(), 'nothing changed since').toBe(0);
+  write('lib/tool.js', 'export function second() { return 1; }\n');
+  expect([await read(), names()]).toEqual([1, ['second']]);
+  commit();
+  expect(await read(), 'the commit holds what the graph was built from').toBe(0);
+  expect(manifestOf(repo).commit).toBe(git(repo, 'rev-parse', 'HEAD'));
+}, 60_000);
+
+it('★★★ a new file git does not know waits for its commit, also when a refresh reads something else', async () => {
+  const held = () => graphOf(repo).nodes.filter((n) => n.type === 'File' && n.file_path.startsWith('src/')).map((n) => n.file_path).sort();
+  write('src/scratch.js', 'export function scratch() { return 1; }\n');
+  write('src/a.js', 'export function b() { return 2; }\n'); git(repo, 'commit', '-qm', 'a', 'src/a.js');
+  await ensureFresh({ repoRoot: repo });
+  expect(held()).toEqual(['src/a.js', 'src/app.js', 'src/user.js']);
+  commit();
+  await ensureFresh({ repoRoot: repo });
+  expect(held()).toEqual(['src/a.js', 'src/app.js', 'src/scratch.js', 'src/user.js']);
+}, 60_000);
 
 describe('git says which files are ignored, and a refresh follows it', () => {
   it.each([
@@ -138,16 +157,3 @@ it('★★★ every document is linked from its folder after a full rebuild, and
   expect(linked()).toEqual([{ folder: '.' }]);
 }, 60_000);
 
-it('★★★ a refresh asks whether a source file still exists once, not once per unresolved reference in it', async () => {
-  write('src/many.py', Array.from({ length: 200 }, (_, i) => `import gone${i}\n`).join(''));
-  commit();
-  await ensureFresh({ repoRoot: repo });
-  const db = openDb(join(repo, '.aify-graph', 'graph.sqlite'));
-  const refs = db.all("SELECT count(*) AS c FROM unresolved_refs WHERE source_file = 'src/many.py'")[0].c;
-  db.close();
-  expect(refs, 'precondition: many unresolved references in one file').toBeGreaterThan(100);
-  existenceChecks.clear();
-  write('README.md', '# Repo\n\nNew text.\n'); commit();
-  await ensureFresh({ repoRoot: repo });
-  expect(existenceChecks.get('src/many.py')).toBeLessThan(5);
-}, 60_000);

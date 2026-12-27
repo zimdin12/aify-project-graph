@@ -66,7 +66,7 @@ describe('a graph built before a language was read', () => {
     const heldFiles = (forget) => {
       const db = openDb(join(graphDir, 'graph.sqlite'));
       try {
-        if (forget) { db.run('DELETE FROM edges WHERE source_file = $f', { f: forget }); db.run('DELETE FROM nodes WHERE file_path = $f', { f: forget }); }
+        if (forget) { db.run('DELETE FROM edges WHERE source_file = $f', { f: forget }); db.run('DELETE FROM nodes WHERE file_path = $f', { f: forget }); db.run('DELETE FROM file_extractions WHERE file_path = $f', { f: forget }); }
         return db.all("SELECT file_path FROM nodes WHERE type = 'File' ORDER BY 1").map((row) => row.file_path);
       } finally { db.close(); }
     };

@@ -15,6 +15,8 @@ vi.mock('../../../mcp/stdio/freshness/git.js', () => ({
   getDirtyFileEntries,
   getDirtyFiles,
   getChangedFiles,
+  getChangedFilesSync: () => ['src/changed.cpp'],
+  getUncommittedPathsSync: () => [],
 }));
 
 vi.mock('../../../mcp/stdio/freshness/lock.js', () => ({
@@ -427,7 +429,7 @@ describe('freshness orchestrator', () => {
     }
   });
 
-  it('skips incremental reindex work for already-indexed untracked files too', async () => {
+  it('reads an edit to an untracked file the graph already holds, once', async () => {
     await writeFile(join(repoRoot, 'src', 'scratch.py'), 'def scratch():\n    return 1\n');
 
     getHeadCommit.mockResolvedValue('head-1');
@@ -444,8 +446,8 @@ describe('freshness orchestrator', () => {
     getDirtyFiles.mockResolvedValue(['src/scratch.py']);
     getChangedFiles.mockResolvedValue([]);
 
-    const result = await ensureFresh({ repoRoot });
-    expect(result.processedFiles).toEqual([]);
+    expect((await ensureFresh({ repoRoot })).processedFiles).toEqual(['src/scratch.py']);
+    expect((await ensureFresh({ repoRoot })).processedFiles).toEqual([]);
 
     const db = openDb(join(repoRoot, '.aify-graph', 'graph.sqlite'));
     try {
@@ -660,7 +662,7 @@ describe('freshness orchestrator', () => {
     const { importCodeIntel } = await import('../../../mcp/stdio/ingest/code-intel/importer.js');
     const fixture = JSON.parse(await readFile(
       join(process.cwd(), 'tests/fixtures/code-intel/v02/cpp-basic-collection.json'), 'utf8'));
-    fixture.session = { ...(fixture.session || {}), indexedCommit: commitAtCollect };
+    fixture.session = { ...(fixture.session || {}), indexedCommit: commitAtCollect, uncommitted: {} };
     const tmp = join(repoRoot, 'coll.json');
     await writeFile(tmp, JSON.stringify(fixture));
     const dbPath = join(repoRoot, '.aify-graph', 'graph.sqlite');

@@ -240,8 +240,8 @@ function nextActionFor(reason, language, languageHasServer, integrity = null, de
     // will believe it worked.
     //
     // ⛔ AND EVERY ONE OF THEM SAYS force: true, WHICH IS NOT DECORATION. graph_index() defaults to
-    // force:false, and an incremental run over an unchanged (or body-only-changed) repository takes
-    // the all-cosmetic no-op path and returns `indexed: true` WITHOUT publishing anything. Measured:
+    // force:false, and a refresh of an unchanged repository has nothing
+    // to do and returns `indexed: true` WITHOUT publishing anything. Measured:
     // on a legacy graph, graph_index() reported indexed:true / processed:0 and left the graph
     // legacy; graph_index({force:true}) published generation 1. So the bare form was a remedy that
     // cannot work for the commonest case — a user would run it, see success, see no change, and

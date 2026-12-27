@@ -16,7 +16,7 @@ export async function graphIndex({ repoRoot, paths, force = false }) {
   // can fix it, so put the remedy at the TOP of the response rather than leaving
   // it to a console warning nobody reads.
   if (result?.trustSpineDropped) {
-    result.nextAction = 'run graph_collect_code_intel — this rebuild dropped the [lsp✓] trust spine, so caller sets are heuristic-only and cannot attest exhaustiveness until it is re-collected';
+    result.nextAction = result.trustSpineDropped.hint;
   }
 
   const notRead = unreadLanguagesNotice(repoRoot);

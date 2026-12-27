@@ -18,10 +18,9 @@ import { getChangedFilesSync } from '../../freshness/git.js';
 
 // HOW MUCH OF THE COLLECTION'S EVIDENCE HAS ALREADY DECAYED.
 //
-// The salvage gate drops verified evidence per FILE: a covered file that changed since the
-// collection loses it on the next rebuild. So the honest magnitude is "how many of the files this
-// collection covered have changed", not "how many commits have passed" — 121 commits that touch no
-// covered file destroy nothing, and one that rewrites forty covered files destroys a great deal.
+// "How many of the files this collection covered have changed", not "how many commits have passed": 121 commits that
+// touch none of them say little, and one that rewrites forty says a great deal. Whether the links may stay is another
+// question, and code-intel/collected-from.js answers it.
 //
 // Returns nulls rather than zeros when it cannot tell. A zero here would read as "nothing decayed",
 // which is the permissive answer, and this feeds the message a reader consults before deleting code.

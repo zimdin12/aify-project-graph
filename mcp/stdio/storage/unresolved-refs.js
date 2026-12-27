@@ -223,33 +223,3 @@ export function readTrustClassificationInputs(db) {
   return db.all(`SELECT ${projection} FROM unresolved_refs`);
 }
 
-export function replaceStructuralFingerprints(db, fingerprints) {
-  ensurePublicationTables(db);
-  db.run('DELETE FROM structural_fingerprints');
-  for (const [filePath, fingerprint] of fingerprints) {
-    db.run(
-      'INSERT INTO structural_fingerprints (file_path, fingerprint) VALUES ($f, $p)',
-      { f: filePath, p: fingerprint },
-    );
-  }
-  return fingerprints instanceof Map ? fingerprints.size : fingerprints.length;
-}
-
-/**
- * @returns {Map}   the stored fingerprints
- * @returns {null}  the table does not exist — a legacy graph; the cosmetic fast path DISABLES
- * @throws          the table exists and could not be read. Same rule as the refs above: a read
- *                  failure over a present table must not wear the legacy answer's clothes, because
- *                  legacy merely disables an optimisation while corruption means the fingerprints
- *                  being trusted may be wrong.
- */
-export function readStructuralFingerprints(db) {
-  const present = tableExists(db, 'structural_fingerprints');
-  if (present === false) return null;
-  if (present === null) {
-    throw new Error('structural_fingerprints: the database could not be queried at all, so table '
-      + 'presence is unknown — this is not a legacy graph');
-  }
-  const rows = db.all('SELECT file_path, fingerprint FROM structural_fingerprints');
-  return new Map(rows.map((r) => [r.file_path, r.fingerprint]));
-}

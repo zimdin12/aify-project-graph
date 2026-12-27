@@ -7,8 +7,6 @@
 //   - dirty-edge sidecar forced to fail -> manifest read `status: ok` at a NEW commit while the full
 //     ref set was unavailable, and readDirtyEdgesSidecar returns [] for a corrupt file (only ENOENT
 //     gives null) -> the next incremental run silently dropped every unresolved ref.
-//   - structural-fp -> a VALID OLD sidecar restored, and the next run trusted it for cosmetic
-//     classification: cosmeticSkipped:1, processedFiles:[], source shapeA, DB shapeB.
 //
 // Generation-binding those files would DETECT the mismatch after the fact. Writing them inside the
 // same BEGIN IMMEDIATE makes it unconstructible: they roll back with the graph, and there is no
@@ -113,7 +111,7 @@ describe('the graph and everything describing it are published by ONE commit', (
     return readPublished(repoRoot);
   };
 
-  it('POSITIVE CONTROL: a successful rebuild publishes refs, fingerprints and a generation', async () => {
+  it('POSITIVE CONTROL: a successful rebuild publishes refs and a generation', async () => {
     const first = await seed();
     expect(first.generation, 'a committed graph is generation 1, never legacy null').toBe(1);
     expect(first.refs, 'the table exists, so this is [] or rows — never null').not.toBeNull();
@@ -189,97 +187,24 @@ describe('the graph and everything describing it are published by ONE commit', (
   // The discriminator is a file the graph has never seen, with NO changed files reported. An
   // incremental run takes the noop path and never sees it; a full rebuild walks the repository and
   // picks it up. So the new function's presence IS the rebuild mode, observed rather than asserted.
-  describe('an unreadable legacy authority escalates to a full rebuild', () => {
-    const makeLegacy = async (sidecarBytes) => {
-      await seed();
-      const db = openDb(GRAPH(repoRoot));
-      try { db.exec('DROP TABLE unresolved_refs'); } finally { db.close(); }
-      await writeFile(join(repoRoot, '.aify-graph', 'dirty-edges.full.json'), sidecarBytes);
-      // A file the graph has never indexed, and git reports nothing changed.
-      await writeFile(join(repoRoot, 'src', 'newcomer.js'), 'export function newcomer() { return 7; }\n');
-      getHeadCommit.mockResolvedValue('head-1');
-      const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
-      await ensureFresh({ repoRoot });
-      return readPublished(repoRoot);
-    };
+  it('⛔ a CORRUPT unresolved table does not stop the next build, which replaces it', async () => {
+    // Reading the table once could make every rebuild fail, force included, and the rebuild is the repair.
+    await seed();
+    const db = openDb(GRAPH(repoRoot));
+    try {
+      db.run("UPDATE unresolved_refs SET import_map_json = '{not valid json' "
+        + 'WHERE id = (SELECT MIN(id) FROM unresolved_refs)');
+    } finally { db.close(); }
 
-    it('⛔ a CORRUPT legacy sidecar forces the full rebuild rather than a quiet 500-row fallback', async () => {
-      const after = await makeLegacy('{"count": 3, "dirtyEdges": [{"target": "a"},');
-      expect(after.functions, 'a full rebuild walks the whole repository and finds the new file')
-        .toContain('newcomer');
-      expect(after.generation, 'the rebuild committed, so the table is authoritative again').toBe(2);
-    });
+    await writeFile(join(repoRoot, 'src', 'newcomer.js'), 'export function newcomer() { return 7; }\n');
+    getHeadCommit.mockResolvedValue('head-2');
+    getChangedFiles.mockResolvedValue(['src/newcomer.js']);
+    const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
+    await ensureFresh({ repoRoot });
 
-    it('⛔ a count/rows MISMATCH forces it too — a truncated write parses as valid JSON', async () => {
-      const after = await makeLegacy(JSON.stringify({ count: 35906, dirtyEdges: [{ target: 'a' }] }));
-      expect(after.functions).toContain('newcomer');
-    });
-
-    it('⛔ an INDEXED graph with no surviving ref authority anywhere forces the rebuild', async () => {
-      // ⭐ FOUND BY A SURVIVING MUTANT, AND IT IS THE FOURTH TIME IN THIS UNIT. The bridge's own
-      // tests cover graphIndexed thoroughly; nothing covered the ORCHESTRATOR passing it, so
-      // changing that argument to false changed nothing any test could see.
-      //
-      // The state itself: a legacy install predating dirtyEdgeCount has an indexed graph, a real
-      // unresolved population, and no record of it — no table, no sidecar, no manifest count.
-      // Treating that as an authoritative zero is false absence reached by running out of places to
-      // look. It must rebuild from source instead.
-      await seed();
-      const db = openDb(GRAPH(repoRoot));
-      try { db.exec('DROP TABLE unresolved_refs'); } finally { db.close(); }
-      // No sidecar is written, and the manifest loses the count that would otherwise witness it.
-      const manifestPath = MANIFEST(repoRoot);
-      const m = JSON.parse(await readFile(manifestPath, 'utf8'));
-      delete m.dirtyEdgeCount;
-      delete m.dirtyEdges;
-      await writeFile(manifestPath, JSON.stringify(m));
-
-      await writeFile(join(repoRoot, 'src', 'newcomer.js'), 'export function newcomer() { return 7; }\n');
-      getHeadCommit.mockResolvedValue('head-1');
-      const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
-      await ensureFresh({ repoRoot });
-
-      const after = readPublished(repoRoot);
-      expect(after.functions, 'a full rebuild walks the repository and finds the new file')
-        .toContain('newcomer');
-    });
-
-    it('⛔ a CORRUPT unresolved table still rebuilds — the repair must not need the thing it repairs', async () => {
-      // ⭐ A REGRESSION I INTRODUCED AND CAUGHT ONLY BY PROBING A REAL GRAPH. readUnresolvedRefs was
-      // changed to THROW when the table exists but cannot be read, so corruption stops
-      // masquerading as a legacy graph. Its docstring says a caller wanting to survive that must
-      // catch it deliberately — and this caller did not, so the throw escaped ensureFresh and
-      // EVERY rebuild failed, including force:true. A graph that can never self-heal is worse than
-      // the defect the throw fixed, and the rebuild IS the repair: the table is deleted and
-      // rewritten outright.
-      await seed();
-      const db = openDb(GRAPH(repoRoot));
-      try {
-        db.run("UPDATE unresolved_refs SET import_map_json = '{not valid json' "
-          + 'WHERE id = (SELECT MIN(id) FROM unresolved_refs)');
-      } finally { db.close(); }
-
-      await writeFile(join(repoRoot, 'src', 'newcomer.js'), 'export function newcomer() { return 7; }\n');
-      getHeadCommit.mockResolvedValue('head-1');
-      const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
-      // The assertion is that this RESOLVES. Before the deliberate catch it rejected.
-      await ensureFresh({ repoRoot });
-
-      const after = readPublished(repoRoot);
-      expect(after.refs, 'the rebuild replaced the table, so it reads cleanly again').not.toBeNull();
-      expect(after.functions, 'and it rebuilt from source rather than carrying anything forward')
-        .toContain('newcomer');
-    });
-
-    it('POSITIVE CONTROL: a VALID legacy sidecar does NOT force a rebuild', async () => {
-      // Without this the escalation could be permanently on and the two denials above would prove
-      // nothing — a gate whose closed state never lifts is off, not fail-closed.
-      const after = await makeLegacy(JSON.stringify({
-        count: 1, writtenAt: 'x', dirtyEdges: [{ relation: 'IMPORTS', source_file: 'src/a.js', target: 'src/missing.js' }],
-      }));
-      expect(after.functions, 'the incremental noop path must not have walked the repository')
-        .not.toContain('newcomer');
-    });
+    const after = readPublished(repoRoot);
+    expect(after.refs.length).toBeGreaterThan(0);
+    expect(after.functions).toContain('newcomer');
   });
 
   it('⛔ a failure AT the commit leaves no manifest describing the graph it would have published', async () => {

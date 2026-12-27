@@ -514,7 +514,7 @@ function findEnclosingCaller(rows, refLine) {
  *     records DELETED    — the unguarded site pruned 62,066 rows on the real repo
  *
  * ⇒ The spine survived and every piece of evidence underneath it did not, which is worse than
- * losing both: the salvage path re-synthesizes edges FROM `code_intel_records`, so the next full
+ * losing both: a rebuild re-synthesizes edges FROM `code_intel_records`, so the next full
  * rebuild would have dropped 4,487 edges with nothing left to restore them from.
  *
  * ★ Two guards derived from one rule will diverge; the second author cannot see the first one's
@@ -834,6 +834,7 @@ function synthesizeLspEdges(envelope, db, stats) {
     }
   }
   const enclosingIndex = buildEnclosingIndex(db, refFiles);
+  const fileNodes = new Map();
 
   const extractor = lspExtractorFor(envelope);
   const seen = new Set();
@@ -855,7 +856,9 @@ function synthesizeLspEdges(envelope, db, stats) {
     if (enclosing) {
       callerId = enclosing.id;
     } else {
-      callerId = upsertFileNode(db, record.file, { language: record.language });
+      // Once per file: a collection can hold hundreds of thousands of references outside any function.
+      callerId = fileNodes.get(record.file) ?? upsertFileNode(db, record.file, { language: record.language });
+      fileNodes.set(record.file, callerId);
     }
 
     // Skip self-edges.
@@ -1036,17 +1039,13 @@ export function compactCodeIntelRecords(db) {
 // re-synthesize the identical LSP edges from the records instead of forcing an
 // expensive re-collect.
 //
-// HONESTY GATE IS THE CALLER'S JOB: this only ever re-runs the same resolution
-// synthesizeLspEdges does, against the CURRENT tree-sitter nodes. If the code
-// moved since collection, line numbers would resolve wrong and we'd be stamping
-// stale evidence as LSP_VERIFIED. The orchestrator therefore invokes this ONLY
-// when the collection's indexedCommit equals the current HEAD (code unchanged).
 /**
- * Re-stamp LSP-verified edges from a stored collection after a rebuild wiped them.
+ * Re-stamp LSP-verified edges from a stored collection after a rebuild wiped them, against the nodes the graph has now.
  *
- * @param {Set<string>|null} opts.onlyFiles  when given, ONLY records whose location file is in
- *   this set are restored. Used to salvage a collection whose commit has moved: evidence for a
- *   file that did not change is still valid; evidence for one that did is not.
+ * ⛔ WHETHER THE EVIDENCE IS STILL TRUE IS THE CALLER'S QUESTION: ask code-intel/collected-from.js first. Unchanged files
+ * at both ends of a link do not answer it.
+ *
+ * @param {Set<string>|null} opts.onlyFiles  when given, only records located in these files are restored.
  */
 export function resynthesizeLspEdgesFromCollection(db, { collectionId, onlyFiles = null } = {}) {
   const empty = { edgesCreated: 0, nodesCreated: 0, edgesInvalidated: 0, records: 0 };
@@ -1064,17 +1063,9 @@ export function resynthesizeLspEdgesFromCollection(db, { collectionId, onlyFiles
     { cid: collectionId },
   );
   if (rows.length === 0) return empty;
-  // ⛔ PER-FILE SALVAGE. The gate that calls this used to be all-or-nothing on the whole
-  // collection: if HEAD moved at all, every edge was dropped. On a repo that commits often that
-  // is not a rare event — it is the steady state, and it is why LSP_VERIFIED read 0 here for the
-  // life of the repo while collections had genuinely run.
-  //
-  // A record's line numbers are stale only if ITS OWN file changed. Filtering by the record's
-  // location file keeps exactly the evidence that is still true and drops exactly the evidence
-  // that is not — which is more honest than dropping all of it, not less.
   const kept = onlyFiles ? rows.filter((r) => onlyFiles.has(r.file)) : rows;
-  const droppedStale = rows.length - kept.length;
-  if (kept.length === 0) return { ...empty, records: 0, droppedStale };
+  const leftOut = rows.length - kept.length;
+  if (kept.length === 0) return { ...empty, records: 0, leftOut };
   const records = kept.map((r) => {
     let raw = {};
     try { raw = JSON.parse(r.raw); } catch { /* ignore */ }
@@ -1100,9 +1091,7 @@ export function resynthesizeLspEdgesFromCollection(db, { collectionId, onlyFiles
   // Batch the synthesis (hundreds of thousands of edge upserts on a real repo).
   const run = db.transaction(() => synthesizeLspEdges(envelope, db, stats));
   run();
-  // `droppedStale` is reported, never silent: a salvage that quietly restored half the evidence
-  // would look identical to one that restored all of it.
-  return { ...stats, records: records.length, droppedStale };
+  return { ...stats, records: records.length, leftOut };
 }
 
 function makeRecordInserter(db, collectionId) {
@@ -1173,6 +1162,8 @@ export function importV02Collection(envelope, db) {
   const operationsJson = JSON.stringify({
     ...(envelope.operations || {}),
     _session: {
+      // What differed from the commit when it was collected. Without it nobody can say later whether its links still hold.
+      uncommitted: sess.uncommitted ?? null,
       mode: sess.mode ?? null,
       indexReady: indexReady ?? null,
       indexWaitMs: sess.indexWaitMs ?? null,

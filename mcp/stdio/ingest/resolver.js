@@ -32,10 +32,6 @@ function normalizeRows(rows = []) {
   return rows.map(normalizeNode);
 }
 
-// The External lookup must see rows that mergeRows deliberately drops, so it reads through this
-// unfiltered alias rather than the funnel that enforces the exclusion.
-const normalizeRowsRaw = normalizeRows;
-
 // Language-family groupings. Candidates in the same family are preferred over
 // candidates in another family when resolving code-like relations (CALLS,
 // EXTENDS, etc.). Keeps PHP `DB::table()` from resolving to a CSS `.table`
@@ -281,6 +277,19 @@ function buildResolvers(db) {
       AND n.type IN ('Class', 'Interface', 'Type')
   `);
 
+  // Resolving writes nothing to the database (see the suffix index below), so each question is asked once: a project's
+  // references name the same few thousand things a hundred thousand times.
+  const once = (ask) => {
+    const answers = new Map();
+    return (key) => {
+      if (!answers.has(key)) answers.set(key, ask(key));
+      return answers.get(key);
+    };
+  };
+  const nodesByExactQname = once((qname) => normalizeRows(findByExactQname.all(qname)));
+  const nodesByLabel = once((label) => normalizeRows(findByLabel.all(label)));
+  const nodesByFilePathSuffix = once((target) => normalizeRows(findByFilePathSuffix.all(target, `%/${target}`)));
+
   const pendingNodes = [];
   const pendingByQname = new Map();
   const pendingByLabel = new Map();
@@ -415,8 +424,8 @@ function buildResolvers(db) {
       const pool = [
         ...(pendingByLabel.get(label) ?? []),
         ...(leaf !== label ? (pendingByLabel.get(leaf) ?? []) : []),
-        ...normalizeRowsRaw(findByLabel.all(label)),
-        ...(leaf !== label ? normalizeRowsRaw(findByLabel.all(leaf)) : []),
+        ...nodesByLabel(label),
+        ...(leaf !== label ? nodesByLabel(leaf) : []),
       ].filter((n) => n?.type === 'External');
 
       const seen = new Set();
@@ -457,7 +466,7 @@ function buildResolvers(db) {
     },
     findByExactQname(candidate) {
       return mergeRows(
-        normalizeRows(findByExactQname.all(candidate)),
+        nodesByExactQname(candidate),
         pendingByQname.get(candidate) ?? [],
       );
     },
@@ -470,7 +479,7 @@ function buildResolvers(db) {
     },
     findByLabel(label) {
       return mergeRows(
-        normalizeRows(findByLabel.all(label)),
+        nodesByLabel(label),
         pendingByLabel.get(label) ?? [],
       );
     },
@@ -484,7 +493,7 @@ function buildResolvers(db) {
         return fp === target || fp.endsWith(`/${target}`);
       });
       return mergeRows(
-        normalizeRows(findByFilePathSuffix.all(target, `%/${target}`)),
+        nodesByFilePathSuffix(target),
         pending,
       );
     },

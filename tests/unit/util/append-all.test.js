@@ -136,9 +136,9 @@ describe('the ordinary cases are unchanged', () => {
 // from a fresh clone. Reading these assertions as end-to-end coverage would be reading them wrong.
 //
 // ⇒ What this can do is stop a silent regression at review time. It asks the source whether the
-// three accumulators that scale with the corpus still go through appendAll.
-describe('the orchestrator accumulators do not regress to spread', () => {
-  const src = () => readFileSync('mcp/stdio/freshness/orchestrator.js', 'utf8');
+// accumulators that scale with the corpus still go through appendAll.
+describe('the accumulators of a build do not regress to spread', () => {
+  const src = () => ['orchestrator', 'read-files'].map((name) => readFileSync(`mcp/stdio/freshness/${name}.js`, 'utf8')).join('\n');
 
   // ⛔ SUBSTRING MATCHING, DELIBERATELY, AND THE REASON IS A SCAR ON THIS VERY TEST.
   //
@@ -156,24 +156,24 @@ describe('the orchestrator accumulators do not regress to spread', () => {
   // heredoc or a template literal to eat.
   const spreadNeedle = (name) => `${name}.push(...`;
 
-  it('★★★⛔ the three corpus-scaled appends use appendAll, not push(...)', () => {
+  it('★★★⛔ the corpus-scaled appends use appendAll, not push(...)', () => {
     const s = src();
-    for (const accumulator of ['refs', 'pendingRefs', 'files']) {
+    for (const accumulator of ['refs', 'chunk.refs', 'parsed', 'files']) {
       expect(s.includes(spreadNeedle(accumulator)),
         `${accumulator}.push(...) is bounded by the argument limit, not by memory`).toBe(false);
     }
     expect((s.match(/appendAll\(/g) ?? []).length,
-      'and all three call sites are present — a count, so deleting one is not silent').toBe(3);
+      'and all five call sites are present — a count, so deleting one is not silent').toBe(5);
   });
 
   it('★★★ POSITIVE CONTROL: the needle would catch the shape if it came back', () => {
     // ⛔ Without this, the three negatives above pass just as well against a needle that can never
     // match anything — which is precisely what the first version of this test shipped as.
-    for (const accumulator of ['refs', 'pendingRefs', 'files']) {
+    for (const accumulator of ['refs', 'chunk.refs', 'parsed', 'files']) {
       expect(`        ${accumulator}.push(...pending);`.includes(spreadNeedle(accumulator)),
         `the needle for ${accumulator} must match the forbidden shape`).toBe(true);
     }
     // NEGATIVE CONTROL: it must not fire on the repaired form, or it would forbid the fix itself.
-    expect('        appendAll(refs, pendingRefs);'.includes(spreadNeedle('refs'))).toBe(false);
+    expect('        appendAll(refs, chunk.refs);'.includes(spreadNeedle('refs'))).toBe(false);
   });
 });

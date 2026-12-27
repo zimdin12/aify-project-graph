@@ -145,6 +145,20 @@ export function getChangedFilesSync(repoRoot, fromRef, toRef = 'HEAD') {
   }
 }
 
+/**
+ * Every path that differs from HEAD and that git does not ignore: staged, edited, deleted, or not tracked. Unlike
+ * getDirtyFileEntriesSync it keeps the folders the graph leaves out, because a compiler reads them all the same. Null
+ * when git cannot say.
+ */
+export function getUncommittedPathsSync(repoRoot) {
+  try {
+    const listed = [['diff', '--no-renames', '--name-only', '-z', 'HEAD'], ['ls-files', '--others', '--exclude-standard', '-z']];
+    return listed.flatMap((args) => execGit(repoRoot, args).split('\0').filter(Boolean));
+  } catch {
+    return null;
+  }
+}
+
 function execGit(repoRoot, args) {
   return execFileSync('git', args, {
     cwd: repoRoot,

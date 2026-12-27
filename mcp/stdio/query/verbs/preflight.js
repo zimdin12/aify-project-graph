@@ -388,8 +388,8 @@ export function computeDecision({ callerCount, testCount, dirtyCount, crossModul
     return {
       tier: 'REVIEW',
       // ⛔ force:true, because the bare form is a remedy that cannot work here. graph_index()
-      // defaults to force:false, and an unchanged or body-only-changed repository takes the
-      // all-cosmetic no-op path: measured on a legacy graph it returned indexed:true /
+      // defaults to force:false, and a refresh of an unchanged repository
+      // has nothing to do: measured on a legacy graph it returned indexed:true /
       // processed:0 and published nothing, leaving the graph exactly as unattested as before.
       reason: `${callerCount} caller(s), but ${KNOWN_UNATTESTED[attestation]} — run `
         + 'graph_index({ force: true }), '
