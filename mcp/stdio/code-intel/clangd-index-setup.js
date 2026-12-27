@@ -17,7 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { changedBetween } from './source-files.js';
-import { leadOf, reachOf } from './include-reach.js';
+import { includeName, leadOf, reachOf } from './include-reach.js';
 
 const DATABASE = 'compile_commands.json';
 const COMMANDS = 'commands.json';
@@ -67,7 +67,7 @@ function bringUpToDate(dir, { files, database, commands }) {
   const before = mapIn(path.join(dir, FILES));
   const now = new Map([...files].map(([file, state]) => [file, before?.get(file)?.state === state ? before.get(file) : { state, lead: hash(leadOf(file)) }]));
   const parts = partsOf(dir);
-  const reached = parts.length === 0 ? new Set() : before && reachedSince(before, now, database);
+  const reached = parts.length === 0 ? new Set() : before && reachedSince(before, now, { database, commands, sources: [...builtWith(dir)?.keys() ?? []] });
   for (const part of parts) if (reached === null || reached.has(PART.exec(part)[1].toLowerCase())) fs.rmSync(path.join(dir, PARTS, part), { force: true });
   // Files that left the database stay in the list: parts of the index still come from their old commands.
   writeIfOther(path.join(dir, COMMANDS), JSON.stringify([...new Map([...builtWith(dir) ?? [], ...commands])]));
@@ -76,18 +76,20 @@ function bringUpToDate(dir, { files, database, commands }) {
   fs.writeFileSync(path.join(dir, FILES), JSON.stringify([...now]));
 }
 
-/** The names of the files that a change between two looks can reach. */
-function reachedSince(before, now, database) {
+/** The names of the files that a change between two looks can reach. `sources` are all that the index was
+ *  ever built from. One that has no command any more counts as reached, because nobody knows what that command included. */
+function reachedSince(before, now, { database, commands, sources }) {
   const changed = changedBetween(statesOf(before), statesOf(now));
   if (changed.length === 0) return new Set();
   const entries = JSON.parse(database).map(({ file, directory, command, arguments: list }) => ({ file, directory, words: withResponseFiles(list ?? wordsOf(command ?? ''), directory) }));
-  return reachOf(changed, {
+  const reached = reachOf(changed, {
     led: changed.filter((file) => before.get(file)?.lead !== now.get(file)?.lead),
     files: [...now.keys()],
-    compiled: entries.map(({ file }) => file),
+    compiled: [...sources, ...entries.map(({ file }) => file)],
     forced: entries.flatMap(forcedIncludes),
     defined: (macro) => entries.some(({ words }) => words.some((word) => word.includes(macro))),
   });
+  return new Set([...reached, ...sources.filter((file) => !commands.has(file)).map(includeName)]);
 }
 
 const statesOf = (files) => new Map([...files].map(([file, { state }]) => [file, state]));

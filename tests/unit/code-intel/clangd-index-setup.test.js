@@ -146,6 +146,16 @@ describe('a folder in use', () => {
     expect(built(first)).toEqual(['b.cpp']);
   });
 
+  it('★★★ loses the part of a source that is out of the database while a header it includes changes', () => {
+    const a = { directory: dir, file: 'a.cpp', command: 'clang++ -c a.cpp' };
+    const b = { directory: dir, file: 'b.cpp', command: 'clang++ -c b.cpp' };
+    const first = folderOf(databaseOf([a, b]), undefined, sources(ONE));
+    build(first, 'a.cpp', 'b.cpp');
+    folderOf(databaseOf([b]), undefined, sources({ ...ONE, 'mode.h': 'on' }));
+    expect(folderOf(databaseOf([a, b]), undefined, sources({ ...ONE, 'mode.h': 'on' }))).toBe(first);
+    expect(built(first)).toEqual(['b.cpp']);
+  });
+
   it('★★★ gives a copy without them, and keeps its own', () => {
     const first = hold({ files: sources(ONE) });
     build(first.dir, 'a.cpp', 'b.cpp');
