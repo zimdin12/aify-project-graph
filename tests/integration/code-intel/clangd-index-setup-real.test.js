@@ -99,7 +99,32 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
       expect(second).not.toBe(first);
       expect(first.client.dead, 'another call may still be using it').toBeFalsy();
       expect(await getLiveSession({ language: 'cpp', projectRoot: repoRoot })).toBe(second);
+      await shutdownAllSessions();
+      await expect.poll(() => [first.client.dead, second.client.dead], { timeout: 10_000, message: 'both end with the server that started them, long before the idle window' }).toEqual([true, true]);
     } finally { await shutdownAllSessions(); }
+  }, 60_000);
+
+  it('★★★ that is still starting is not handed to a call with a newer setup', async () => {
+    try {
+      const starting = getLiveSession({ language: 'cpp', projectRoot: repoRoot });
+      listed(['target.cpp', 'plain.cpp']);
+      const second = await getLiveSession({ language: 'cpp', projectRoot: repoRoot });
+      const first = await starting;
+      expect(second).not.toBe(first);
+      expect(first.client.dead, 'the first call goes on with its own').toBeFalsy();
+    } finally { await shutdownAllSessions(); }
+  }, 60_000);
+
+  it('★★★ sees a change of a database that APG_COMPILE_DB names, outside the project', async () => {
+    const elsewhere = path.join(dir, 'build');
+    fs.mkdirSync(elsewhere);
+    const flags = (text) => fs.writeFileSync(path.join(elsewhere, 'compile_commands.json'), JSON.stringify(ALL
+      .map((file) => ({ directory: repoRoot, file: path.join(repoRoot, file), command: `clang++ -std=c++17 ${text} -c ${file}` }))));
+    flags('-DUNUSED');
+    const running = worker({ APG_COMPILE_DB: elsewhere });
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    flags(`-I ${path.join(dir, 'headers').replaceAll('\\', '/')}`);
+    expect(await running.callers()).toEqual(['guarded.cpp', 'plain.cpp']);
   }, 60_000);
 });
 

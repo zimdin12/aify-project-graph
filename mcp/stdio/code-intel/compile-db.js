@@ -624,9 +624,17 @@ function parseDb(filepath) {
 // the full prepare (including the write); a cache hit skips parse+expand+write.
 const _prepareCache = new Map();
 
+/** The database APG_COMPILE_DB names, a file or its directory, or null. It can be anywhere, so discovery does not list it. */
+function pinnedDatabase() {
+  const pin = String(process.env.APG_COMPILE_DB ?? '').trim();
+  if (!pin) return null;
+  return path.resolve(pin.toLowerCase().endsWith('.json') ? pin : path.join(pin, 'compile_commands.json'));
+}
+
 function compileDbProbeFingerprint(projectRoot) {
-  const parts = [];
-  for (const candidate of discoverCompileDbCandidates(projectRoot)) {
+  const pinned = pinnedDatabase();
+  const parts = [`pinned:${pinned}`];
+  for (const candidate of [...(pinned ? [pinned] : []), ...discoverCompileDbCandidates(projectRoot)]) {
     try {
       const st = fs.statSync(candidate);
       parts.push(`${candidate}:${st.mtimeMs}:${st.size}`);
@@ -666,12 +674,8 @@ export function prepareCompileDb({ projectRoot }) {
   //    its directory), overriding the probe entirely — a deterministic escape
   //    hatch when auto-selection picks the wrong DB. Falls through to the probe
   //    if the pinned path is missing/unparseable.
-  let best = null;
-  const pinRaw = String(process.env.APG_COMPILE_DB ?? '').trim();
-  if (pinRaw) {
-    const asFile = pinRaw.toLowerCase().endsWith('.json') ? pinRaw : path.join(pinRaw, 'compile_commands.json');
-    best = mkCandidate(path.resolve(asFile));
-  }
+  const pinned = pinnedDatabase();
+  let best = pinned && mkCandidate(pinned);
 
   // 1. Probe every candidate, parse, and pick the best: a non-foreign DB beats a
   //    foreign one (win32); within the same foreign status, most first-party wins.

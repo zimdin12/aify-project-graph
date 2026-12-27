@@ -11,6 +11,8 @@ import { LspClient } from './lsp-client.js';
 import { getBackend, normalizeLanguage } from './backends.js';
 
 const SESSIONS = new Map();
+/** Sessions another one took the place of, until their server has ended. */
+const RETIRED = new Set();
 let retainers = 0;
 // In-flight start promises, keyed the same as SESSIONS. Audit 2026-06-12: two
 // concurrent verb calls for the same (language, projectRoot) both awaited
@@ -61,6 +63,8 @@ function hasPresentSetup(session) {
  */
 function retire(key, session) {
   SESSIONS.delete(key);
+  RETIRED.add(session);
+  session.client.once('exit', () => RETIRED.delete(session));
   if (retainers > 0) session.client.shutdown().catch(() => { /* already gone */ });
   else armIdle(key, session);
 }
@@ -80,8 +84,9 @@ export async function getLiveSession({ language, projectRoot, spawn } = {}) {
   if (existing?.client.dead) SESSIONS.delete(key);
   else if (existing) retire(key, existing);
 
+  // One that another call is starting may have an older setup than this call, so it is looked at like a running one.
   const inflight = STARTING.get(key);
-  if (inflight) return inflight;
+  if (inflight) { await inflight; return getLiveSession({ language, projectRoot, spawn }); }
 
   let spawnCfg = spawn;
   let timeoutMs;
@@ -168,14 +173,16 @@ export function indexingSessions() {
 }
 
 export async function shutdownAllSessions() {
-  for (const session of SESSIONS.values()) {
+  for (const session of [...SESSIONS.values(), ...RETIRED]) {
     clearTimeout(session.idleTimer);
     try { await session.client.shutdown(); } catch { /* ignore */ }
   }
   SESSIONS.clear();
+  RETIRED.clear();
 }
 
 export function _resetSessions() {
-  for (const session of SESSIONS.values()) clearTimeout(session.idleTimer);
+  for (const session of [...SESSIONS.values(), ...RETIRED]) clearTimeout(session.idleTimer);
   SESSIONS.clear();
+  RETIRED.clear();
 }
