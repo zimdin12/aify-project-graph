@@ -45,52 +45,55 @@ export function inputsOf({ dir, projectRoot, sources, folders }) {
   };
 
   function verdict() {
-    if (before === null || existenceChanged()) return ALL;
-    const edited = [...inputs()].filter(([key, file]) => isEdited(key, file));
+    if (before === null) return ALL;
+    const disk = lookAtDisk();
+    if (existenceChanged(disk)) return ALL;
+    const edited = [...inputs()].filter(([key, file]) => isEdited(key, disk.look(file)));
     if (edited.length === 0) return SAME;
-    return edited.every(([key, file]) => isLeftToClangd(key, file)) ? SOURCES : ALL;
+    return edited.every(([key, file]) => isLeftToClangd(key, file, disk)) ? SOURCES : ALL;
   }
 
   /** What the index is built from, and what it will be: a source that has no part yet. */
   function inputs() { return new Map([...sources, ...record.files]); }
 
   /** A file that is not in the last look was read by clangd since then, so it is the same if it is older than that. */
-  function isEdited(key, file) {
+  function isEdited(key, { state, time }) {
     const known = before.files.get(key);
-    const now = look(file);
-    return known ? known.state !== now.state : record.files.has(key) && now.time >= before.time;
+    return known ? known.state !== state : record.files.has(key) && time >= before.time;
   }
 
-  function isLeftToClangd(key, file) {
-    return sources.has(key) && !record.included.has(key) && before.files.get(key)?.lead === textOf(key, file).lead;
+  function isLeftToClangd(key, file, disk) {
+    return sources.has(key) && !record.included.has(key) && before.files.get(key)?.lead === textOf(key, file, disk).lead;
   }
 
   /** Whether a file that an include names has come or gone. It can be one that no compiler found until now. */
-  function existenceChanged() {
-    const there = present(namesNow());
-    if ([...before.present].some((file) => !there.has(file) && !look(file).isFile)) return true;
-    return [...there].some((file) => !before.present.has(file) && (isHeader(file) || before.names.has(nameOf(file)) || look(file).time >= before.time));
+  function existenceChanged(disk) {
+    const { there, isOpen } = presentFiles(disk);
+    if ([...before.present].some((file) => !there.has(file) && !disk.look(file).isFile)) return true;
+    // One that is only looked for since clangd read more files may have been there all along.
+    return [...there].some((file) => !before.present.has(file) && ((isHeader(file) && isOpen.has(samePath(file))) || before.names.has(nameOf(file)) || disk.look(file).time >= before.time));
   }
 
-  function namesNow() { return new Set(says().flatMap(({ operands }) => operands.map(nameOf))); }
-
-  /** What the files of the project say that count. */
-  function says() {
-    return [...inputs()].filter(([, file]) => isBelow(projectRoot, file)).map(([key, file]) => ({ file, ...textOf(key, file) }));
-  }
-
-  /** The headers of the project, the files an include names, and those it would find in an include folder that a look at the project leaves out. */
-  function present(names) {
+  /**
+   * `names`, everything the files of the project name, and `there`, the headers of the project, the files with such a name, and
+   * those that an include in it would find in an ignored folder, such as headers a build makes. For what is in an ignored
+   * folder itself, such as a downloaded library, a new file is looked for only in the project.
+   */
+  function presentFiles(disk) {
+    const open = filesOf(projectRoot);
+    const isOpen = new Set(open.map(samePath));
+    const says = [...inputs()].filter(([, file]) => isBelow(projectRoot, file)).map(([key, file]) => [file, textOf(key, file, disk).operands]);
+    const names = new Set(says.flatMap(([, operands]) => operands.map(nameOf)));
     const found = new Set([...record.files.values(), ...sources.values()].map(nameOf));
-    const missing = says().map(({ file, operands }) => [path.dirname(file), operands.filter((operand) => !found.has(nameOf(operand)))]);
+    const missing = says.filter(([file]) => isOpen.has(samePath(file))).map(([file, operands]) => [path.dirname(file), operands.filter((operand) => !found.has(nameOf(operand)))]);
     const all = [...new Set(missing.flatMap(([, operands]) => operands))];
-    const places = new Set([...missing, ...folders.map((folder) => [folder, all])].flatMap(([folder, operands]) => operands.map((operand) => path.resolve(folder, operand))));
-    return new Set([...filesOf(projectRoot).filter((file) => isHeader(file) || names.has(nameOf(file))), ...[...places].filter((file) => look(file).isFile)]);
+    const places = new Set([...missing, ...folders.map((folder) => [folder, all])].flatMap(([folder, operands]) => operands.map((operand) => path.join(folder, operand))));
+    return { names, isOpen, there: new Set([...open.filter((file) => isHeader(file) || names.has(nameOf(file))), ...[...places].filter(disk.has)]) };
   }
 
   /** The includes of a file, read again only when it changed. */
-  function textOf(key, file) {
-    const { state } = look(file);
+  function textOf(key, file, disk) {
+    const { state } = disk.look(file);
     const known = [texts.get(key), before?.files.get(key)].find((each) => each?.state === state && each.operands);
     if (!known) texts.set(key, { state, ...readIncludes(file) });
     return known ?? texts.get(key);
@@ -98,11 +101,29 @@ export function inputsOf({ dir, projectRoot, sources, folders }) {
 
   function save() {
     record.read();
-    const names = namesNow();
-    const files = [...inputs()].map(([key, file]) => [key, isBelow(projectRoot, file) ? textOf(key, file) : { state: look(file).state }]);
-    fs.writeFileSync(path.join(dir, INPUTS), JSON.stringify({ files, names: [...names], present: [...present(names)] }));
+    const disk = lookAtDisk();
+    const { names, there } = presentFiles(disk);
+    const files = [...inputs()].map(([key, file]) => [key, isBelow(projectRoot, file) ? textOf(key, file, disk) : { state: disk.look(file).state }]);
+    fs.writeFileSync(path.join(dir, INPUTS), JSON.stringify({ files, names: [...names], present: [...there] }));
     before = load(path.join(dir, INPUTS));
   }
+}
+
+/** The disk for one answer: each file is looked at once, and each folder is listed once. There are up to 100,000 places an include could find a file. */
+function lookAtDisk() {
+  const looks = new Map();
+  const lists = new Map();
+  const lookOnce = (file) => { if (!looks.has(file)) looks.set(file, look(file)); return looks.get(file); };
+  const has = (file) => {
+    const folder = path.dirname(file);
+    if (!lists.has(folder)) lists.set(folder, namesIn(folder));
+    return lists.get(folder).has(samePath(path.basename(file))) && lookOnce(file).isFile;
+  };
+  return { look: lookOnce, has };
+}
+
+function namesIn(folder) {
+  try { return new Set(fs.readdirSync(folder).map(samePath)); } catch { return new Set(); }
 }
 
 /** The time of the file is the time of the look. It was written before clangd started. */

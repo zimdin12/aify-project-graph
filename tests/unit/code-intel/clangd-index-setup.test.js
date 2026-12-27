@@ -5,10 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import zlib from 'node:zlib';
 import { prepareCompileDb } from '../../../mcp/stdio/code-intel/compile-db.js';
 import { buildClangdSpawn } from '../../../mcp/stdio/code-intel/resolve-clangd.js';
-import { recordedIncludes } from '../../../mcp/stdio/code-intel/index-parts.js';
+import { recordOf } from '../../../mcp/stdio/code-intel/index-parts.js';
 
 let dir;
 let clangd;
@@ -91,13 +92,9 @@ describe('the folder clangd keeps its index in', () => {
     expect(database(first)).toEqual([entry('a.cpp')]);
   });
 
-  it('takes a file back with other flags after it was gone: nothing in the index comes from the old ones', () => {
+  it('takes a file back with other flags after it was gone: the index with the old ones was emptied', () => {
     const first = start();
-    const part = path.join(first, '.cache', 'clangd', 'index', 'b.cpp.0123456789ABCDEF.idx');
-    fs.mkdirSync(path.dirname(part), { recursive: true });
-    fs.writeFileSync(part, '');
     start([entry('a.cpp')]);
-    expect(fs.existsSync(part)).toBe(false);
     expect(start([entry('a.cpp'), entry('b.cpp', '-DENABLE=1')])).toBe(first);
   });
 
@@ -116,37 +113,50 @@ describe('the folder clangd keeps its index in', () => {
   });
 });
 
-describe('a folder in use', () => {
-  const parts = (folder) => path.join(folder, '.cache', 'clangd', 'index');
-  const part = (file) => `${file}.0123456789ABCDEF.idx`;
-  /** Write a part for each file, as clangd does: it records what the file includes, here for a.cpp a header with a name of its own. */
-  const build = (folder, ...files) => {
-    fs.mkdirSync(parts(folder), { recursive: true });
-    for (const file of files) fs.writeFileSync(path.join(parts(folder), part(file)), partOf(file === 'a.cpp' ? [file, 'mode.h'] : [file]));
+describe('a folder and the index in it', () => {
+  const place = (folder) => path.join(folder, '.cache', 'clangd', 'index');
+  const at = (name) => path.join(dir, name);
+  const address = (name) => pathToFileURL(at(name)).href;
+  /** Write a part for each file with what it includes, as clangd does when it has read them. */
+  const build = (folder, parts, packed = false) => {
+    fs.mkdirSync(place(folder), { recursive: true });
+    for (const [name, includes] of Object.entries(parts)) fs.writeFileSync(path.join(place(folder), `${path.basename(name)}.0123456789ABCDEF.idx`), partOf([name, ...includes].map(address), packed));
   };
   /** A RIFF file of the strings and one record: flags, the number of the file's string, 8 bytes, and the numbers of its includes. */
-  const partOf = (names, packed = false) => {
-    const text = Buffer.from(names.map((name) => `file:///r/${name}\0`).join(''));
+  const partOf = (addresses, packed) => {
+    const text = Buffer.from(addresses.map((each) => `${each}\0`).join(''));
     const size = Buffer.alloc(4);
     size.writeUInt32LE(packed ? text.length : 0);
     const chunk = (id, body) => { const head = Buffer.alloc(8); head.write(id, 'latin1'); head.writeUInt32LE(body.length, 4); return Buffer.concat([head, body, Buffer.alloc(body.length % 2)]); };
-    const chunks = Buffer.concat([Buffer.from('CdIx'), chunk('stri', Buffer.concat([size, packed ? zlib.deflateSync(text) : text])), chunk('srcs', Buffer.from([1, 0, ...Array(8).fill(0), names.length - 1, ...names.slice(1).map((_, at) => at + 1)]))]);
+    const chunks = Buffer.concat([Buffer.from('CdIx'), chunk('stri', Buffer.concat([size, packed ? zlib.deflateSync(text) : text])), chunk('srcs', Buffer.from([1, 0, ...Array(8).fill(0), addresses.length - 1, ...addresses.slice(1).map((_, n) => n + 1)]))]);
     return chunk('RIFF', chunks);
   };
-  const built = (folder) => fs.readdirSync(parts(folder)).map((name) => name.split('.0123')[0]).sort();
-  /** Write these files into the project, and leave alone the ones that are the same. */
-  const sources = (texts) => { for (const [name, text] of Object.entries(texts)) if (!fs.existsSync(path.join(dir, name)) || fs.readFileSync(path.join(dir, name), 'utf8') !== text) inRepo(name, text); };
-  const ONE = { 'mode.h': 'off', 'a.cpp': '#include "mode.h"', 'b.cpp': '' };
+  const built = (folder) => fs.readdirSync(place(folder)).map((name) => name.split('.0123')[0]).sort();
+  const source = (file, flags = '') => ({ directory: dir, file, command: `clang++ ${flags} -c ${file}` });
+  const PARTS = { 'a.cpp': ['mode.h'], 'b.cpp': [], 'mode.h': [] };
+  const ALL = ['a.cpp', 'b.cpp', 'mode.h'];
+  let compileDb;
+  /** A folder with an index of a.cpp, which includes mode.h, and b.cpp. The first start has no parts, and the second knows all files. */
+  const withIndex = ({ parts = PARTS, flags = '', texts = {} } = {}) => {
+    for (const [name, text] of Object.entries({ 'mode.h': '// off', 'a.cpp': '#include "mode.h"\nint a;\n', 'b.cpp': 'int b;\n', ...texts })) inRepo(name, text);
+    compileDb = databaseOf([source('a.cpp', flags), source('b.cpp')]);
+    const folder = folderOf(compileDb);
+    build(folder, parts);
+    expect(folderOf(compileDb), 'CONTROL: nothing changed').toBe(folder);
+    expect(built(folder)).toEqual(Object.keys(parts).map((name) => path.basename(name)).sort());
+    return folder;
+  };
+  const after = (change, folder, database = compileDb) => { change(); expect(folderOf(database)).toBe(folder); return built(folder); };
 
-  it('★★★ is nobody else\'s: a second start gets a copy of what is built, and the folder is free when the first has ended', () => {
-    sources(ONE);
-    const first = hold();
-    build(first.dir, 'a.cpp', 'b.cpp');
-    const second = hold();
-    expect(second.dir).not.toBe(first.dir);
-    expect(built(second.dir)).toEqual(['a.cpp', 'b.cpp']);
-    first.release();
-    expect(hold().dir).toBe(first.dir);
+  it('★★★ is nobody else\'s: a second start gets a copy of the index, and the folder is free when the first has ended', () => {
+    const first = withIndex();
+    const held = hold({ compileDb });
+    const second = hold({ compileDb });
+    expect(held.dir).toBe(first);
+    expect(second.dir).not.toBe(first);
+    expect(built(second.dir)).toEqual(ALL);
+    held.release();
+    expect(hold({ compileDb }).dir).toBe(first);
   });
 
   it('★★★ stays in use while the clangd of a killed process still runs', () => {
@@ -156,95 +166,100 @@ describe('a folder in use', () => {
     expect(hold().dir).not.toBe(first.dir);
   });
 
-  it('★★★ loses the parts that a change since its last start can reach, and no others', () => {
-    sources(ONE);
-    const first = folderOf(databaseOf(TWO));
-    build(first, 'mode.h', 'a.cpp', 'b.cpp');
-    sources(ONE);
-    expect(folderOf(databaseOf(TWO)), 'CONTROL: nothing changed').toBe(first);
-    expect(built(first)).toEqual(['a.cpp', 'b.cpp', 'mode.h']);
-    sources({ ...ONE, 'mode.h': 'on' });
-    expect(folderOf(databaseOf(TWO))).toBe(first);
-    expect(built(first)).toEqual(['b.cpp']);
-  });
-
-  it('★★★ loses the part of a source that is out of the database while a header it includes changes', () => {
-    const a = { directory: dir, file: 'a.cpp', command: 'clang++ -c a.cpp' };
-    const b = { directory: dir, file: 'b.cpp', command: 'clang++ -c b.cpp' };
-    sources(ONE);
-    const first = folderOf(databaseOf([a, b]));
-    build(first, 'a.cpp', 'b.cpp');
-    sources({ ...ONE, 'mode.h': 'on' });
-    folderOf(databaseOf([b]));
-    sources({ ...ONE, 'mode.h': 'on' });
-    expect(folderOf(databaseOf([a, b]))).toBe(first);
-    expect(built(first)).toEqual(['b.cpp']);
-  });
-
-  it('★★★ gives a copy without them, and keeps its own', () => {
-    sources(ONE);
-    const first = hold();
-    build(first.dir, 'a.cpp', 'b.cpp');
-    sources({ ...ONE, 'mode.h': 'on' });
-    const second = hold();
-    expect(built(second.dir)).toEqual(['b.cpp']);
-    expect(built(first.dir)).toEqual(['a.cpp', 'b.cpp']);
+  it('★★★ gets a copy without the index when that does not hold, and leaves the other alone', () => {
+    const first = withIndex();
+    hold({ compileDb });
+    inRepo('mode.h', '// on now');
+    expect(built(hold({ compileDb }).dir)).toEqual([]);
+    expect(built(first)).toEqual(ALL);
   });
 
   it.each([
-    ['a relative include path', () => ({ command: 'clang++ -Ibuild -c a.cpp' })],
-    ['a response file', () => { inRepo('f.rsp', '-I build/gen'); return { command: 'clang++ @f.rsp -c a.cpp' }; }],
-    ['a .clangd file', () => { inRepo('.clangd', 'CompileFlags: { Add: [-Ibuild/gen] }'); return { command: 'clang++ -c a.cpp' }; }],
-    ['the environment', () => ({ command: 'clang++ -c a.cpp' }), () => ({ CPATH: path.join(dir, 'build', 'gen') })],
-    ['the include itself', () => { inRepo('a.cpp', '#include "build/gen/version.h"'); return { command: 'clang++ -c a.cpp' }; }],
-  ])('looks at a header in an ignored folder that %s leads to, and not in other ones', (_, command, env = () => undefined) => {
-    inRepo('a.cpp', '#include "version.h"');
-    for (const folder of ['build/gen', 'build-other/gen']) { fs.mkdirSync(path.join(dir, folder), { recursive: true }); inRepo(`${folder}/version.h`, ''); }
-    const { states } = hold({ compileDb: databaseOf([{ directory: dir, file: 'a.cpp', ...command() }]), env: env() });
-    expect([...states.keys()].map((file) => path.relative(dir, file).replaceAll('\\', '/'))).toEqual(['a.cpp', 'build/gen/version.h']);
+    ['a header it was built from changed', () => inRepo('mode.h', '// on now')],
+    ['a header it was built from is gone', () => fs.rmSync(at('mode.h'))],
+    ['a source has another include', () => inRepo('a.cpp', '#include <vector>\n#include "mode.h"\nint a;\n')],
+    ['there is a new header', () => inRepo('new.h', '')],
+    ['clangd\'s record cannot be read', () => fs.writeFileSync(path.join(place(folderOf(compileDb)), 'c.cpp.0123456789ABCDEF.idx'), 'another format')],
+    ['it is not known when it was built', () => fs.rmSync(path.join(folderOf(compileDb), 'inputs.json'))],
+  ])('★★★ loses the index when %s', (_, change) => {
+    const folder = withIndex();
+    expect(after(change, folder)).toEqual([]);
   });
 
-  it('loses all of them when it is not known which files it was built with', () => {
-    sources(ONE);
-    const first = folderOf(databaseOf(TWO));
-    build(first, 'a.cpp', 'b.cpp');
-    fs.rmSync(path.join(first, 'files.json'));
-    expect(folderOf(databaseOf(TWO))).toBe(first);
-    expect(built(first)).toEqual([]);
-  });
-
-  it('loses all of them when clangd\'s record of what it included cannot be read', () => {
-    sources(ONE);
-    const first = folderOf(databaseOf(TWO));
-    build(first, 'a.cpp', 'b.cpp');
-    fs.writeFileSync(path.join(parts(first), part('b.cpp')), 'another format');
-    sources({ ...ONE, 'mode.h': 'on' });
-    folderOf(databaseOf(TWO));
-    expect(built(first)).toEqual([]);
-  });
-
-  it('has the record of each part, packed or not', () => {
-    const first = start();
-    build(first, 'a.cpp', 'b.cpp');
-    fs.writeFileSync(path.join(parts(first), part('c.cpp')), partOf(['c.cpp', 'one.h', 'two.h'], true));
-    expect(recordedIncludes(first).map((pair) => JSON.stringify(pair).replaceAll('file:///r/', '')).sort()).toEqual(['["a.cpp",["mode.h"]]', '["c.cpp",["one.h","two.h"]]']);
+  it('★★★ loses the index when a source has no command any more: a shared header can have its meaning', () => {
+    const folder = withIndex();
+    expect(after(() => {}, folder, databaseOf([source('b.cpp')]))).toEqual([]);
   });
 
   it.each([
-    ['-include', (header) => ({ command: `clang++ -include "${header}" -c a.cpp` })],
-    ['-Xclang before each word', (header) => ({ arguments: ['clang++', '-Xclang', '-include', '-Xclang', header, '-c', 'a.cpp'] })],
-    ['/FI', (header) => ({ command: `clang-cl "/FI${header}" -c a.cpp` })],
-    ['a response file', (header) => { inRepo('f.rsp', `-include ${header}`); return { command: 'clang++ @f.rsp -c a.cpp' }; }],
-    ['the environment', () => ({ command: 'clang-cl -c a.cpp' }), () => ({ INCLUDE: A, CL: '/FImode.h' })],
-    ['a .clangd file', () => { inRepo('.clangd', 'CompileFlags: { Add: [-include, mode.h] }'); return { command: 'clang++ -c a.cpp' }; }],
-  ])('loses all parts when the changed file is named by %s, because the files it is included in are not known', (_, command, env = () => undefined) => {
-    const texts = { 'mode.h': 'off', 'a.cpp': '', 'b.cpp': '' };
-    const entries = [{ directory: dir, file: 'a.cpp', ...command(path.join(dir, 'mode.h').replaceAll('\\', '/')) }, { directory: dir, file: 'b.cpp', command: 'clang++ -c b.cpp' }];
-    sources(texts);
-    const first = folderOf(databaseOf(entries), env());
-    build(first, 'a.cpp', 'b.cpp');
-    sources({ ...texts, 'mode.h': 'on' });
-    folderOf(databaseOf(entries), env());
-    expect(built(first)).toEqual([]);
+    ['a source changed after its last include', () => inRepo('a.cpp', '#include "mode.h"\nint a, more;\n')],
+    ['a file changed that no compiler read', () => inRepo('notes.txt', 'more')],
+    ['a source has a command now', () => {}, () => databaseOf([source('a.cpp'), source('b.cpp'), source('c.cpp')])],
+  ])('keeps the index when %s: clangd builds what is needed', (_, change, database = () => compileDb) => {
+    const folder = withIndex({ texts: { 'notes.txt': '', 'c.cpp': 'int c;\n' } });
+    expect(after(change, folder, database())).toEqual(ALL);
+  });
+
+  it('★★★ loses the index when a source changed that another file includes', () => {
+    const folder = withIndex({ parts: { ...PARTS, 'b.cpp': ['a.cpp'] } });
+    expect(after(() => inRepo('a.cpp', '#include "mode.h"\nint a, more;\n'), folder)).toEqual([]);
+  });
+
+  it.each([
+    ['only the record has', { 'a.cpp': ['mode.h', 'list.def'], 'b.cpp': [], 'mode.h': [], 'list.def': [] }, 'list.def'],
+    ['is in an ignored folder', { 'a.cpp': ['mode.h', 'build/made.h'], 'b.cpp': [], 'mode.h': [], 'build/made.h': [] }, 'build/made.h'],
+  ])('★★★ loses the index when a file changed that %s', (_, parts, name) => {
+    fs.mkdirSync(at('build'), { recursive: true });
+    inRepo(name, '// one');
+    const folder = withIndex({ parts });
+    expect(after(() => inRepo(name, '// another'), folder)).toEqual([]);
+  });
+
+  it.each([
+    ['-I', () => '-Ibuild/gen'],
+    ['-isystem and a word after it', () => '-isystem build/gen'],
+    ['a response file', () => { inRepo('f.rsp', '-I build/gen'); return '@f.rsp'; }],
+  ])('★★★ loses the index when a build made a header that an include would find by %s', (_, flags) => {
+    fs.mkdirSync(at('build/gen'), { recursive: true });
+    const folder = withIndex({ flags: flags(), texts: { 'a.cpp': '#include "mode.h"\n#if __has_include("made.h")\n#include "made.h"\n#endif\nint a;\n' } });
+    expect(after(() => inRepo('build/gen/other.h', ''), folder), 'CONTROL: one that nothing names').toEqual(ALL);
+    expect(after(() => inRepo('build/gen/made.h', ''), folder)).toEqual([]);
+  });
+
+  describe('while its clangd runs', () => {
+    it('★★★ says that the index does not hold any more, also for a file clangd read only now', () => {
+      inRepo('list.def', '// one');
+      for (const [name, text] of [['mode.h', ''], ['a.cpp', '#include "mode.h"\n'], ['b.cpp', '']]) inRepo(name, text);
+      const { dir: folder, inputs } = hold({ compileDb: databaseOf([source('a.cpp'), source('b.cpp')]) });
+      expect(inputs.holds()).toBe(true);
+      expect(inputs.unseen()).toBe(false);
+      build(folder, { 'a.cpp': ['mode.h', 'list.def'], 'list.def': [] });
+      expect(inputs.unseen(), 'clangd has read files since').toBe(true);
+      expect(inputs.holds(), 'they are older than the start').toBe(true);
+      expect(inputs.unseen()).toBe(false);
+      inRepo('list.def', '// another');
+      expect(inputs.holds()).toBe(false);
+    });
+
+    it('goes on with what it knows when the record cannot be read, instead of starting again for every question', () => {
+      for (const name of ['a.cpp', 'b.cpp']) inRepo(name, '');
+      const { dir: folder, inputs } = hold({ compileDb: databaseOf([source('a.cpp'), source('b.cpp')]) });
+      fs.mkdirSync(place(folder), { recursive: true });
+      fs.writeFileSync(path.join(place(folder), 'a.cpp.0123456789ABCDEF.idx'), 'another format');
+      expect(inputs.holds()).toBe(true);
+      inRepo('a.cpp', 'int more;');
+      expect(inputs.holds()).toBe(false);
+    });
+  });
+
+  it('has a record of each file, packed or not', () => {
+    const folder = start();
+    build(folder, { 'one.cpp': ['one.h'] });
+    build(folder, { 'the two.cpp': ['one.h', 'two.h'] }, true);
+    const record = recordOf(folder);
+    expect(record.read()).toBe(true);
+    const names = (files) => [...files].map((file) => path.basename(file)).sort();
+    expect(names(record.files.keys())).toEqual(['one.cpp', 'one.h', 'the two.cpp', 'two.h']);
+    expect(names(record.included)).toEqual(['one.h', 'two.h']);
   });
 });
