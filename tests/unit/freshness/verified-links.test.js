@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { graphIndex } from '../../../mcp/stdio/query/verbs/index.js';
+import { lostVerifiedLinks } from '../../../mcp/stdio/freshness/verified-links.js';
 import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
 import { importCodeIntel } from '../../../mcp/stdio/ingest/code-intel/importer.js';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
@@ -40,11 +40,9 @@ afterEach(() => { try { rmSync(base, { recursive: true, force: true }); } catch 
 
 const agreesWithForce = async () => { const refreshed = confirmed(); await ensureFresh({ repoRoot: repo, force: true }); expect(confirmed(), 'a forced build says the same').toBe(refreshed); return refreshed; };
 
-it.each([
-  ['a document', 'README.md', '# Text\n'], ['code of another language', 'tools/run.py', 'def run():\n    return 1\n'],
-])('★★★ stay after a commit of %s', async (_, path, text) => {
+it('★★★ stay after a commit of Markdown', async () => {
   const before = confirmed();
-  mkdirSync(join(repo, 'tools'), { recursive: true }); write(path, text); commit();
+  write('README.md', '# Text\n'); commit();
   await ensureFresh({ repoRoot: repo });
   expect(await agreesWithForce()).toBe(before);
 });
@@ -52,7 +50,7 @@ it.each([
 it.each([
   ['a file between the two ends, committed', 'src/other.cpp', true], ['the calling file, not committed', 'src/bar.cpp', false],
   ['an included file the server is never asked about', 'src/mode.inc', true], ['the same, not committed', 'src/mode.inc', false],
-  ['the configuration', '.clangd', true], ['the build', 'CMakeLists.txt', true], ['what is ignored', '.aifyignore', true],
+  ['the configuration', '.clangd', true], ['a file nothing here reads', 'data.bin', true], ['what is ignored', '.aifyignore', true],
 ])('★★★ go when %s changed, because the call may mean something else now', async (_, path, committed) => {
   writeFileSync(join(repo, path), 'src/none\n', { flag: 'a' }); if (committed) commit();
   await ensureFresh({ repoRoot: repo });
@@ -79,19 +77,9 @@ it.each(['src/bar.cpp', 'src/foo.cpp'])('★★★ never bring back %s when the 
   expect(confirmed()).toBe(0);
 });
 
-it.each([['python', 'tools/run.py', 'cpp'], ['cpp', 'src/other.cpp', 'python']])('★★★ graph_index names %s, whose links went, and not the language that kept them', async (lost, path, kept) => {
-  mkdirSync(join(repo, 'tools')); write('tools/run.py', 'def run():\n    return 1\n'); commit();
-  const made = JSON.parse(readFileSync(join(base, 'collection.json'), 'utf8'));
-  for (const [language, provider] of [['cpp', 'cpp-clangd'], ['python', 'pyright']]) {
-    writeFileSync(join(base, 'two.json'), JSON.stringify({ ...made, collectionId: `ci-${language}`, provider,
-      session: { ...made.session, indexedCommit: git('rev-parse', 'HEAD') }, records: made.records.map((record) => ({ ...record, language })) }));
-    withDb((db) => { importCodeIntel(join(base, 'two.json'), db); db.run("DELETE FROM code_intel_collections WHERE collection_id NOT IN ('ci-cpp', 'ci-python')"); });
-  }
-  expect((await graphIndex({ repoRoot: repo, force: true })).trustSpineDropped, 'nothing is lost yet').toBeNull();
-
-  appendFileSync(join(repo, path), '\n'); commit();
-  const answer = await graphIndex({ repoRoot: repo });
-  expect(answer.trustSpineDropped).toMatchObject({ languages: [lost], stillConfirmed: [kept], collections: [{ language: lost }] });
-  expect(answer.nextAction).toContain(`graph_collect_code_intel for ${lost}:`);
-  expect((await graphIndex({ repoRoot: repo, force: true })).trustSpineDropped.languages, 'said again after a full rebuild').toEqual([lost]);
+it('★★ a language that lost some of its links is named as lost, with both numbers, and never as kept', () => {
+  const told = lostVerifiedLinks({ python: 5, cpp: 3 }, { python: 2, cpp: 3 }, 'f'.repeat(40));
+  expect(told).toMatchObject({ languages: ['python'], stillConfirmed: ['cpp'] });
+  expect(told.hint).toContain('python (5 before, 2 now)');
+  expect(lostVerifiedLinks({ python: 5 }, { python: 5 }, 'f'.repeat(40))).toBeNull();
 });

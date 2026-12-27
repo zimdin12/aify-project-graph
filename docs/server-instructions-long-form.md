@@ -86,9 +86,9 @@ FRESHNESS:
 - A stale "not found" is NOT proof a symbol is gone — re-run after indexing. The graph self-heals on
   read when APG_AUTO_REINDEX is set; otherwise refresh manually with graph_index.
 - AFTER A CHANGE TO THE CODE, RE-COLLECT. graph_collect_code_intel puts [lsp✓] edges into the graph. They stay only while
-  no file of their language and no configuration file differs from what was collected, committed or not: a call reaches
-  its target through other files, so an edge whose two ends are unchanged can still be wrong. The first refresh after such
-  a change removes them, and a forced rebuild decides the same. They come back by themselves when the change is taken
+  nothing in the repository but Markdown differs from what was collected, committed or not: a call reaches its target
+  through other files, so an edge whose two ends are unchanged can still be wrong. Files git ignores are not seen. The
+  first refresh after such a change removes them, and a forced rebuild decides the same. They come back by themselves when the change is taken
   back. When graph_index returns trustSpineDropped / nextAction, or graph_health says "trust spine EMPTY", run
   graph_collect_code_intel before trusting any absence claim. (code_intel_replay only QUERIES stored collection facts.)
 ```

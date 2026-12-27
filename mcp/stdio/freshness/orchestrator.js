@@ -59,7 +59,7 @@ import { resolveRefs } from '../ingest/resolver.js';
 import { getGitCandidateFiles } from '../ingest/git-candidates.js';
 import { buildImportContext } from '../ingest/import-resolution.js';
 import { synthesizeVirtualOverrides } from '../ingest/frameworks/virtual_overrides.js';
-import { linksMustMove, lostVerifiedLinks, recordOfStanding, restoreVerifiedLinks, standingOfCollections } from './verified-links.js';
+import { countVerifiedLinks, linksMustMove, lostVerifiedLinks, recordOfStanding, restoreVerifiedLinks, standingOfCollections } from './verified-links.js';
 import { contentKey } from '../code-intel/collected-from.js';
 import { detectCommunities } from '../analysis/communities.js';
 import { detectDocRefs } from '../analysis/doc-refs.js';
@@ -309,14 +309,10 @@ export async function ensureFresh({
         || toolingMismatch);
 
       const effectiveIgnoredDirs = loadEffectiveIgnoredDirs(repoRoot);
-      // Set when a full rebuild wiped the LSP trust spine and the stored
-      // collection was too stale to restore — the agent must re-collect.
-      let trustSpineDropped = null;
       const waitsForCommit = fullRebuild ? new Set() : new Set(dirtyEntries
         .filter((entry) => shouldDeferUntrackedFreshness(db, entry.path, entry)).map((entry) => entry.path));
-      const standing = standingOfCollections(db, { repoRoot, commit, dirtyEntries });
-      const linksMove = linksMustMove(standing, manifest.collectionsHold);
-      const matters = fullRebuild || linksMove || await somethingToRead({ db, repoRoot, manifest, changed: initialChanged, waitsForCommit, ignoredDirs: effectiveIgnoredDirs });
+      const standing = standingOfCollections(db, { repoRoot, commit });
+      const matters = fullRebuild || linksMustMove(standing, manifest.collectionsHold) || await somethingToRead({ db, repoRoot, manifest, changed: initialChanged, waitsForCommit, ignoredDirs: effectiveIgnoredDirs });
 
       // A restore can clear git status without moving HEAD. Keep this build's dirty inputs
       // for the next delta. A deleted source has no rows, so use the extractor and filesystem sweep's own path rules.
@@ -378,6 +374,7 @@ export async function ensureFresh({
       // table goes first: its trigger scans all of it for each node that is deleted.
       const store = new ExtractionStore(db, `${EXTRACTOR_VERSION}/${PARSER_BUNDLE_VERSION}`);
       if (force) store.clear();
+      const verifiedBefore = countVerifiedLinks(db);
       db.exec('DELETE FROM nodes_fts; DELETE FROM edges; DELETE FROM nodes;');
 
       // One answer from git for the whole run: the sweep and the import resolver must see the same files.
@@ -450,7 +447,7 @@ export async function ensureFresh({
 
       // The links a language server confirmed went with the rest. A failure here leaves them to the next collection.
       try { restoreVerifiedLinks(db, standing); } catch { /* see above */ }
-      if (fullRebuild || linksMove) trustSpineDropped = lostVerifiedLinks(standing, { recorded: manifest.collectionsHold, fullRebuild, commit });
+      const trustSpineDropped = lostVerifiedLinks(verifiedBefore, countVerifiedLinks(db), commit);
 
       // Post-indexing analysis (skip on very large graphs to avoid OOM)
       const nodeCount0 = countNodes(db);

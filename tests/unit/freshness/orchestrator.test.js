@@ -16,7 +16,7 @@ vi.mock('../../../mcp/stdio/freshness/git.js', () => ({
   getDirtyFiles,
   getChangedFiles,
   getChangedFilesSync: () => ['src/changed.cpp'],
-  getUncommittedTrackedSync: () => [],
+  getUncommittedPathsSync: () => [],
 }));
 
 vi.mock('../../../mcp/stdio/freshness/lock.js', () => ({

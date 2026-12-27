@@ -72,7 +72,7 @@ export async function runCollection(req) {
   }
 
   try {
-    const envelope = await recordingUncommitted(req, () => provider.collect(req));
+    const envelope = await recordingUncommitted(req.projectRoot, () => provider.collect(req));
     // Same check on the envelope's own claim — the second of the two identities.
     if (envelope && envelope.provider && envelope.provider !== providerName) {
       return errorCollection({

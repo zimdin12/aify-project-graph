@@ -38,4 +38,4 @@ KNOWN LIMITS: dynamic dispatch (function pointers, std::function, script callbac
 FRESHNESS:
 - "graph stale" → run graph_index. graph_health.refreshMechanism: unconfigured = no hook refreshes this repo; degraded = staleness will recur.
 - A stale "not found" is not proof a symbol is gone.
-- The first refresh after a change to code of a language, or to configuration, drops its [lsp✓] edges. When graph_index returns trustSpineDropped or graph_health says "trust spine EMPTY", run graph_collect_code_intel before any absence claim.`;
+- The first refresh after any change but to Markdown drops the [lsp✓] edges. When graph_index returns trustSpineDropped or graph_health says "trust spine EMPTY", run graph_collect_code_intel before any absence claim.`;
