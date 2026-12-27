@@ -1443,11 +1443,11 @@ async function expandAffectedFiles(db, repoRoot, changedFiles) {
 }
 
 /** What decides which files a build reads, besides the files themselves. The manifest keeps it for the next refresh. */
-const whatThisBuildReads = (ignoredDirs) => ({ extractedExtensions: EXTRACTED_EXTENSIONS, ignoreRules: ignoreRulesHash(ignoredDirs) });
+const whatThisBuildReads = (ignoredDirs) => ({ extractedExtensions: EXTRACTED_EXTENSIONS, ignoreRules: ignoreRulesHash(ignoredDirs, hasLanguageConfig) });
 
 /** Whether the graph was built with today's languages and ignore rules. A graph that did not record them was not. */
 function readsWhatThisBuildReads(manifest, ignoredDirs) {
-  return manifest.ignoreRules === ignoreRulesHash(ignoredDirs)
+  return manifest.ignoreRules === ignoreRulesHash(ignoredDirs, hasLanguageConfig)
     && EXTRACTED_EXTENSIONS.every((ext) => manifest.extractedExtensions?.includes(ext));
 }
 

@@ -39,23 +39,11 @@ export async function getDirtyFiles(repoRoot) {
 
 export function getDirtyFileEntriesSync(repoRoot) {
   const stdout = execGit(repoRoot, ['status', '--porcelain']);
-  // TWO IGNORE SETS, BECAUSE THERE ARE TWO IGNORE SYSTEMS AND ONLY ONE OF THEM GIT KNOWS ABOUT.
-  //
-  // `.aifyignore` and the built-in directory list (`.codex_tmp`, `worktrees`, `node_modules`, …) are
-  // OURS. Git has never heard of them, so git's output must still be filtered through them — that is
-  // what the four `getDirtyFiles` cases in git.test.js pin, and they are right.
-  //
-  // ⛔ THE PATTERNS PARSED OUT OF .gitignore ARE A DIFFERENT MATTER, AND RE-APPLYING THEM IS THE BUG.
-  // Git already applied them, correctly, including negations. Our parser cannot express negation
-  // precedence — `loadEffectiveIgnoredDirs`'s own comment says so, ten lines up from here — so
-  // running it over git's answer can only prune files git deliberately re-included.
-  //
-  // ⚠ AND THAT REMEDY ALREADY EXISTED. `skipGitignore: true` was added for sweep.js, whose hazard is
-  // identical: git's answer is authoritative and the parser was pre-filtering it. It was applied to
-  // the caller where it was found and not to this one. One fix is not a sweep.
+  // Git has applied its own rules to what it names here, and names a tracked file whatever they say. So only our own names
+  // are left to apply. A folder git names as a whole is walked, and that walk needs the full rule; it is read only then.
   const ownIgnores = loadEffectiveIgnoredDirs(repoRoot, { skipGitignore: true });
-  // The walk below never passes through git at all, so it needs the full set, .gitignore included.
-  const ignoredDirs = loadEffectiveIgnoredDirs(repoRoot);
+  let fullIgnores;
+  const ignoredDirs = () => (fullIgnores ??= loadEffectiveIgnoredDirs(repoRoot));
 
   return stdout
     .split(/\r?\n/u)
@@ -75,7 +63,7 @@ export function getDirtyFileEntriesSync(repoRoot) {
     // project uses as its own push evidence was invisible to the freshness machinery and
     // `graph_packet` rendered `dirty=0` on a dirty tree. A dirty count that reads LOW is the
     // fail-open direction: it tells an agent the snapshot agrees with the source when it does not.
-    .filter((entry) => !pathContainsIgnoredDir(entry.path, entry.fromExpansion ? ignoredDirs : ownIgnores))
+    .filter((entry) => !pathContainsIgnoredDir(entry.path, entry.fromExpansion ? ignoredDirs() : ownIgnores))
     // `fromExpansion` is internal routing, not part of this function's contract.
     .map(({ fromExpansion, ...entry }) => entry);
 }
@@ -284,7 +272,7 @@ function expandEntry(repoRoot, entry, ignoredDirs) {
   if (!entry.untracked || !normalized.endsWith('/')) {
     return [{ ...entry, path: normalized, fromExpansion: false }];
   }
-  return expandUntrackedDirectory(repoRoot, normalized, ignoredDirs)
+  return expandUntrackedDirectory(repoRoot, normalized, ignoredDirs())
     .map((path) => ({ ...entry, path, fromExpansion: true }));
 }
 
@@ -298,7 +286,7 @@ function expandUntrackedDirectory(repoRoot, relDir, ignoredDirs) {
       const nextAbs = join(absPath, entry.name);
       const nextRel = normalizeRepoRelativePath(join(relPath, entry.name));
       if (entry.isDirectory()) {
-        if (isIgnoredDirName(entry.name, ignoredDirs)) continue;
+        if (isIgnoredDirName(entry.name, ignoredDirs) || pathContainsIgnoredDir(nextRel, ignoredDirs)) continue;
         walk(nextAbs, nextRel);
       } else {
         out.push(nextRel);

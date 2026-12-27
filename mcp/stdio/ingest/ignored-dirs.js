@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { getGitIgnored } from './git-candidates.js';
 
 // Default directory names excluded from both file walking (orchestrator) and
 // special-node sweeping (sweep). Kept here so they stay in sync.
@@ -133,6 +134,7 @@ function safeRead(path) {
 /** Whether this file decides what is indexed, wherever in the tree it sits. */
 export const isIgnoreRuleFile = (path) => /(?:^|[\\/])\.(?:gitignore|aifyignore|aifyinclude)$/u.test(path);
 
+// Only for a folder without git; with git, git itself says what is ignored.
 // Plan #17 F: parse a `.gitignore` for the same dir/path patterns we use
 // for `.aifyignore`. Skips negation lines (`!pattern`) — we don't yet
 // support gitignore's full re-include semantics, and dropping them is
@@ -150,30 +152,26 @@ function parseGitignoreFile(contents) {
   return safe;
 }
 
-// Returns the effective Set<dirName> for this repoRoot, applying optional
-// .gitignore (Plan #17 F default), .aifyignore (add) and .aifyinclude
-// (remove) overrides. Called once per ensureFresh; not cached — file-system
-// reads are cheap vs. a full rebuild.
+// The one rule for which files belong to the graph. Every reader asks it, with
+// pathContainsIgnoredDir or isIgnoredDirName: our own names (IGNORED_DIRS, plus
+// .aifyignore, minus .aifyinclude), and what git ignores.
 //
-// Order of precedence: built-in IGNORED_DIRS < .gitignore < .aifyignore <
-// .aifyinclude. Later layers override earlier ones. .gitignore is read by
-// default; set `APG_IGNORE_GITIGNORE=1` to disable (zero-config-with-opt-out
-// per codegraph's pattern). Negation lines and unsupported glob constructs
-// in .gitignore are skipped, not failed.
+// What git ignores comes from git (`gitIgnored`), so "!" and "/" lines and a
+// .gitignore in any folder count, and a tracked file is never left out by one.
+// .aifyinclude takes a name off our own list only: a file git ignores stays out.
+// Without git, our simple reading of the root .gitignore stands in; it skips
+// "!" lines and unsupported glob constructs.
+//
+// APG_IGNORE_GITIGNORE=1 turns .gitignore off in both. `skipGitignore` is for a
+// caller whose paths git has filtered already. Read at each refresh and not
+// cached: it takes git 30 to 90 ms on the projects measured.
 export function loadEffectiveIgnoredDirs(repoRoot, { env = process.env, skipGitignore = false } = {}) {
   const effective = new Set(IGNORED_DIRS);
   const pathPatterns = [...BUILTIN_PATH_PATTERNS.map((p) => normalizePattern(p))];
+  const readsGitignore = env.APG_IGNORE_GITIGNORE !== '1' && !skipGitignore;
+  const gitIgnored = readsGitignore ? getGitIgnored(repoRoot) : null;
 
-  // Review-fix (dev P1#1): when the caller already has `git ls-files
-  // --exclude-standard` as the authoritative source (sweep.js with non-
-  // null gitCandidates), skipping the manual .gitignore parser is
-  // mandatory. The manual parser drops `!pattern` re-includes (it can't
-  // express gitignore's full semantics) — so when it's mixed in as a
-  // pre-filter, files git would explicitly include get pruned by the
-  // parser before git's answer can rescue them. `skipGitignore: true`
-  // turns the parser path off entirely. .aifyignore/.aifyinclude still
-  // layer on top in both cases.
-  if (env.APG_IGNORE_GITIGNORE !== '1' && !skipGitignore) {
+  if (readsGitignore && !gitIgnored) {
     const gitignoreFile = safeRead(join(repoRoot, '.gitignore'));
     if (gitignoreFile) {
       for (const name of parseGitignoreFile(gitignoreFile)) {
@@ -205,19 +203,19 @@ export function loadEffectiveIgnoredDirs(repoRoot, { env = process.env, skipGiti
     }
   }
 
-  Object.defineProperty(effective, 'pathPatterns', {
-    value: pathPatterns,
-    enumerable: false,
-    configurable: false,
-    writable: false,
-  });
+  Object.defineProperty(effective, 'pathPatterns', { value: pathPatterns });
+  Object.defineProperty(effective, 'gitIgnored', { value: gitIgnored });
 
   return effective;
 }
 
-/** The rules as one short value, to tell whether a graph was built with the same ones. */
-export function ignoreRulesHash(ignoredDirs) {
-  return createHash('sha256').update(JSON.stringify([[...ignoredDirs].sort(), getPathPatterns(ignoredDirs)])).digest('hex').slice(0, 16);
+/**
+ * What is left out as one short value, to tell whether a graph was built with the same. From git's answer it takes the
+ * folders and the files that `reads` accepts, so a new log file does not make every graph look at all files again.
+ */
+export function ignoreRulesHash(ignoredDirs, reads) {
+  const byGit = [...ignoredDirs.gitIgnored ?? []].filter((path) => (path.endsWith('/') || reads(path)) && !ownRulesLeaveOut(path, ignoredDirs));
+  return createHash('sha256').update(JSON.stringify([[...ignoredDirs].sort(), getPathPatterns(ignoredDirs), byGit.sort()])).digest('hex').slice(0, 16);
 }
 
 // Returns true if either override file exists — used by the freshness layer
@@ -248,9 +246,23 @@ export function isIgnoredDirName(name, ignoredDirs = IGNORED_DIRS) {
   ));
 }
 
+/** Whether the rules leave this file or folder out, by its own name or by a folder it is in. */
 export function pathContainsIgnoredDir(path, ignoredDirs = IGNORED_DIRS) {
   const normalized = normalizeRepoRelativePath(path);
   if (!normalized) return false;
+  return ownRulesLeaveOut(normalized, ignoredDirs) || gitLeavesOut(normalized, ignoredDirs.gitIgnored);
+}
+
+function gitLeavesOut(path, gitIgnored) {
+  if (!gitIgnored?.size) return false;
+  if (gitIgnored.has(path) || gitIgnored.has(`${path}/`)) return true;
+  for (let end = path.indexOf('/'); end >= 0; end = path.indexOf('/', end + 1)) {
+    if (gitIgnored.has(path.slice(0, end + 1))) return true;
+  }
+  return false;
+}
+
+function ownRulesLeaveOut(normalized, ignoredDirs) {
   if (getPathPatterns(ignoredDirs).some((pattern) => pathMatchesPattern(normalized, pattern))) {
     return true;
   }

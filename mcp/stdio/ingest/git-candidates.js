@@ -34,6 +34,19 @@ function isGitWorktree(repoRoot) {
  * is NOT set) which matches how most index/dashboards treat submodules.
  */
 export function getGitCandidateFiles(repoRoot) {
+  return listFiles(repoRoot, '--cached', '--others', '--exclude-standard');
+}
+
+/**
+ * What git leaves out of `repoRoot`: ignored files, and whole ignored folders with a "/" at the end. This is git's own
+ * reading of every .gitignore and exclude file, with their "!" and "/" lines. A tracked file is never in it, whatever a
+ * rule says, and neither are the files of a submodule. null where getGitCandidateFiles gives null.
+ */
+export function getGitIgnored(repoRoot) {
+  return listFiles(repoRoot, '--others', '--ignored', '--exclude-standard', '--directory');
+}
+
+function listFiles(repoRoot, ...which) {
   if (!repoRoot) return null;
   if (!isGitWorktree(repoRoot)) return null;
 
@@ -47,7 +60,7 @@ export function getGitCandidateFiles(repoRoot) {
     // runs under a GUI host (Claude Code / Hermes) on win32.
     stdout = execFileSync(
       'git',
-      ['-C', repoRoot, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+      ['-C', repoRoot, 'ls-files', '-z', ...which],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024, windowsHide: true }
     );
   } catch {
