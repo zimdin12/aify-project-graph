@@ -328,6 +328,11 @@ export class LspClient extends EventEmitter {
     return this._notify('textDocument/didClose', { textDocument: { uri } });
   }
 
+  /** Tell the server that files it knows were edited on disk. */
+  filesEdited(uris) {
+    return this._notify('workspace/didChangeWatchedFiles', { changes: uris.map((uri) => ({ uri, type: 2 })) });
+  }
+
   // Full-sync document update. Audit 2026-06-12 B2: long-lived sessions kept the
   // first-opened text forever, so after an on-disk edit the server answered
   // against stale content (drifted lines; "exhaustive" results on code that no

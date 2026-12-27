@@ -88,14 +88,34 @@ d('pyright (real): a use in a file nobody opened', () => {
     expect(files, 'a file git ignores is not in the graph').not.toContain('made/copy.py');
   }, 60000);
 
-  it('is said to be possibly missing after its file was renamed, which the server does not know', async () => {
-    const ask = () => providerReaders({ repoRoot: project, head: 'HEAD' }).readLive('references', { file: 'a_core.py', line: 1, col: 5 });
-    expect((await ask()).value.references.map(({ path: file }) => file)).toContain('z_use.py');
-    fs.renameSync(path.join(project, 'z_use.py'), path.join(project, 'z_new.py'));
-    const { value } = await ask();
-    expect(value.references.map(({ path: file }) => file)).not.toContain('z_use.py');
-    expect(value.evidence).toMatchObject({ ready: false, fallback: expect.stringMatching(/added or renamed since/u) });
-  }, 60000);
+  describe('that changed since the server started', () => {
+    const at = async () => {
+      const { value } = await providerReaders({ repoRoot: project, head: 'HEAD' }).readLive('references', { file: 'a_core.py', line: 1, col: 5 });
+      expect(value.evidence.ready).toBe(true);
+      return value.references.map(({ path: file, range }) => `${file}:${range.start.line}`).filter((use) => use.startsWith('z_')).sort();
+    };
+    const write = (file, text) => { fs.mkdirSync(path.dirname(path.join(project, file)), { recursive: true }); fs.writeFileSync(path.join(project, file), text); };
+
+    it('★★★ has the lines and calls of an edited file', async () => {
+      expect(await at()).toEqual(['z_use.py:1', 'z_use.py:5']);
+      write('z_use.py', '# moved\nfrom a_core import shared\n\n\ndef use():\n    return shared(1) + shared(3)\n');
+      expect(await at()).toEqual(['z_use.py:2', 'z_use.py:6', 'z_use.py:6']);
+    }, 60000);
+
+    it('★★★ has a new and a renamed file, and not the old name', async () => {
+      write('z_more.py', 'from a_core import shared\nshared(4)\n');
+      expect(await at()).toEqual(['z_more.py:1', 'z_more.py:2', 'z_use.py:2', 'z_use.py:6', 'z_use.py:6']);
+      fs.renameSync(path.join(project, 'z_more.py'), path.join(project, 'z_other.py'));
+      expect(await at()).toEqual(['z_other.py:1', 'z_other.py:2', 'z_use.py:2', 'z_use.py:6', 'z_use.py:6']);
+    }, 60000);
+
+    it('★★★ follows other settings, and a new file they exclude does not leave it waiting', async () => {
+      write('pyrightconfig.json', '{ "exclude": ["z_other.py", "apart"] }');
+      expect(await at()).toEqual(['z_use.py:2', 'z_use.py:6', 'z_use.py:6']);
+      write('apart/new.py', 'from a_core import shared\nshared(5)\n');
+      expect(await at()).toEqual(['z_use.py:2', 'z_use.py:6', 'z_use.py:6']);
+    }, 60000);
+  });
 
   it('is said to be possibly missing when the configuration names no file', async () => {
     await shutdownAllSessions();

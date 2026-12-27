@@ -29,13 +29,14 @@ function worker(env = {}) {
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const ended = new Promise((done) => { child.once('close', done); });
   const made = { stop: () => { child.stdin.end(); return ended; },
-    /** Ask until clangd says that it is ready, then return the files that call target(). */
-    callers: async () => {
+    callers: async () => [...new Set((await made.lines()).map((at) => at.split(':')[0]))],
+    /** Ask until clangd says that it is ready, then return the lines that call target(). */
+    lines: async () => {
       for (;;) {
         child.stdin.write(`${JSON.stringify({ id: '1', call: 'references', repoRoot, args: { file: 'target.h', line: 2, col: 5 } })}\n`);
         const { value, problem } = JSON.parse((await lines.next()).value);
         if (!value?.evidence) throw new Error(problem);
-        if (value.evidence.ready) return value.references.map((r) => r.path).filter((p) => p !== 'target.cpp').sort();
+        if (value.evidence.ready) return value.references.filter((r) => r.path !== 'target.cpp').map((r) => `${r.path}:${r.range.start.line}`).sort();
       }
     } };
   workers.push(made);
@@ -89,6 +90,16 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
     fs.writeFileSync(path.join(repoRoot, '.clangd'), 'CompileFlags:\n  Add: [-DHIDDEN]\n');
     expect(await running.callers(), 'a .clangd file').toEqual(['guarded.cpp', 'plain.cpp']);
   }, 120_000);
+
+  it('★★★ answers with an edit that changed nothing but one file', async () => {
+    listed(ALL);
+    const running = worker();
+    expect(await running.lines()).toEqual(['plain.cpp:2']);
+    fs.appendFileSync(path.join(repoRoot, 'plain.cpp'), 'int more() { return target(); }\n');
+    expect(await running.lines()).toEqual(['plain.cpp:2', 'plain.cpp:3']);
+    fs.writeFileSync(path.join(repoRoot, 'plain.cpp'), `// moved\n${FILES['plain.cpp']}`);
+    expect(await running.lines()).toEqual(['plain.cpp:3']);
+  }, 60_000);
 
   it('★★★ goes on while its setup stays, and is not cut off when another one takes its place', async () => {
     try {

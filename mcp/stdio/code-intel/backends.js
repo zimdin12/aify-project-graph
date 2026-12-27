@@ -2,17 +2,22 @@
 //
 // Replaces the hardcoded `if (language === 'cpp')` in live.js. Each backend
 // knows how to spawn its language server for a project root, its cold-start
-// timeout, and the collection-provider key. The LspClient itself is generic
-// (standard, capability-aware LSP), so a backend is just spawn + metadata.
+// timeout, and the collection-provider key. `setup` in what it starts with is
+// compared at every question, and a difference means a new start; `files` are
+// compared too, and the server is told which of them were edited. The LspClient
+// itself is generic (standard, capability-aware LSP), so a backend is just
+// spawn + metadata.
 //
 // Provisioning: TS/Python servers are bundled npm deps resolved via
 // resolveNodeBin (project-local → plugin-local → PATH), so the host needs no
 // LSP config. C++ keeps detect-or-guide (clangd isn't an npm package).
 
+import path from 'node:path';
 import { LSP_LANGUAGE_BY_EXTENSION } from '../language-registry.js';
 import { buildClangdSpawn, clangdVersion, resolveClangd } from './resolve-clangd.js';
 import { prepareCompileDb } from './compile-db.js';
 import { nodeLspSpawn } from './node-bin.js';
+import { fingerprint, sourceFiles, stateOf } from './source-files.js';
 
 const CPP_COLD_TIMEOUT_MS = 45000;
 const NODE_LSP_COLD_TIMEOUT_MS = 30000;
@@ -22,7 +27,8 @@ function cppSpawnFor(projectRoot) {
   try { compileDb = prepareCompileDb({ projectRoot }); } catch { compileDb = null; }
   const start = buildClangdSpawn({ projectRoot, compileDb });
   // The folder in the arguments stands for the setup, but it stays when a file is added; the hash changes then too.
-  return { ...start, setup: JSON.stringify([start.command, start.args, compileDb?.dbHash]) };
+  // An edit counts as well: clangd reads a file again only at its start, or while the file is open, and ignores a notice.
+  return { ...start, setup: JSON.stringify([start.command, start.args, compileDb?.dbHash, fingerprint(sourceFiles(projectRoot, 'cpp'))]) };
 }
 
 function tsSpawnFor(projectRoot) {
@@ -36,11 +42,22 @@ export function pythonSpawnFor(projectRoot) {
   return { ...nodeLspSpawn({ pkgName: 'pyright', binName: 'pyright-langserver', args: ['--stdio'], projectRoot }), readyMessage: PYRIGHT_LISTED_FILES };
 }
 
+/**
+ * pyright takes a notice that a file was edited, at once. A new file it takes up a little later, and says so only when it
+ * does not exclude the file, so nobody can wait for that: other files mean a new start, which ends with a message. So do
+ * other settings, which decide what it reads.
+ */
+function watchedPythonSpawnFor(projectRoot) {
+  const files = sourceFiles(projectRoot, 'python');
+  const settings = ['pyrightconfig.json', 'pyproject.toml'].map((name) => `${name} ${stateOf(path.join(projectRoot, name))}`);
+  return { ...pythonSpawnFor(projectRoot), files, setup: fingerprint([...files.keys(), ...settings]) };
+}
+
 // language → backend descriptor.
 const BACKENDS = {
   cpp: { language: 'cpp', spawnFor: cppSpawnFor, coldTimeoutMs: CPP_COLD_TIMEOUT_MS, providerName: 'cpp-clangd' },
   typescript: { language: 'typescript', spawnFor: tsSpawnFor, coldTimeoutMs: NODE_LSP_COLD_TIMEOUT_MS, providerName: 'ts-langserver' },
-  python: { language: 'python', spawnFor: pythonSpawnFor, coldTimeoutMs: NODE_LSP_COLD_TIMEOUT_MS, providerName: 'pyright' },
+  python: { language: 'python', spawnFor: watchedPythonSpawnFor, coldTimeoutMs: NODE_LSP_COLD_TIMEOUT_MS, providerName: 'pyright' },
 };
 
 // Aliases an agent / file-extension inference might produce.

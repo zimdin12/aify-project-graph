@@ -9,6 +9,7 @@
 import { pathToFileURL } from 'node:url';
 import { LspClient } from './lsp-client.js';
 import { getBackend, normalizeLanguage } from './backends.js';
+import { editedBetween } from './source-files.js';
 
 const SESSIONS = new Map();
 /** Sessions another one took the place of, until their server has ended. */
@@ -49,12 +50,18 @@ function armIdle(key, session) {
 }
 
 /**
- * Whether a running session was started with what its backend would start now. clangd reads the list of files and flags,
- * and its index, at the start, so one with an older setup leaves out new files and says ready. A backend that names no
- * setup has nothing to compare.
+ * Bring a running session up to what is on disk, or return false when it needs a new start. clangd reads the list of
+ * files and flags, its index and the files at the start, and pyright the list of files, so an older session leaves out
+ * what is new and says ready. A backend that names no setup, and a session a test started, have nothing to compare.
  */
-function hasPresentSetup(session) {
-  return session.setup === undefined || session.setup === getBackend(session.language).spawnFor(session.projectRoot).setup;
+function bringUpToDate(session) {
+  if (session.setup === undefined) return true;
+  const { setup, files } = getBackend(session.language).spawnFor(session.projectRoot);
+  if (setup !== session.setup) return false;
+  const edited = files ? editedBetween(session.files, files) : [];
+  if (edited.length > 0) session.client.filesEdited(edited.map((file) => pathToFileURL(file).toString()));
+  session.files = files;
+  return true;
 }
 
 /**
@@ -80,7 +87,7 @@ export async function getLiveSession({ language, projectRoot, spawn } = {}) {
   const key = keyFor(lang, projectRoot);
   const existing = SESSIONS.get(key);
   // A crashed/exited client must never be handed back — evict and re-spawn.
-  if (existing && !existing.client.dead && hasPresentSetup(existing)) { armIdle(key, existing); return existing; }
+  if (existing && !existing.client.dead && bringUpToDate(existing)) { armIdle(key, existing); return existing; }
   if (existing?.client.dead) SESSIONS.delete(key);
   else if (existing) retire(key, existing);
 
@@ -117,7 +124,7 @@ export async function getLiveSession({ language, projectRoot, spawn } = {}) {
     // remember the cause until a later ready+exhaustive result clears it.
     // Subsequent technically-clean results in the degraded window carry a
     // warning so an agent doesn't bump confidence prematurely.
-    const session = { language: lang, projectRoot, setup: spawnCfg.setup, client, openedUris: new Set(), warmedOnce: false, referencesStickyDegraded: null };
+    const session = { language: lang, projectRoot, setup: spawnCfg.setup, files: spawnCfg.files, client, openedUris: new Set(), warmedOnce: false, referencesStickyDegraded: null };
     try {
       await client.start();
     } catch (err) {
