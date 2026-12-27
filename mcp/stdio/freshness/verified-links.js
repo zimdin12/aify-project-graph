@@ -6,15 +6,20 @@ import { resynthesizeLspEdgesFromCollection } from '../ingest/code-intel/importe
 
 /** Every stored collection with whether its links are still true. The files and the collections decide that and nothing else, so a refresh and a forced build agree. */
 export function standingOfCollections(db, now) {
-  return now.commit ? collectionsWithStanding(listCollections(db), now) : [];
+  if (!now.commit) return [];
+  const withRecords = listCollections(db).filter(({ collectionId }) => db.get('SELECT 1 FROM code_intel_records WHERE collection_id = $collectionId LIMIT 1', { collectionId }));
+  return collectionsWithStanding(withRecords, now);
 }
 
 /** What the manifest keeps of it, by collection. */
 export const recordOfStanding = (standing) => Object.fromEntries(standing.map(({ collection, holds }) => [collection.collectionId, holds]));
 
-/** Whether the graph has links it must lose, or lacks links it may have again. An import puts a collection's links in, so one the last build did not know has them. */
-export function linksMustMove(standing, recorded = {}) {
-  return standing.some(({ collection, holds }) => (recorded[collection.collectionId] ?? true) !== holds);
+/** An import puts a collection's links in, so one the last build did not know has them. */
+const wasInGraph = (collection, recorded = {}) => recorded[collection.collectionId] ?? true;
+
+/** Whether the graph has links it must lose, or lacks links it may have again. */
+export function linksMustMove(standing, recorded) {
+  return standing.some(({ collection, holds }) => wasInGraph(collection, recorded) !== holds);
 }
 
 /** Puts the links of each collection that holds back into a new graph. Returns how many. */
@@ -28,18 +33,28 @@ export function restoreVerifiedLinks(db, standing) {
   return restored;
 }
 
-/** What a full rebuild tells its caller when the newest collection no longer holds, or null. */
-export function lostVerifiedLinks(standing, commit) {
-  const newest = standing.at(-1);
-  if (!newest || newest.holds) return null;
-  const { collectionId, collectedAt, indexedCommit } = newest.collection;
-  console.warn(`[aify-project-graph] this rebuild DROPPED the LSP-verified trust spine: files changed since the collection at ${String(indexedCommit ?? '?').slice(0, 7)} `
-    + `(HEAD is ${commit.slice(0, 7)}), so its evidence cannot be re-stamped as verified. Run graph_collect_code_intel to restore it — until then caller sets are heuristic-only.`);
+/**
+ * What a build tells its caller about the links that are gone, by language, or null. Those are the links it removed, and
+ * after a full rebuild also those of a language whose newest collection no longer holds. A language that kept its links
+ * is named as such, never as lost.
+ */
+export function lostVerifiedLinks(standing, { recorded, fullRebuild, commit }) {
+  const newest = new Map(standing.map((entry) => [entry.collection.language, entry]));
+  const lost = standing.filter((entry) => !entry.holds
+    && (wasInGraph(entry.collection, recorded) || (fullRebuild && newest.get(entry.collection.language) === entry)));
+  if (lost.length === 0) return null;
+  const languages = distinctLanguages(lost);
+  const stillConfirmed = distinctLanguages(standing.filter(({ holds }) => holds));
+  const kept = stillConfirmed.length ? ` Links that still hold stay confirmed: ${stillConfirmed.join(', ')}.` : '';
+  const hint = `run graph_collect_code_intel for ${languages.join(', ')}: its files or settings changed since that collection, so the [lsp✓] links were removed, and callers it had confirmed are heuristic-only until then.${kept}`;
+  console.warn(`[aify-project-graph] this build DROPPED LSP-verified links (HEAD is ${commit.slice(0, 7)}): ${hint}`);
   return {
-    collectionId,
-    collectedAt: collectedAt ?? null,
-    indexedCommit: indexedCommit ?? null,
+    languages,
+    stillConfirmed,
+    collections: lost.map(({ collection: { language, collectionId, collectedAt, indexedCommit } }) => ({ language, collectionId, collectedAt, indexedCommit })),
     currentCommit: commit,
-    hint: 'run graph_collect_code_intel to rebuild the [lsp✓] trust spine — until then caller sets are heuristic-only and cannot attest exhaustiveness',
+    hint,
   };
 }
+
+const distinctLanguages = (standing) => [...new Set(standing.map(({ collection }) => collection.language))].sort();

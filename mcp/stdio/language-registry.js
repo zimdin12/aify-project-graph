@@ -83,5 +83,8 @@ export const lspExtensions = (language) => extsWhere((r) => r.lsp === language);
 /** ext -> language server family, for every extension that has one. */
 export const LSP_LANGUAGE_BY_EXTENSION = Object.freeze(Object.fromEntries(ROWS.filter((r) => r.lsp).map((r) => [r.ext, r.lsp])));
 
+/** The language server family that reads `language`, or null. It reads more files than it is asked about: clangd is never asked about an `.inc`, and follows it. */
+export const serverOfLanguage = (language) => ROWS.find((r) => r.language === language && r.lsp)?.lsp ?? null;
+
 /** C++ extensions with the given role ('source' | 'header' | 'inline'). */
 export const cppExtensions = (role) => extsWhere((r) => r.cppRole === role);

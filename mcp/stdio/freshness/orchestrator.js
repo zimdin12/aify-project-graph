@@ -450,7 +450,7 @@ export async function ensureFresh({
 
       // The links a language server confirmed went with the rest. A failure here leaves them to the next collection.
       try { restoreVerifiedLinks(db, standing); } catch { /* see above */ }
-      if (fullRebuild || linksMove) trustSpineDropped = lostVerifiedLinks(standing, commit);
+      if (fullRebuild || linksMove) trustSpineDropped = lostVerifiedLinks(standing, { recorded: manifest.collectionsHold, fullRebuild, commit });
 
       // Post-indexing analysis (skip on very large graphs to avoid OOM)
       const nodeCount0 = countNodes(db);

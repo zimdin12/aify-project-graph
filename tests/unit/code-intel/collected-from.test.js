@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { canChangeBinding, collectionsWithStanding, recordingUncommitted } from '../../../mcp/stdio/code-intel/collected-from.js';
+import { EXTENSION_ROWS } from '../../../mcp/stdio/language-registry.js';
 import { getDirtyFileEntriesSync, getHeadCommitSync } from '../../../mcp/stdio/freshness/git.js';
 
 let repo;
@@ -73,4 +74,26 @@ it('★★ files git does not track count when they are code of the language or 
 
 it('★★ a language nobody knows is touched by all code', () => {
   expect(['python', 'cpp', 'unknown'].map((language) => canChangeBinding('a.py', language))).toEqual([true, false, true]);
+});
+
+it('★★★ every kind of C++ file touches C++, and every file of a language touches the server that reads that language', () => {
+  const none = EXTENSION_ROWS.filter((row) => row.cppRole && ![false, true].every((untracked) => canChangeBinding(`src/mode${row.ext}`, 'cpp', { untracked }))).map((row) => row.ext);
+  expect(none).toEqual([]);
+  const wrong = EXTENSION_ROWS.filter((row) => row.lsp).filter((row) => ['cpp', 'typescript', 'python'].some((server) => canChangeBinding(`a${row.ext}`, server) !== (row.lsp === server)));
+  expect(wrong).toEqual([]);
+});
+
+it('★★ C++ can include any text, and projects configure in text files', () => {
+  expect(['shared.glsl', 'CMakeLists.txt', 'compile_flags.txt', 'README.md'].map((path) => canChangeBinding(path, 'cpp'))).toEqual([true, true, true, false]);
+  expect(['shared.glsl', 'compile_flags.txt', 'notes.txt'].map((path) => canChangeBinding(path, 'cpp', { untracked: true }))).toEqual([false, true, false]);
+  expect(canChangeBinding('shared.glsl', 'python')).toBe(false);
+});
+
+it('★★★ an uncommitted edit counts in a folder the graph leaves out as well', async () => {
+  write('node_modules/lib/c.py', 'c = 1\n'); git('add', '-Af'); git('commit', '-qm', 'x');
+  const made = await collect();
+  expect(hold(made)).toEqual([true]);
+  write('node_modules/lib/c.py', 'c = 2\n');
+  expect(getDirtyFileEntriesSync(repo), 'precondition: the scan of the graph does not see it').toEqual([]);
+  expect(hold(made)).toEqual([false]);
 });

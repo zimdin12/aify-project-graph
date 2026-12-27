@@ -145,6 +145,18 @@ export function getChangedFilesSync(repoRoot, fromRef, toRef = 'HEAD') {
   }
 }
 
+/**
+ * The tracked files that differ from HEAD, staged or not, also those in folders the graph leaves out: a compiler reads
+ * them all the same. Null when git cannot say.
+ */
+export function getUncommittedTrackedSync(repoRoot) {
+  try {
+    return execGit(repoRoot, ['diff', '--no-renames', '--name-only', '-z', 'HEAD']).split('\0').filter(Boolean);
+  } catch {
+    return null;
+  }
+}
+
 function execGit(repoRoot, args) {
   return execFileSync('git', args, {
     cwd: repoRoot,
