@@ -72,7 +72,7 @@ export function enumerateFirstPartyFiles(projectRoot, {
         // ⚠ Recorded, not merely skipped. A collection that silently walks past a third of the
         // repo reports the same shape as one that had nothing to walk past, and this project has
         // already shipped that confusion at the sweep layer.
-        if (isIgnoredDirName(ent.name, ignoredDirs) || pathContainsIgnoredDir(rel, ignoredDirs) || ent.name.startsWith('.')) {
+        if (isIgnoredDirName(ent.name, ignoredDirs) || pathContainsIgnoredDir(rel, ignoredDirs)) {
           excludedDirs.add(rel);
           continue;
         }

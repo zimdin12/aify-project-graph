@@ -14,7 +14,7 @@ import { relPath, walkFiles } from '../../mcp/stdio/ingest/frameworks/_plugin_ut
 let repo;
 const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 const write = (path, text = 'export function f() { return 1; }\n') => { mkdirSync(dirname(join(repo, path)), { recursive: true }); writeFileSync(join(repo, path), text); };
-const IN = ['app.js', 'lib/tool.js', 'src/größe.js', 'src/lib/deep.js', 'src/made/kept.js', 'src/made/new.js', 'src/two words.js', 'src/x.gen.js'];
+const IN = ['.github/tools/run.js', 'app.js', 'lib/tool.js', 'src/größe.js', 'src/lib/deep.js', 'src/made/kept.js', 'src/made/new.js', 'src/two words.js', 'src/x.gen.js'];
 const OUT = ['lib/other.js', 'lib/sub/deeper.js', 'made/a.js', 'src/made/secret.js', 'src/y.gen.js', 'new/skip.gen.js'];
 
 beforeAll(async () => {

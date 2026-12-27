@@ -71,6 +71,12 @@ d('pyright (real): a use in a file nobody opened', () => {
     fs.writeFileSync(path.join(project, 'z_use.py'), 'from a_core import shared\n\n\ndef use():\n    return shared(1)\n');
     const git = (...args) => execFileSync('git', ['-C', project, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args]);
     git('init', '-q'); git('add', '.'); git('commit', '-qm', 'x');
+    // A submodule: a repository of its own in a folder, of which this one knows only the commit.
+    const child = path.join(project, 'child'); fs.mkdirSync(child);
+    fs.writeFileSync(path.join(child, 'kept.py'), 'from a_core import shared\nshared(3)\n');
+    const inChild = (...args) => execFileSync('git', ['-C', child, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], { encoding: 'utf8' }).trim();
+    inChild('init', '-q'); inChild('add', '.'); inChild('commit', '-qm', 'x');
+    git('update-index', '--add', '--cacheinfo', `160000,${inChild('rev-parse', 'HEAD')},child`); git('commit', '-qm', 'child');
   });
   afterAll(async () => { await shutdownAllSessions(); _resetSessions(); });
 
@@ -86,6 +92,7 @@ d('pyright (real): a use in a file nobody opened', () => {
     const files = records.filter(({ kind }) => kind === 'reference').map(({ file }) => file);
     expect(files, 'the last two are tracked, whatever a simple reading of .gitignore says').toEqual(expect.arrayContaining(['z_use.py', 'tools/keep.py', 'src/lib/use.py']));
     expect(files, 'a file git ignores is not in the graph').not.toContain('made/copy.py');
+    expect(files, 'only the submodule knows which of its files count').not.toContain('child/kept.py');
   }, 60000);
 
   describe('that changed since the server started', () => {

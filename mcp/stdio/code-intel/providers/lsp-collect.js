@@ -17,6 +17,7 @@ import { findIdentifierPosition, leafNameOf, isAnonymousSymbolName } from '../id
 import { readLedger, writeLedger, pendingFiles, graphEvidenceWitness } from '../collect-ledger.js';
 import { admitLocations, SCOPE_ELIGIBLE } from '../location-coherence.js';
 import { createDocumentSnapshot } from '../document-snapshot.js';
+import { getGitCandidateFiles, isGitCandidate } from '../../ingest/git-candidates.js';
 import { loadEffectiveIgnoredDirs, pathContainsIgnoredDir } from '../../ingest/ignored-dirs.js';
 
 function realpath(p) {
@@ -328,11 +329,14 @@ export async function collectViaLsp({ req, language, providerName, providerVersi
   // site-packages and its own typeshed stubs. Refusing them here is deliberate, and it is a SCOPE
   // decision — never a coherence refusal.
   // A server reads the files the repository ignores too. The graph leaves them out, so a use in one is no edge of it.
+  // What git lists is asked as well: the files of a submodule are neither listed nor ignored here, and only the submodule
+  // knows which of them it ignores, so a use in one is left out.
+  const candidates = getGitCandidateFiles(projectRoot);
   const ignoredDirs = loadEffectiveIgnoredDirs(projectRoot);
   const scope = (uri) => {
     const file = relativizeUri(uri, realRoot);
     if (!file) return 'out_of_repo';
-    return pathContainsIgnoredDir(file, ignoredDirs) ? 'ignored' : SCOPE_ELIGIBLE;
+    return pathContainsIgnoredDir(file, ignoredDirs) || !isGitCandidate(file, candidates) ? 'ignored' : SCOPE_ELIGIBLE;
   };
   const countSkipped = ({ scopeSkipped }) => { for (const { reason } of scopeSkipped) reason === 'ignored' ? ignoredSkipped += 1 : outOfRepoSkipped += 1; };
   const incoherentLocations = [];
