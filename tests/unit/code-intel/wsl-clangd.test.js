@@ -11,6 +11,8 @@ import {
   _resetWslProbeCache
 } from '../../../mcp/stdio/code-intel/resolve-clangd.js';
 import { translateUri, LspClient } from '../../../mcp/stdio/code-intel/lsp-client.js';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const isWin = process.platform === 'win32';
@@ -201,15 +203,19 @@ describe('buildClangdSpawn — WSL transport arg construction (mocked detect)', 
   const wslOk = () => ({ available: true, version: 'clangd 18', bin: 'clangd' });
 
   it('default (no opt-in) keeps the Windows transport EXACTLY as-is', () => {
+    const normalizedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apg-wsl-default-'));
+    const normalizedPath = path.join(normalizedDir, 'compile_commands.json');
+    fs.writeFileSync(normalizedPath, '[]');
     const { command, args, pathMode } = buildClangdSpawn({
       env: {},
       detect: wslOk,
-      compileDb: { found: true, foreignToolchain: true, normalizedDir: 'C:/r/.aify-graph/code-intel', sourceDir: 'C:/r/build-linux' }
+      compileDb: { found: true, foreignToolchain: true, normalizedDir, normalizedPath, sourceDir: 'C:/r/build-linux' }
     });
     expect(command).not.toBe('wsl.exe');
     expect(pathMode).toBeUndefined();
-    // Windows transport: the NORMALIZED dir.
-    expect(args).toContain('--compile-commands-dir=C:/r/.aify-graph/code-intel');
+    // Windows transport: a folder with the NORMALIZED database.
+    expect(args.filter((a) => a.startsWith(`--compile-commands-dir=${normalizedDir}`))).toHaveLength(1);
+    fs.rmSync(normalizedDir, { recursive: true, force: true });
   });
 
   it('opt-in => wsl.exe spawn pointing at the ORIGINAL Linux DB dir, no normalization, no query-driver', () => {

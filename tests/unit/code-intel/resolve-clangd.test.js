@@ -64,11 +64,4 @@ describe('buildClangdSpawn', () => {
     expect(args.some(a => a.startsWith('--compile-commands-dir'))).toBe(false);
   });
 
-  it('adds --compile-commands-dir when a normalized DB is present', () => {
-    const { args } = buildClangdSpawn({
-      projectRoot: '/r',
-      compileDb: { found: true, normalizedDir: '/r/.aify-graph/code-intel' }
-    });
-    expect(args).toContain('--compile-commands-dir=/r/.aify-graph/code-intel');
-  });
 });
