@@ -834,6 +834,7 @@ function synthesizeLspEdges(envelope, db, stats) {
     }
   }
   const enclosingIndex = buildEnclosingIndex(db, refFiles);
+  const fileNodes = new Map();
 
   const extractor = lspExtractorFor(envelope);
   const seen = new Set();
@@ -855,7 +856,9 @@ function synthesizeLspEdges(envelope, db, stats) {
     if (enclosing) {
       callerId = enclosing.id;
     } else {
-      callerId = upsertFileNode(db, record.file, { language: record.language });
+      // Once per file: a collection can hold hundreds of thousands of references outside any function.
+      callerId = fileNodes.get(record.file) ?? upsertFileNode(db, record.file, { language: record.language });
+      fileNodes.set(record.file, callerId);
     }
 
     // Skip self-edges.
