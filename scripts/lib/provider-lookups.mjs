@@ -121,7 +121,8 @@ function findIndexedCallers(db, request) {
     callers: compiled.map((e) => ({ from: nodeEntry(view, view.node(e.from_id)), to, type: e.relation,
       provenance: e.provenance, resolution: resolutionOf(e), confidence: null, line: lineOf(e) })),
     // One link per calling function, most of them resting on a matching name; provider-callers.mjs takes out the confirmed ones.
-    links: firstPerCaller(edges).map((e) => ({ fromId: e.from_id, name: e.__label, path: e.__written, line: lineOf(e), imports: importers.has(e.__written) })),
+    links: firstPerCaller(edges).map((e) => ({ fromId: e.from_id, name: e.__label, path: e.__written, line: lineOf(e), imports: importers.has(e.__written),
+      anchor: nodeEntry(view, view.node(e.from_id)).anchor })),
     withheld: { outsideRepository: { targets: withheldTargets, callers: withheldCallers } },
     locationKind: 'caller_declaration', searchedRelations: [...EXECUTION_FAMILY], unsearchedRelations: [...unsearched],
   } };
