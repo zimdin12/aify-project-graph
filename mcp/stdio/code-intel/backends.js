@@ -17,7 +17,7 @@ import { LSP_LANGUAGE_BY_EXTENSION } from '../language-registry.js';
 import { buildClangdSpawn, clangdSetup, clangdVersion, resolveClangd } from './resolve-clangd.js';
 import { prepareCompileDb } from './compile-db.js';
 import { nodeLspSpawn } from './node-bin.js';
-import { fingerprint, sourceFiles, stateOf } from './source-files.js';
+import { fingerprint, sourceFiles, stateOf, statesOf } from './source-files.js';
 
 const CPP_COLD_TIMEOUT_MS = 45000;
 const NODE_LSP_COLD_TIMEOUT_MS = 30000;
@@ -26,14 +26,26 @@ function cppDatabase(projectRoot) {
   try { return prepareCompileDb({ projectRoot }); } catch { return null; }
 }
 
-/** An edit counts as another setup: clangd reads a file again only at its start, or while the file is open, and ignores a notice. */
-function cppSetupOf(projectRoot, compileDb = cppDatabase(projectRoot)) {
-  return { setup: `${clangdSetup({ compileDb })} ${fingerprint(sourceFiles(projectRoot, 'cpp'))}` };
+/**
+ * An edit counts as another setup: clangd reads a file again only at its start, or while the file is open, and ignores a
+ * notice. `named` are the names in the includes, and `hidden` the files with such a name in an ignored folder, such as a
+ * header that a build generates.
+ */
+function cppSetupOf(projectRoot, { named, hidden = [] } = {}) {
+  return { setup: cppSetup(cppDatabase(projectRoot), new Map([...sourceFiles(projectRoot, 'cpp', named), ...statesOf(hidden)])) };
 }
+
+const cppSetup = (compileDb, files) => `${clangdSetup({ compileDb })} ${fingerprint(files)}`;
 
 function cppSpawnFor(projectRoot) {
   const compileDb = cppDatabase(projectRoot);
-  return { ...cppSetupOf(projectRoot, compileDb), ...buildClangdSpawn({ projectRoot, compileDb }) };
+  const before = sourceFiles(projectRoot, 'cpp');
+  const start = buildClangdSpawn({ projectRoot, compileDb });
+  const { states = before, named = new Set() } = start.folder ?? {};
+  const open = sourceFiles(projectRoot, 'cpp', named);
+  const hidden = [...states.keys()].filter((file) => named.has(path.basename(file).toLowerCase()) && !open.has(file));
+  // With their states from before the start: an edit since then makes the next question start again.
+  return { ...start, named, hidden, setup: cppSetup(compileDb, new Map([...open.keys(), ...hidden].map((file) => [file, states.get(file) ?? null]))) };
 }
 
 function tsSpawnFor(projectRoot) {

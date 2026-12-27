@@ -111,7 +111,7 @@ export async function getLiveSession({ language, projectRoot, spawn } = {}) {
   const lang = normalizeLanguage(language);
   const key = keyFor(lang, projectRoot);
   const existing = SESSIONS.get(key);
-  const now = existing && !existing.client.dead && existing.setup !== undefined ? getBackend(lang).setupOf(projectRoot) : {};
+  const now = existing && !existing.client.dead && existing.setup !== undefined ? getBackend(lang).setupOf(projectRoot, existing) : {};
   // A crashed/exited client must never be handed back — evict and re-spawn.
   if (existing && !existing.client.dead && fits(existing, now)) {
     use(existing);
@@ -149,7 +149,7 @@ export async function getLiveSession({ language, projectRoot, spawn } = {}) {
     // remember the cause until a later ready+exhaustive result clears it.
     // Subsequent technically-clean results in the degraded window carry a
     // warning so an agent doesn't bump confidence prematurely.
-    const session = { language: lang, projectRoot, setup: spawnCfg.setup, files: spawnCfg.files, client, calls: 0, openedUris: new Set(), warmedOnce: false, referencesStickyDegraded: null };
+    const session = { language: lang, projectRoot, setup: spawnCfg.setup, files: spawnCfg.files, named: spawnCfg.named, hidden: spawnCfg.hidden, client, calls: 0, openedUris: new Set(), warmedOnce: false, referencesStickyDegraded: null };
     try {
       await client.start();
     } catch (err) {

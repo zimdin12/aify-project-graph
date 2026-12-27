@@ -205,7 +205,7 @@ describe('buildClangdSpawn — WSL transport arg construction (mocked detect)', 
   it('default (no opt-in) keeps the Windows transport EXACTLY as-is', () => {
     const normalizedDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apg-wsl-default-'));
     const { command, args, pathMode, folder } = buildClangdSpawn({
-      env: {},
+      projectRoot: normalizedDir, env: {},
       detect: wslOk,
       compileDb: { found: true, foreignToolchain: true, normalizedDir, normalizedText: '[]', sourceDir: 'C:/r/build-linux' }
     });

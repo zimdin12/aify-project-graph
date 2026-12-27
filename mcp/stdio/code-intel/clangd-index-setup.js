@@ -16,8 +16,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import { changedBetween } from './source-files.js';
-import { includeName, leadOf, reachOf } from './include-reach.js';
+import { allFiles, changedBetween, sourceFiles, stateOf } from './source-files.js';
+import { includeName, readIncludes, reachOf, textOf as joinedText } from './include-reach.js';
+import { fileOfPart, PARTS, partsOf, recordedIncludes } from './index-parts.js';
 
 const DATABASE = 'compile_commands.json';
 const COMMANDS = 'commands.json';
@@ -27,9 +28,6 @@ const IN_USE = 'in-use.lock';
 const PREFIX = 'clangd-';
 /** Changes with what a folder must hold. Older versions share a folder between sessions and do not know what changed. */
 const LAYOUT = 2;
-/** Where clangd keeps the parts, and the name of one: the name of its file and a hash of the path. */
-const PARTS = path.join('.cache', 'clangd', 'index');
-const PART = /^(.+)\.[0-9A-F]+\.idx$/iu;
 /** A start holds the lock for some file reads and writes. One that waits longer than this fails and says so. */
 const LOCK_WAIT_MS = 20_000;
 /** What a compiler reads from the environment to find headers (paths), and extra options (as they are). */
@@ -45,17 +43,20 @@ export function setupOf({ database, command, queryDriver = null, env = process.e
 }
 
 /**
- * Take a folder to start clangd with for this database (its text) and these source files (path to state, looked at before
- * the start). `servedBy` takes the id of the process that writes into it, and `release` gives the folder back when that has ended.
+ * Take a folder to start clangd with for this database (its text) and the files of the project as they are now. `states` are
+ * those of the files that count, and `named` the names in their includes. `servedBy` takes the id of the process that writes
+ * into the folder, and `release` gives it back when that has ended.
  */
-export function claimFolder({ codeIntelDir, database, files = new Map(), ...start }) {
+export function claimFolder({ projectRoot, codeIntelDir, database, ...start }) {
   const { environment, commands } = setupOf({ database, ...start });
   return underLock(codeIntelDir, () => {
     const known = setupDirs(codeIntelDir).filter((dir) => path.basename(dir).startsWith(`${PREFIX}${environment}-`) && agrees(commands, builtWith(dir))).sort(latestFirst);
     const { dir, lock } = firstFree(known) ?? newFolder(codeIntelDir, environment, known[0]);
-    try { bringUpToDate(dir, { files, database, commands }); } catch (error) { lock.close(); throw error; }
+    let looked;
+    try { looked = bringUpToDate(dir, { projectRoot, database, commands, env: start.env ?? process.env }); } catch (error) { lock.close(); throw error; }
     return {
       dir,
+      ...looked,
       servedBy: (pid) => fs.writeFileSync(path.join(dir, PROCESS), String(pid)),
       release: () => { if (lock.open) { fs.rmSync(path.join(dir, PROCESS), { force: true }); lock.close(); } },
     };
@@ -63,49 +64,86 @@ export function claimFolder({ codeIntelDir, database, files = new Map(), ...star
 }
 
 /** Make the index in a folder one that holds for these files, and write down what it is built with. */
-function bringUpToDate(dir, { files, database, commands }) {
+function bringUpToDate(dir, { projectRoot, database, commands, env }) {
   const before = mapIn(path.join(dir, FILES));
-  const now = new Map([...files].map(([file, state]) => [file, before?.get(file)?.state === state ? before.get(file) : { state, lead: hash(leadOf(file)) }]));
+  const entries = JSON.parse(database).map(({ file, directory, command, arguments: list }) => ({ file, directory, words: withResponseFiles(list ?? wordsOf(command ?? ''), directory) }));
+  const options = optionsIn(entries, env);
+  const { own, now, named } = lookAt(projectRoot, { entries, options, env, before });
   const parts = partsOf(dir);
-  const reached = parts.length === 0 ? new Set() : before && reachedSince(before, now, { database, commands, sources: [...builtWith(dir)?.keys() ?? []] });
-  for (const part of parts) if (reached === null || reached.has(PART.exec(part)[1].toLowerCase())) fs.rmSync(path.join(dir, PARTS, part), { force: true });
-  // Files that left the database stay in the list: parts of the index still come from their old commands.
-  writeIfOther(path.join(dir, COMMANDS), JSON.stringify([...new Map([...builtWith(dir) ?? [], ...commands])]));
+  const reached = parts.length === 0 ? new Set() : before && reachedSince({ before, now, own, entries, options, left: leftSince(dir, commands), recorded: () => recordedIncludes(dir) });
+  for (const part of parts) if (reached === null || reached.has(fileOfPart(part))) fs.rmSync(path.join(dir, PARTS, part), { force: true });
+  writeIfOther(path.join(dir, COMMANDS), JSON.stringify([...commands]));
   writeIfOther(path.join(dir, DATABASE), database);
   // Last, so that a start that ends halfway leaves the changes to the next one. Its time is that of the last start.
   fs.writeFileSync(path.join(dir, FILES), JSON.stringify([...now]));
+  return { states: statesOf(now), named };
 }
 
-/** The names of the files that a change between two looks can reach. `sources` are all that the index was
- *  ever built from. One that has no command any more counts as reached, because nobody knows what that command included. */
-function reachedSince(before, now, { database, commands, sources }) {
-  const changed = changedBetween(statesOf(before), statesOf(now));
-  if (changed.length === 0) return new Set();
-  const entries = JSON.parse(database).map(({ file, directory, command, arguments: list }) => ({ file, directory, words: withResponseFiles(list ?? wordsOf(command ?? ''), directory) }));
-  const reached = reachOf(changed, {
-    led: changed.filter((file) => before.get(file)?.lead !== now.get(file)?.lead),
-    files: [...now.keys()],
-    compiled: [...sources, ...entries.map(({ file }) => file)],
-    forced: entries.flatMap(forcedIncludes),
-    defined: (macro) => entries.some(({ words }) => words.some((word) => word.includes(macro))),
+/**
+ * What the files say now, and the names in them. They are the project's own, and every other that one of them or a command
+ * names, whatever its ending is, also in an ignored folder that some path leads to. A build can leave tens of thousands of
+ * files that nothing names, and those are not read. What is known of an unchanged file is not read again.
+ */
+function lookAt(projectRoot, { entries, options, env, before }) {
+  const now = new Map();
+  const add = (file, state) => now.set(file, before?.get(file)?.state === state ? before.get(file) : seen(file, state));
+  const own = sourceFiles(projectRoot, 'cpp');
+  for (const [file, state] of own) add(file, state);
+  const paths = [...options, ...entries.flatMap(({ file, directory }) => [file, directory]), ...PATH_VARIABLES.map((name) => env[name] ?? ''), ...[...now.values()].flatMap(({ folders }) => folders)];
+  const isNamed = namesFolder([...new Set(paths)].join('\n').replaceAll('\\', '/').toLowerCase());
+  const byName = new Map();
+  for (const file of allFiles(projectRoot, isNamed)) {
+    const name = includeName(file);
+    if (own.has(file)) continue;
+    if (byName.has(name)) byName.get(name).push(file); else byName.set(name, [file]);
+  }
+  const named = new Set(entries.map(({ file }) => includeName(file)));
+  for (const { names } of now.values()) for (const name of names) named.add(name);
+  for (const name of named) {
+    for (const file of byName.get(name) ?? []) { add(file, stateOf(file)); for (const next of now.get(file).names) named.add(next); }
+  }
+  return { own: [...own.keys()], now, named };
+}
+
+/** Whether a text has a folder in it, and not only the start of a longer name. */
+const namesFolder = (text) => (folder) => {
+  for (let at = text.indexOf(folder); at >= 0; at = text.indexOf(folder, at + 1)) if (!/[\w.+-]/u.test(text[at + folder.length] ?? '')) return true;
+  return false;
+};
+
+const seen = (file, state) => { const says = readIncludes(file); return { ...says, state, lead: hash(says.lead) }; };
+/** The sources that have no command any more. What only they compiled is in the index still. */
+const leftSince = (dir, commands) => [...builtWith(dir)?.keys() ?? []].filter((file) => !commands.has(file));
+
+/** The names of the files that a change since the last start can reach, or null when that is unknown. */
+function reachedSince({ before, now, own, entries, options, left, recorded }) {
+  const edited = changedBetween(statesOf(before), statesOf(now));
+  if (edited.length === 0 && left.length === 0) return new Set();
+  return reachOf([...edited, ...left], {
+    led: [...edited.filter((file) => before.has(file) && before.get(file).lead !== now.get(file)?.lead), ...left],
+    files: now,
+    // In a file from elsewhere, clangd's record tells what such an include took.
+    texts: () => own.map(joinedText),
+    past: edited.filter((file) => before.has(file)).map((file) => [file, before.get(file).names]),
+    recorded: recorded(),
+    compiled: [...entries.map(({ file }) => file), ...left],
+    options,
   });
-  return new Set([...reached, ...sources.filter((file) => !commands.has(file)).map(includeName)]);
 }
 
 const statesOf = (files) => new Map([...files].map(([file, { state }]) => [file, state]));
 const withResponseFiles = (words, directory) => [...words, ...responseFiles(words, directory).flatMap((text) => wordsOf(text ?? ''))];
 
-/** The pairs of a source file and a file that its command includes before the first line, as CMake does with a precompiled header. */
-function forcedIncludes({ file, directory, words: all }) {
-  const words = all.filter((word) => word !== '-Xclang');
-  return words.flatMap((word, at) => {
-    const [, joined] = /^(?:[-/]FI|--include=)(.+)$/u.exec(word) ?? [];
-    const header = joined ?? (/^(?:[-/]FI|--?include|-imacros)$/u.test(word) ? words[at + 1] : undefined);
-    return header ? [[file, path.resolve(directory, header)]] : [];
-  });
+/** Every word of a command that does not name its own source, and what the .clangd files, the user's config and the environment add. */
+function optionsIn(entries, env) {
+  const configs = new Map();
+  const everywhere = [textOf(userConfig(env)), ...OPTION_VARIABLES.map((name) => env[name])].filter(Boolean);
+  return [...new Set([...everywhere, ...entries.flatMap(({ file, directory, words }) => {
+    const own = path.basename(file).toLowerCase();
+    return [...words.filter((word) => !word.toLowerCase().includes(own)), ...configsAbove(path.dirname(samePath(path.resolve(directory, file))), configs).map(([, text]) => text)];
+  })])];
 }
 
-const partsOf = (dir) => { try { return fs.readdirSync(path.join(dir, PARTS)).filter((name) => PART.test(name)); } catch { return []; } };
 const startedAt = (dir) => { try { return fs.statSync(path.join(dir, FILES)).mtimeMs; } catch { return 0; } };
 const latestFirst = (a, b) => startedAt(b) - startedAt(a);
 
@@ -231,14 +269,14 @@ function copy(from, to) {
   try { fs.copyFileSync(from, to); } catch (error) { if (!['ENOENT', 'EBUSY', 'EPERM', 'EACCES'].includes(error.code)) throw error; }
 }
 
-/** Every command a folder's index was ever built with, or null when that is unknown. */
+/** The commands a folder's index is built with, or null when that is unknown. */
 const builtWith = (dir) => mapIn(path.join(dir, COMMANDS));
 
 function mapIn(file) {
   try { return new Map(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch { return null; }
 }
 
-/** Whether an index built with `built` holds for `commands`: each file that was ever indexed still has its command. */
+/** Whether an index built with `built` holds for `commands`: no source of it has another command now. */
 const agrees = (commands, built) => built !== null
   && [...commands].every(([file, now]) => !built.has(file) || built.get(file).join() === now.join());
 

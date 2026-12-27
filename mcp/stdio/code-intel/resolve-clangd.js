@@ -13,7 +13,6 @@ import { spawnSync } from 'node:child_process';
 import { withHidden } from '../util/exec.js';
 import { hostToWsl } from './compile-db.js';
 import { claimFolder, setupOf } from './clangd-index-setup.js';
-import { allSourceFiles } from './source-files.js';
 import { clangdChildEnv } from './msvc-env.js';
 
 const WIN_LLVM_CLANGD = 'C:/Program Files/LLVM/bin/clangd.exe';
@@ -256,17 +255,16 @@ export function clangdSetup({ compileDb, env = process.env, detect = detectWslCl
  * Overridable: tests inject their own `spawn` and bypass this entirely.
  *
  * @param {object} opts
- * @param {string} [opts.projectRoot]
+ * @param {string} opts.projectRoot
  * @param {object} [opts.compileDb] result of prepareCompileDb
  * @param {NodeJS.ProcessEnv} [opts.env]
  * @param {(o?:object)=>{available:boolean,version:string|null,bin:string}} [opts.detect]
- * @param {Map<string, string|null>} [opts.files] the source files as they are now; by default a look at the project
  * @returns {{ command: string, args: string[], pathMode?: 'wsl', wsl?: object, folder?: object }} `folder` is held until its `release`
  */
-export function buildClangdSpawn({ projectRoot, compileDb, env = process.env, detect = detectWslClangd, files } = {}) {
+export function buildClangdSpawn({ projectRoot, compileDb, env = process.env, detect = detectWslClangd } = {}) {
   const { index, ...start } = planStart({ compileDb, env, detect });
   if (!index) return start;
-  const folder = claimFolder({ ...index, files: files ?? (projectRoot ? allSourceFiles(projectRoot, 'cpp') : new Map()) });
+  const folder = claimFolder({ ...index, projectRoot });
   return { ...start, args: [...start.args, `--compile-commands-dir=${folder.dir}`], folder };
 }
 
