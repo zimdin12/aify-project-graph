@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { prepareCompileDb } from '../../../mcp/stdio/code-intel/compile-db.js';
 import { buildClangdSpawn } from '../../../mcp/stdio/code-intel/resolve-clangd.js';
 
 let dir;
@@ -15,10 +17,11 @@ const TWO = [entry('a.cpp'), entry('b.cpp')];
 const A = ['/msvc/include', '/sdk/include'].join(path.delimiter);
 /** The folder clangd is started with for one question, as the live verbs and a collection start it. */
 const start = (entries = TWO, env = { INCLUDE: A }) => {
-  const normalizedPath = path.join(codeIntelDir(), 'compile_commands.json');
   fs.mkdirSync(codeIntelDir(), { recursive: true });
-  fs.writeFileSync(normalizedPath, JSON.stringify(entries));
-  const { args } = buildClangdSpawn({ compileDb: { found: true, normalizedDir: codeIntelDir(), normalizedPath }, env, detect: () => ({ available: false }) });
+  return folderOf({ found: true, normalizedDir: codeIntelDir(), normalizedText: JSON.stringify(entries) }, env);
+};
+const folderOf = (compileDb, env = { INCLUDE: A }) => {
+  const { args } = buildClangdSpawn({ compileDb, env, detect: () => ({ available: false }) });
   return args.find((arg) => arg.startsWith('--compile-commands-dir=')).slice('--compile-commands-dir='.length);
 };
 const database = (folder) => JSON.parse(fs.readFileSync(path.join(folder, 'compile_commands.json'), 'utf8'));
@@ -48,6 +51,7 @@ describe('the folder clangd keeps its index in', () => {
     ['another clangd', () => { fs.writeFileSync(clangd, 'a newer one'); return start(); }],
     ['other flags for one file', () => start([entry('a.cpp', '-DENABLE=1'), entry('b.cpp')])],
     ['two files that swap their flags', () => start([entry('a.cpp', '-DENABLE=1'), entry('b.cpp', '-DENABLE=0')]), () => start([entry('a.cpp', '-DENABLE=0'), entry('b.cpp', '-DENABLE=1')])],
+    ['the two commands of one file in another order', () => start([entry('a.cpp', '-DENABLE=1'), entry('a.cpp')]), () => start([entry('a.cpp'), entry('a.cpp', '-DENABLE=1')])],
     ['another working directory', () => start(TWO.map((e) => ({ ...e, directory: '/r/other' })))],
   ])('is another one with %s, and the first is still there afterwards', (name, change, before = start) => {
     const first = before();
@@ -56,6 +60,13 @@ describe('the folder clangd keeps its index in', () => {
     if (name === 'another clangd') fs.writeFileSync(clangd, 'one');
     else expect(before(), 'going back finds the index again').toBe(first);
     expect(fs.existsSync(path.join(first, 'index'))).toBe(true);
+  });
+
+  it('gets the database this process prepared, also when another process has written the shared file since', () => {
+    fs.writeFileSync(path.join(dir, 'compile_commands.json'), JSON.stringify([{ directory: dir, file: path.join(dir, 'a.cpp'), command: 'clang++ -DMINE -c a.cpp' }]));
+    const mine = prepareCompileDb({ projectRoot: dir });
+    fs.writeFileSync(mine.normalizedPath, JSON.stringify([{ directory: dir, file: path.join(dir, 'a.cpp'), command: 'clang++ -DTHEIRS -c a.cpp' }]));
+    expect(JSON.stringify(database(folderOf(mine)))).toContain('-DMINE');
   });
 
   it('is kept when a file is added or removed, and gets the present database', () => {
@@ -79,17 +90,25 @@ describe('the folder clangd keeps its index in', () => {
     if (process.platform === 'win32') expect(start(TWO, { INCLUDE: '\\MSVC\\include\\;/sdk/include' })).toBe(first);
   });
 
-  it('goes when nobody started with it for a month, and so does the index of older versions', () => {
-    const [old, recent] = [start(TWO, { INCLUDE: '/old' }), start(TWO, { INCLUDE: '/recent' })];
+  it('goes after a month when its processes are gone, and never while one lives', () => {
+    const [gone, alive, recent, elsewhere] = ['/gone', '/alive', '/recent', '/elsewhere'].map((INCLUDE) => start(TWO, { INCLUDE }));
+    const users = (folder) => path.join(folder, 'users');
+    const [me] = fs.readdirSync(users(alive));
+    const past = me.replace(/\d+$/u, String(spawnSync(process.execPath, ['-e', '']).pid));
+    for (const folder of [gone, recent]) fs.renameSync(path.join(users(folder), me), path.join(users(folder), past));
+    fs.renameSync(path.join(users(elsewhere), me), path.join(users(elsewhere), 'linux-another-machine-1'));
+    for (const folder of [gone, alive, elsewhere]) daysAgo(path.join(folder, 'last-start.txt'), 31);
+    daysAgo(path.join(recent, 'last-start.txt'), 29);
+    start();
+    expect(fs.readdirSync(users(recent)), 'the registration of a process that is gone').toEqual([]);
+    expect([gone, alive, recent, elsewhere].map((d) => fs.existsSync(d))).toEqual([false, true, true, true]);
+  });
+
+  it('leaves the index of older versions alone: nothing says who still uses it', () => {
     const shared = path.join(codeIntelDir(), '.cache', 'clangd', 'index');
     fs.mkdirSync(shared, { recursive: true });
-    daysAgo(path.join(old, 'last-start.txt'), 31);
-    daysAgo(path.join(recent, 'last-start.txt'), 29);
-    daysAgo(shared, 29);
+    daysAgo(shared, 400);
     start();
-    expect([old, recent, shared].map((d) => fs.existsSync(d))).toEqual([false, true, true]);
-    daysAgo(shared, 31);
-    start();
-    expect(fs.existsSync(shared)).toBe(false);
+    expect(fs.existsSync(shared)).toBe(true);
   });
 });

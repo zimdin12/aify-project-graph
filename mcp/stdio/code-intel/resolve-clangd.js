@@ -286,8 +286,8 @@ export function buildClangdSpawn({ compileDb, env = process.env, detect = detect
   // The headers were never missing. On this machine <cstddef> and <chrono> sit in
   // VC/Tools/MSVC/14.43.34604/include the whole time — clangd was simply never told where.
   const { env: childEnv, msvc } = clangdChildEnv({ base: env });
-  if (compileDb?.found && compileDb.normalizedPath) {
-    args.push(`--compile-commands-dir=${databaseDirOfSetup({ codeIntelDir: compileDb.normalizedDir, databasePath: compileDb.normalizedPath, command, queryDriver, env: childEnv })}`);
+  if (compileDb?.found && compileDb.normalizedText) {
+    args.push(`--compile-commands-dir=${databaseDirOfSetup({ codeIntelDir: compileDb.normalizedDir, database: compileDb.normalizedText, command, queryDriver, env: childEnv })}`);
   }
   return { command, args, env: childEnv, msvc };
 }

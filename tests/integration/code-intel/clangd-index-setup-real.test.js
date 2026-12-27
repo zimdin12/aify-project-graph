@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { pathToFileURL } from 'node:url';
+import { databaseDirOfSetup } from '../../../mcp/stdio/code-intel/clangd-index-setup.js';
 import { clangdAvailable } from './clangd-gate.js';
 
 const APG = path.join(import.meta.dirname, '..', '..', '..', 'bin', 'apg.js');
@@ -65,4 +67,32 @@ describe.skipIf(!clangdAvailable)('two setups on one project (real clangd)', () 
     await withHeader.stop();
     expect(await worker({ CPATH: path.join(dir, 'headers') }).callers(), 'from the stored index').toEqual(['guarded.cpp', 'plain.cpp']);
   }, 120_000);
+});
+
+describe('the folder of a setup', () => {
+  it('is chosen by one process at a time: many that add one file with different flags never share a folder', async () => {
+    const codeIntelDir = path.join(dir, 'code-intel');
+    const entries = [{ directory: '/r', file: '/r/a.cpp', command: 'clang++ -c a.cpp' }];
+    fs.mkdirSync(codeIntelDir);
+    databaseDirOfSetup({ codeIntelDir, database: JSON.stringify(entries), command: 'clangd', env: {} });
+    const url = (file) => pathToFileURL(path.join(import.meta.dirname, '..', '..', '..', 'mcp', 'stdio', 'code-intel', file)).href;
+    const go = path.join(dir, 'go');
+    const code = `import fs from 'node:fs'; import { databaseDirOfSetup } from ${JSON.stringify(url('clangd-index-setup.js'))};
+      const [, , flag, codeIntelDir, entries, go] = process.argv;
+      const database = JSON.stringify([...JSON.parse(entries), { directory: '/r', file: '/r/new.cpp', command: 'clang++ -DENABLE=' + flag }]);
+      console.log('ready'); while (!fs.existsSync(go)); const folder = databaseDirOfSetup({ codeIntelDir, database, command: 'clangd', env: {} }); console.log(flag + ' ' + folder);`;
+    const script = path.join(dir, 'starter.mjs');
+    fs.writeFileSync(script, code);
+    const starters = Array.from({ length: 6 }, (_, i) => {
+      const child = spawn(process.execPath, [script, String(i % 2), codeIntelDir, JSON.stringify(entries), go], { windowsHide: true });
+      let out = ''; child.stdout.on('data', (c) => { out += c; });
+      return { ready: () => out.includes('ready'), done: new Promise((r) => { child.on('close', () => r(out.trim().split('\n').at(-1).trim())); }) };
+    });
+    while (!starters.every((s) => s.ready())) await new Promise((r) => { setTimeout(r, 20); });
+    fs.writeFileSync(go, '');
+    const chosen = (await Promise.all(starters.map((s) => s.done))).map((line) => [line[0], line.slice(2)]);
+    const of = (flag) => new Set(chosen.filter(([f]) => f === flag).map(([, folder]) => folder));
+    expect([of('0').size, of('1').size], 'the same flags, the same folder').toEqual([1, 1]);
+    expect([...of('0')][0]).not.toBe([...of('1')][0]);
+  }, 60_000);
 });
