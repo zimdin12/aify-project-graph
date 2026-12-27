@@ -27,7 +27,15 @@ export function getLatestCollection(db, opts = {}) {
     ? `SELECT * FROM code_intel_collections WHERE language=$lang ORDER BY collected_at DESC LIMIT 1`
     : `SELECT * FROM code_intel_collections ORDER BY collected_at DESC LIMIT 1`;
   const row = lang ? db.get(sql, { lang }) : db.get(sql);
-  if (!row) return null;
+  return row ? collectionOf(row) : null;
+}
+
+/** Every stored collection, oldest first. */
+export function listCollections(db) {
+  return db.all('SELECT * FROM code_intel_collections ORDER BY collected_at').map(collectionOf);
+}
+
+function collectionOf(row) {
   let operations = {};
   try { operations = JSON.parse(row.operations_json || '{}'); } catch { /* ignore */ }
   // FIX A/B — readiness + reference-outcome signals. Prefer the dedicated

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { salvageableFiles } from '../../../mcp/stdio/freshness/orchestrator.js';
+import { salvageableFiles } from '../../../mcp/stdio/freshness/verified-links.js';
 
 // ⚠ THE FIXTURE HELPERS THAT WERE HERE ARE DELETED, NOT COMMENTED OUT.
 //

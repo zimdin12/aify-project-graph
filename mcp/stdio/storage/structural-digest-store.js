@@ -7,8 +7,7 @@
 // "no such table" instead of "no digest yet" — different facts, and only one is recoverable.
 //
 // ⛔ THE ROWS ARE THE ONLY HISTORY THIS DATABASE KEEPS. Every other structural table is
-// replace-on-write: `structural_fingerprints` is keyed by file_path and re-extracting REPLACES the
-// row, `graph_generation` is CHECK (id = 1). That is why "how did the shape change" was unanswerable
+// replace-on-write, and `graph_generation` is CHECK (id = 1). That is why "how did the shape change" was unanswerable
 // before this existed.
 
 // Keyed by commit — and ⛔ "A COMMIT NAMES ONE GRAPH STATE" IS FALSE HERE, which is why the

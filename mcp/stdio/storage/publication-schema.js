@@ -64,15 +64,6 @@ const UNRESOLVED_REFS_TABLE_SQL = `
   CREATE INDEX IF NOT EXISTS unresolved_refs_refused_idx ON unresolved_refs(refused_reason);
 `;
 
-// One row per file. Unlike the refs table this one IS keyed, because a file has exactly one
-// structural shape and re-extracting it replaces that shape rather than appending to it.
-const STRUCTURAL_FINGERPRINTS_TABLE_SQL = `
-  CREATE TABLE IF NOT EXISTS structural_fingerprints (
-    file_path TEXT PRIMARY KEY,
-    fingerprint TEXT NOT NULL
-  );
-`;
-
 // ⭐ ONE ROW, AND IT IS THE ONLY THING THE MANIFEST HAS TO AGREE WITH.
 //
 // Incremented inside the rebuild transaction, so it moves with the graph or not at all. The manifest
@@ -132,7 +123,8 @@ function ensureGenerationAggregateColumns(db) {
 export function ensurePublicationTables(db) {
   // Accepts both a raw better-sqlite3 Database and the wrapped db from db.js — both expose .exec.
   db.exec(UNRESOLVED_REFS_TABLE_SQL);
-  db.exec(STRUCTURAL_FINGERPRINTS_TABLE_SQL);
+  // An older version decided by this table which edited files a refresh could skip.
+  db.exec('DROP TABLE IF EXISTS structural_fingerprints');
   db.exec(GRAPH_GENERATION_TABLE_SQL);
   // Registered here rather than created by its own writer: a table that only exists on
   // machines which happened to write one gives every other reader "no such table"
