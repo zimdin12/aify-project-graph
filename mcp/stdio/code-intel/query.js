@@ -41,7 +41,8 @@ function collectionOf(row) {
   // FIX A/B — readiness + reference-outcome signals. Prefer the dedicated
   // columns; fall back to operations._session (graphs that predate the
   // columns but were written by the new importer). NULL/undefined → unknown.
-  const sess = operations._session || {};
+  const { uncommitted = null, ...sess } = operations._session || {};
+  if (operations._session) operations._session = sess;
   const colReady = row.index_ready;
   const indexReady = colReady == null
     ? (sess.indexReady == null ? null : !!sess.indexReady)
@@ -57,6 +58,8 @@ function collectionOf(row) {
     freshnessValue: row.freshness_value,
     compileDbHash: row.compile_db_hash,
     indexedCommit: row.indexed_commit,
+    // The files that differed from that commit, each with what it held. Null when the collection did not record them.
+    uncommitted,
     // ⛔ SCOPE. Column first, `operations._session` as the fallback for graphs written by the new
     // importer before the columns existed — the same pattern as indexReady above. NULL stays NULL:
     // a collection that did not record its coverage has UNKNOWN coverage, and unknown must not be

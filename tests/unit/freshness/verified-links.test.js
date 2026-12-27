@@ -1,5 +1,5 @@
-// The links a language server confirmed must outlive a commit to another file. Before, one ordinary commit could remove
-// every one of them, and each answer about callers fell back to matching names until somebody collected again.
+// A link a language server confirmed stays only while nothing it could depend on changed. A call reaches its target through
+// other files, so "both ends are unchanged" once certified a call against a definition it no longer meant.
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -29,22 +29,49 @@ beforeEach(async () => {
   commit();
   await ensureFresh({ repoRoot: repo });
   const collection = JSON.parse(readFileSync(COLLECTION, 'utf8'));
-  collection.session = { ...collection.session, indexedCommit: git('rev-parse', 'HEAD') };
+  collection.session = { ...collection.session, indexedCommit: git('rev-parse', 'HEAD'), uncommitted: {} };
   writeFileSync(join(base, 'collection.json'), JSON.stringify(collection));
   withDb((db) => importCodeIntel(join(base, 'collection.json'), db));
   expect(confirmed(), 'precondition: the collection confirms a link').toBeGreaterThan(0);
 });
 afterEach(() => { try { rmSync(base, { recursive: true, force: true }); } catch { /* win lock */ } });
 
-it('★★★ stay after a commit to another file', async () => {
+const agreesWithForce = async () => { const refreshed = confirmed(); await ensureFresh({ repoRoot: repo, force: true }); expect(confirmed(), 'a forced build says the same').toBe(refreshed); return refreshed; };
+
+it.each([
+  ['a document', 'README.md', '# Text\n'], ['code of another language', 'tools/run.py', 'def run():\n    return 1\n'],
+])('★★★ stay after a commit of %s', async (_, path, text) => {
   const before = confirmed();
-  write('src/other.cpp', 'int other() { return 1; }\nint more() { return 2; }\n'); commit();
-  expect((await ensureFresh({ repoRoot: repo })).processedFiles).toEqual(['src/other.cpp']);
-  expect(confirmed()).toBe(before);
+  mkdirSync(join(repo, 'tools'), { recursive: true }); write(path, text); commit();
+  await ensureFresh({ repoRoot: repo });
+  expect(await agreesWithForce()).toBe(before);
 });
 
-it.each([['a commit', true], ['an edit that is not committed', false]])('★★★ go when the calling file changed by %s, because its lines may have moved', async (_, committed) => {
-  appendFileSync(join(repo, 'src/bar.cpp'), 'int added() { return 3; }\n'); if (committed) commit();
+it.each([
+  ['a file between the two ends, committed', 'src/other.cpp', true], ['the calling file, not committed', 'src/bar.cpp', false],
+  ['the configuration', '.clangd', true], ['what is ignored', '.aifyignore', true],
+])('★★★ go when %s changed, because the call may mean something else now', async (_, path, committed) => {
+  writeFileSync(join(repo, path), 'src/none\n', { flag: 'a' }); if (committed) commit();
   await ensureFresh({ repoRoot: repo });
+  expect(await agreesWithForce()).toBe(0);
+});
+
+it('★★★ come back when an edit is taken back', async () => {
+  const before = confirmed();
+  appendFileSync(join(repo, 'src/bar.cpp'), 'int added() { return 3; }\n');
+  await ensureFresh({ repoRoot: repo });
+  expect(confirmed()).toBe(0);
+  git('checkout', '-q', '--', 'src/bar.cpp');
+  await ensureFresh({ repoRoot: repo });
+  expect(await agreesWithForce()).toBe(before);
+});
+
+it.each(['src/bar.cpp', 'src/foo.cpp'])('★★★ never bring back %s when the graph leaves it out', async (path) => {
+  writeFileSync(join(repo, '.git', 'info', 'exclude'), `${path}\n`);
+  git('rm', '-q', '--cached', path); git('commit', '-qm', 'out');
+  const head = git('rev-parse', 'HEAD');
+  withDb((db) => db.run('UPDATE code_intel_collections SET indexed_commit = $head', { head }));
+  await ensureFresh({ repoRoot: repo, force: true });
+  expect(withDb((db) => db.all('SELECT type FROM nodes WHERE file_path = $path', { path }))).toEqual([]);
   expect(confirmed()).toBe(0);
 });

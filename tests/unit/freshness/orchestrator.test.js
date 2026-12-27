@@ -15,6 +15,7 @@ vi.mock('../../../mcp/stdio/freshness/git.js', () => ({
   getDirtyFileEntries,
   getDirtyFiles,
   getChangedFiles,
+  getChangedFilesSync: () => ['src/changed.cpp'],
 }));
 
 vi.mock('../../../mcp/stdio/freshness/lock.js', () => ({
@@ -660,7 +661,7 @@ describe('freshness orchestrator', () => {
     const { importCodeIntel } = await import('../../../mcp/stdio/ingest/code-intel/importer.js');
     const fixture = JSON.parse(await readFile(
       join(process.cwd(), 'tests/fixtures/code-intel/v02/cpp-basic-collection.json'), 'utf8'));
-    fixture.session = { ...(fixture.session || {}), indexedCommit: commitAtCollect };
+    fixture.session = { ...(fixture.session || {}), indexedCommit: commitAtCollect, uncommitted: {} };
     const tmp = join(repoRoot, 'coll.json');
     await writeFile(tmp, JSON.stringify(fixture));
     const dbPath = join(repoRoot, '.aify-graph', 'graph.sqlite');

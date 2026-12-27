@@ -22,8 +22,7 @@
 // against a stored freshness field appears in this file. It guards the place the decision is made; it
 // cannot see one added in a module this file calls.
 import { readdir, stat } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 // ⛔ existsSync is CASE-INSENSITIVE on Windows, so a case-only rename leaves the old spelling
 // reading as present and its nodes get rebuilt. path-exists.js has the measurement.
 import { existsWithExactCase } from './path-exists.js';
@@ -60,7 +59,8 @@ import { resolveRefs } from '../ingest/resolver.js';
 import { getGitCandidateFiles } from '../ingest/git-candidates.js';
 import { buildImportContext } from '../ingest/import-resolution.js';
 import { synthesizeVirtualOverrides } from '../ingest/frameworks/virtual_overrides.js';
-import { lostVerifiedLinks, restoreVerifiedLinks } from './verified-links.js';
+import { linksMustMove, lostVerifiedLinks, recordOfStanding, restoreVerifiedLinks, standingOfCollections } from './verified-links.js';
+import { contentKey } from '../code-intel/collected-from.js';
 import { detectCommunities } from '../analysis/communities.js';
 import { detectDocRefs } from '../analysis/doc-refs.js';
 import { detectDocLinks } from '../analysis/doc-links.js';
@@ -314,7 +314,9 @@ export async function ensureFresh({
       let trustSpineDropped = null;
       const waitsForCommit = fullRebuild ? new Set() : new Set(dirtyEntries
         .filter((entry) => shouldDeferUntrackedFreshness(db, entry.path, entry)).map((entry) => entry.path));
-      const matters = fullRebuild || await somethingToRead({ db, repoRoot, manifest, changed: initialChanged, waitsForCommit, ignoredDirs: effectiveIgnoredDirs });
+      const standing = standingOfCollections(db, { repoRoot, commit, dirtyEntries });
+      const linksMove = linksMustMove(standing, manifest.collectionsHold);
+      const matters = fullRebuild || linksMove || await somethingToRead({ db, repoRoot, manifest, changed: initialChanged, waitsForCommit, ignoredDirs: effectiveIgnoredDirs });
 
       // A restore can clear git status without moving HEAD. Keep this build's dirty inputs
       // for the next delta. A deleted source has no rows, so use the extractor and filesystem sweep's own path rules.
@@ -326,6 +328,7 @@ export async function ensureFresh({
         ...whatThisBuildReads(effectiveIgnoredDirs),
         dirtyFiles: indexedDirty,
         dirtyContents: Object.fromEntries(indexedDirty.map((path) => [path, contentKey(repoRoot, path)])),
+        collectionsHold: recordOfStanding(standing),
       };
 
       if (!matters) {
@@ -446,12 +449,8 @@ export async function ensureFresh({
       }
 
       // The links a language server confirmed went with the rest. A failure here leaves them to the next collection.
-      if (commit) {
-        try {
-          const newest = restoreVerifiedLinks(db, { repoRoot, commit, dirtyFiles });
-          if (fullRebuild && newest) trustSpineDropped = lostVerifiedLinks(newest, commit);
-        } catch { /* see above */ }
-      }
+      try { restoreVerifiedLinks(db, standing); } catch { /* see above */ }
+      if (fullRebuild || linksMove) trustSpineDropped = lostVerifiedLinks(standing, commit);
 
       // Post-indexing analysis (skip on very large graphs to avoid OOM)
       const nodeCount0 = countNodes(db);
@@ -746,14 +745,9 @@ async function filesEnterOrLeave({ db, repoRoot, ignoredDirs, waitsForCommit }) 
   return files.some((path) => hasLanguageConfig(path) && !held.has(path) && !waitsForCommit.has(path));
 }
 
-/** What a file holds right now, as one short value. The graph may already have been built from an edit that is not committed. */
-function contentKey(repoRoot, path) {
-  if (!existsWithExactCase(repoRoot, path)) return 'absent';
-  try { return createHash('sha256').update(readFileSync(join(repoRoot, path))).digest('hex'); } catch { return null; }
-}
-
 /** Whether anything that changed can change the graph. Nothing else decides that a refresh has nothing to do. */
 async function somethingToRead({ db, repoRoot, manifest, changed, waitsForCommit, ignoredDirs }) {
+  // The graph may already have been built from an edit that is not committed.
   const alreadyRead = (path) => {
     const read = manifest.dirtyContents?.[path];
     return Boolean(read) && read === contentKey(repoRoot, path);

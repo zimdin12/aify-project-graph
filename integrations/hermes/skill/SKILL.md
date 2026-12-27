@@ -93,7 +93,7 @@ Ask `graph_health()` once before you rely on answers. It gives trust, staleness,
 - **To refresh now:** `graph_index()`, or `fresh:true` on the one call that matters. You wait for both. `APG_AUTO_REINDEX=1` does it on every call; keep it for repos without hooks.
 - **`rebuild-incomplete`:** stop asking live verbs. Run `graph_index(force=true)`, or use briefs and source until it is done.
 - **A dirty working tree or a `DIRTY SEAMS` line on your target:** trust the source and the diff over the graph.
-- **After a full rebuild, collect again.** `graph_index(force=true)`, or an extractor upgrade, deletes the `[lsp✓]` links; they return by themselves only while the stored collection is of the current commit. On `trustSpineDropped` or "trust spine EMPTY", run `graph_collect_code_intel` before you rely on caller lists.
+- **After a change to the code, collect again.** The `[lsp✓]` links stay only while no file of their language and no configuration differs from what was collected; the first refresh after such a change removes them, and so does `graph_index(force=true)`. On `trustSpineDropped` or "trust spine EMPTY", run `graph_collect_code_intel` before you rely on caller lists.
 - **No graph yet:** the first read may build one. `graph_packet` never does; it answers "not indexed", and `graph_index` builds it.
 
 Links carry their origin as `prov=`. `EXTRACTED` comes from the syntax tree and `CODE_INTEL` from a language server. `INFERRED` is a guess by rule, and `AMBIGUOUS` had several possible targets: use those two to choose what to read, never as proof.
