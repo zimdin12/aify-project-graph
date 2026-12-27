@@ -315,3 +315,15 @@ describe('LspClient — JSON-RPC server-request / crash robustness', () => {
     expect(() => client._send({ jsonrpc: '2.0', method: 'noop' })).toThrow(/not connected/);
   });
 });
+
+describe('the readiness of a server with an index folder', () => {
+  it.each([
+    ['nothing was read since the last look', { unseen: () => false, holds: () => { throw new Error('not asked'); } }, 'fresh'],
+    ['the files it read since are the same', { unseen: () => true, holds: () => true }, 'fresh'],
+    ['★★★ one of those changed', { unseen: () => true, holds: () => false }, 'stale'],
+  ])('is right when %s', (_, inputs, expected) => {
+    const client = new LspClient({ command: 'none', folder: { inputs } });
+    Object.assign(client, { indexingState: 'ready', workspaceWarmCount: 1 });
+    expect(client.navigationFreshness()).toBe(expected);
+  });
+});

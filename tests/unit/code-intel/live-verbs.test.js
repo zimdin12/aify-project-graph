@@ -11,9 +11,9 @@ import {
   codeIntelSymbols,
   buildReferencesEvidence,
   buildDefinitionsEvidence,
-  splitDefinitionFromReferences,
-  openIfNeeded
+  splitDefinitionFromReferences
 } from '../../../mcp/stdio/query/verbs/code_intel_live.js';
+import { openIfNeeded } from '../../../mcp/stdio/code-intel/open-files.js';
 import { _resetSessions, shutdownAllSessions } from '../../../mcp/stdio/code-intel/live.js';
 import { LspClient } from '../../../mcp/stdio/code-intel/lsp-client.js';
 import { vi } from 'vitest';

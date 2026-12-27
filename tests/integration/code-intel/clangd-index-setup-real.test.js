@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
-import { databaseDirOfSetup } from '../../../mcp/stdio/code-intel/clangd-index-setup.js';
-import { getLiveSession, shutdownAllSessions } from '../../../mcp/stdio/code-intel/live.js';
+import { claimFolder } from '../../../mcp/stdio/code-intel/clangd-index-setup.js';
+import { getLiveSession, shutdownAllSessions, usingSessions } from '../../../mcp/stdio/code-intel/live.js';
 import { clangdAvailable } from './clangd-gate.js';
 
 const APG = path.join(import.meta.dirname, '..', '..', '..', 'bin', 'apg.js');
@@ -29,13 +29,14 @@ function worker(env = {}) {
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   const ended = new Promise((done) => { child.once('close', done); });
   const made = { stop: () => { child.stdin.end(); return ended; },
-    /** Ask until clangd says that it is ready, then return the files that call target(). */
-    callers: async () => {
+    callers: async () => [...new Set((await made.lines()).map((at) => at.split(':')[0]))],
+    /** Ask until clangd says that it is ready, then return the lines that call target(). */
+    lines: async () => {
       for (;;) {
         child.stdin.write(`${JSON.stringify({ id: '1', call: 'references', repoRoot, args: { file: 'target.h', line: 2, col: 5 } })}\n`);
         const { value, problem } = JSON.parse((await lines.next()).value);
         if (!value?.evidence) throw new Error(problem);
-        if (value.evidence.ready) return value.references.map((r) => r.path).filter((p) => p !== 'target.cpp').sort();
+        if (value.evidence.ready) return value.references.filter((r) => r.path !== 'target.cpp').map((r) => `${r.path}:${r.range.start.line}`).sort();
       }
     } };
   workers.push(made);
@@ -90,28 +91,230 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
     expect(await running.callers(), 'a .clangd file').toEqual(['guarded.cpp', 'plain.cpp']);
   }, 120_000);
 
-  it('★★★ goes on while its setup stays, and is not cut off when another one takes its place', async () => {
+  it('★★★ answers with an edit that changed nothing but one file', async () => {
+    listed(ALL);
+    const running = worker();
+    expect(await running.lines()).toEqual(['plain.cpp:2']);
+    fs.appendFileSync(path.join(repoRoot, 'plain.cpp'), 'int more() { return target(); }\n');
+    expect(await running.lines()).toEqual(['plain.cpp:2', 'plain.cpp:3']);
+    fs.writeFileSync(path.join(repoRoot, 'plain.cpp'), `// moved\n${FILES['plain.cpp']}`);
+    expect(await running.lines()).toEqual(['plain.cpp:3']);
+  }, 60_000);
+
+  // guard.cpp and body.inl keep their own text, so clangd takes their stored parts again: only the header or macro changed.
+  const GUARD = '#if ENABLE\nint guard() { return target(); }\n#endif\n';
+  const plainGuard = `#include "target.h"\n${GUARD}`;
+  /** List all files and guard.cpp, with these flags for guard.cpp. */
+  const withFlags = (flags) => fs.writeFileSync(path.join(repoRoot, 'compile_commands.json'), JSON.stringify([...ALL, 'guard.cpp']
+    .map((file) => ({ directory: repoRoot, file, command: `clang++ -std=c++17 ${file === 'guard.cpp' ? flags : ''} -c ${file}` }))));
+  it.each([
+    ['a header', { 'mode.h': '#define ENABLE 0\n', 'guard.cpp': `#include "target.h"\n#include "mode.h"\n${GUARD}` }, 'mode.h', 'guard.cpp'],
+    ['a file that a header includes', { 'mode.inl': '#define ENABLE 0\n', 'between.h': '#include "mode.inl"\n', 'guard.cpp': `#include "target.h"\n#include "between.h"\n${GUARD}` }, 'mode.inl', 'guard.cpp'],
+    ['the source file that includes the call', { 'body.inl': GUARD, 'guard.cpp': '#include "target.h"\n#define ENABLE 0\n#include "body.inl"\n' }, 'guard.cpp', 'body.inl'],
+  ])('★★★ answers with a call that an edit of %s switched on, and off again, also after new starts', async (_, files, edited, caller) => {
+    const write = (name, text) => fs.writeFileSync(path.join(repoRoot, name), text);
+    for (const [name, text] of Object.entries(files)) write(name, text);
+    listed([...ALL, 'guard.cpp']);
+    const running = worker();
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    write(edited, files[edited].replace('ENABLE 0', 'ENABLE 1 // on'));
+    expect(await running.callers(), 'the running one').toEqual([caller, 'plain.cpp'].sort());
+    await running.stop();
+    const next = worker();
+    expect(await next.callers(), 'the next one').toEqual([caller, 'plain.cpp'].sort());
+    await next.stop();
+    write(edited, files[edited]);
+    expect(await worker().callers(), 'edited while none ran').toEqual(['plain.cpp']);
+  }, 120_000);
+
+  it('★★★ loses a call that only a source had which left the compile database', async () => {
+    const write = (name, text) => fs.writeFileSync(path.join(repoRoot, name), text);
+    for (const [name, text] of Object.entries({ 'body.inl': GUARD, 'guard.cpp': '#include "target.h"\n#define ENABLE 1\n#include "body.inl"\n', 'other.cpp': '#include "target.h"\n#include "body.inl"\n' })) write(name, text);
+    listed([...ALL, 'guard.cpp']);
+    const running = worker();
+    expect(await running.callers()).toEqual(['body.inl', 'plain.cpp']);
+    listed([...ALL, 'guard.cpp', 'other.cpp']);
+    expect(await running.callers(), 'CONTROL: another source keeps the file in use').toEqual(['body.inl', 'plain.cpp']);
+    listed([...ALL, 'other.cpp']);
+    expect(await running.callers()).toEqual(['plain.cpp']);
+  }, 120_000);
+
+  it.each([
+    ['a first line behind a byte order mark', { 'guard.cpp': `\uFEFF#include "mode.h"\n${plainGuard}` }],
+    ['-includemode.h', { 'guard.cpp': plainGuard }, '-includemode.h'],
+    ['-include in a .clangd file', { 'guard.cpp': plainGuard, '.clangd': 'CompileFlags: { Add: [-include, mode.h] }\n' }],
+    ['a file with an ending that says nothing', { 'guard.cpp': `#include "list.def"\n${plainGuard}`, 'list.def': '#include "mode.h"\n' }],
+    ['a header outside the project', { 'guard.cpp': `#include <list.h>\n${plainGuard}`, '../headers/list.h': '#include "mode.h"\n' }, '-I. -I../headers'],
+    ['a name that a macro puts together', { 'guard.cpp': `#define TEXT(x) #x\n#define NAMED(x) TEXT(x.h)\n#include NAMED(mode)\n${plainGuard}` }],
+  ])('★★★ answers with a call that a header switched on which got in through %s', async (_, files, flags = '') => {
+    for (const [name, text] of Object.entries({ ...files, 'mode.h': '#define ENABLE 0\n' })) fs.writeFileSync(path.join(repoRoot, name), text);
+    withFlags(flags);
+    const running = worker();
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    fs.writeFileSync(path.join(repoRoot, 'mode.h'), '#define ENABLE 1 // on\n');
+    expect(await running.callers()).toEqual(['guard.cpp', 'plain.cpp']);
+    await running.stop();
+    expect(await worker().callers(), 'after a new start').toEqual(['guard.cpp', 'plain.cpp']);
+  }, 120_000);
+
+  // clangd keeps one meaning of body.inl. Here it is that of guard.cpp, and other.cpp, which never has the call, keeps it in use.
+  it.each([
+    ['the source file', { 'guard.cpp': '#include "target.h"\n#define ENABLE 1\n#include "body.inl"\n' }, 'guard.cpp', 'ENABLE 1', 'ENABLE 0'],
+    ['a header before it', { 'mode.h': '#define ENABLE 1\n', 'guard.cpp': '#include "target.h"\n#include "mode.h"\n#include "body.inl"\n' }, 'mode.h', 'ENABLE 1', 'ENABLE 0'],
+    ['a header before it, whose file a macro names earlier', { 'mode.h': '#define ENABLE 1\n', 'guard.cpp': '#include "target.h"\n#define BODY "body.inl"\n#include "mode.h"\n#include BODY\n' }, 'mode.h', 'ENABLE 1', 'ENABLE 0'],
+    ['a header before it, which another branch includes later', { 'mode.h': '#define ENABLE 1\n', 'guard.cpp': '#include "target.h"\n#ifdef ALT\n#include "body.inl"\n#else\n#include "mode.h"\n#include "body.inl"\n#endif\n' }, 'mode.h', 'ENABLE 1', 'ENABLE 0'],
+    ['the include itself', { 'guard.cpp': '#include "target.h"\n#define ENABLE 1\n#include "body.inl"\n' }, 'guard.cpp', '#include "body.inl"', ''],
+    ['an include between them', { 'between.h': '#include "body.inl"\n', 'guard.cpp': '#include "target.h"\n#define ENABLE 1\n#include "between.h"\n' }, 'between.h', '#include "body.inl"', ''],
+  ])('★★★ loses a call in a file that two sources include, when an edit of %s takes it away', async (_, files, edited, from, to) => {
+    const write = (name, text) => fs.writeFileSync(path.join(repoRoot, name), text);
+    for (const [name, text] of Object.entries({ ...files, 'body.inl': GUARD, 'other.cpp': '#include "target.h"\n#include "body.inl"\n' })) write(name, text);
+    listed([...ALL, 'guard.cpp']);
+    const running = worker();
+    expect(await running.callers()).toEqual(['body.inl', 'plain.cpp']);
+    listed([...ALL, 'guard.cpp', 'other.cpp']);
+    expect(await running.callers(), 'CONTROL: the second source does not take it away').toEqual(['body.inl', 'plain.cpp']);
+    write(edited, files[edited].replace(from, to));
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    await running.stop();
+    expect(await worker().callers(), 'after a new start').toEqual(['plain.cpp']);
+  }, 120_000);
+
+  it.each([
+    ['a header that a build generated', 'build/mode.h', { 'guard.cpp': `#include "target.h"\n#include "build/mode.h"\n${GUARD}` }],
+    ['a generated header behind another file', 'build/mode.h', { 'guard.cpp': `#include "target.h"\n#include "list.def"\n${GUARD}`, 'list.def': '#include "build/mode.h"\n' }],
+    ['a file with an ending of its own', 'mode.def', { 'guard.cpp': `#include "target.h"\n#include "mode.def"\n${GUARD}` }],
+    ['one that such a file includes', 'mode.tpp', { 'guard.cpp': `#include "target.h"\n#include "list.def"\n${GUARD}`, 'list.def': '#include "mode.tpp"\n' }],
+    ['one whose name a macro puts together', 'mode.def', { 'guard.cpp': `#define TEXT(x) #x\n#define NAMED(x) TEXT(x.def)\n#include NAMED(mode)\n${plainGuard}` }],
+    ['one that only an option names', 'mode.def', { 'guard.cpp': plainGuard }, '-include mode.def'],
+    ['a header outside the project', '../headers/mode.h', { 'guard.cpp': `#include <mode.h>\n${plainGuard}` }, '-I../headers'],
+  ])('★★★ answers with a call that %s switched on, in the running one and after a new start', async (_, mode, files, flags = '') => {
+    fs.mkdirSync(path.join(repoRoot, 'build'));
+    for (const [name, text] of Object.entries({ ...files, [mode]: '#define ENABLE 0\n' })) fs.writeFileSync(path.join(repoRoot, name), text);
+    withFlags(flags);
+    const running = worker();
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    fs.writeFileSync(path.join(repoRoot, mode), '#define ENABLE 1 // on\n');
+    expect(await running.callers()).toEqual(['guard.cpp', 'plain.cpp']);
+    await running.stop();
+    fs.writeFileSync(path.join(repoRoot, mode), '#define ENABLE 0\n');
+    expect(await worker().callers(), 'edited while none ran').toEqual(['plain.cpp']);
+  }, 120_000);
+
+  it('★★★ answers with a call that a header switched on which a build made only now', async () => {
+    fs.mkdirSync(path.join(repoRoot, 'build'));
+    fs.writeFileSync(path.join(repoRoot, 'guard.cpp'), `#include "target.h"\n#if __has_include(<mode.h>)\n#include <mode.h>\n#endif\n${GUARD}`);
+    withFlags('-Ibuild');
+    const running = worker();
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    fs.writeFileSync(path.join(repoRoot, 'build', 'mode.h'), '#define ENABLE 1\n');
+    expect(await running.callers()).toEqual(['guard.cpp', 'plain.cpp']);
+  }, 60_000);
+
+  // defaults/mode.h is found until a build makes one that comes first.
+  it.each([
+    ['-I', '-Ibuild -Idefaults'],
+    ['-I outside the project', '-I../headers -Idefaults', '../headers'],
+    ['a .clangd file', '-idirafter defaults', 'build', { '.clangd': 'CompileFlags: { Add: [-Ibuild] }\n' }],
+    ['-I for a header that an option includes', '-include mode.h -Ibuild -Idefaults', 'build', { 'guard.cpp': plainGuard }],
+    ['-I for one that a .clangd file includes', '-Ibuild -Idefaults', 'build', { '.clangd': 'CompileFlags: { Add: [-include, mode.h] }\n', 'guard.cpp': plainGuard }],
+    ['a .clangd file with a space in the folder', '-idirafter defaults', 'build/made code', { '.clangd': 'CompileFlags: { Add: ["-Ibuild/made code"] }\n' }],
+    ['the environment', '-idirafter defaults', 'build', {}, () => ({ CPATH: path.join(repoRoot, 'build') })],
+  ])('★★★ answers with a call that a new header switched on which comes before the one in use, by %s', async (_, flags, folder = 'build', files = {}, env = () => ({})) => {
+    for (const each of ['build/made code', 'defaults']) fs.mkdirSync(path.join(repoRoot, each), { recursive: true });
+    for (const [name, text] of Object.entries({ 'defaults/mode.h': '#define ENABLE 0\n', 'guard.cpp': `#include <mode.h>\n${plainGuard}`, ...files })) fs.writeFileSync(path.join(repoRoot, name), text);
+    withFlags(flags);
+    const running = worker(env());
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    fs.writeFileSync(path.join(repoRoot, folder, 'mode.h'), '#define ENABLE 1\n');
+    expect(await running.callers()).toEqual(['guard.cpp', 'plain.cpp']);
+    await running.stop();
+    fs.rmSync(path.join(repoRoot, folder, 'mode.h'));
+    expect(await worker(env()).callers(), 'gone while none ran').toEqual(['plain.cpp']);
+  }, 60_000);
+
+  it('leaves the rest of the index alone after an edit of a source, and builds all of it again after one of a header', async () => {
+    listed(ALL);
+    const running = worker();
+    await running.callers();
+    const built = () => { const [folder] = fs.readdirSync(path.join(repoRoot, '.aify-graph', 'code-intel'), { withFileTypes: true }).filter((entry) => entry.isDirectory());
+      const parts = path.join(repoRoot, '.aify-graph', 'code-intel', folder.name, '.cache', 'clangd', 'index');
+      return new Map(fs.readdirSync(parts).filter((name) => name.endsWith('.idx')).map((name) => [name.split('.').slice(0, 2).join('.'), fs.statSync(path.join(parts, name)).mtimeMs])); };
+    const changedSince = (before) => [...built()].filter(([name, time]) => before.get(name) !== time).map(([name]) => name).sort();
+    let before = built();
+    fs.appendFileSync(path.join(repoRoot, 'plain.cpp'), '// more\n');
+    await running.callers();
+    expect(changedSince(before)).toEqual(['plain.cpp']);
+    before = built();
+    fs.appendFileSync(path.join(repoRoot, 'target.h'), '// more\n');
+    await running.callers();
+    expect(changedSince(before)).toEqual(['guarded.cpp', 'plain.cpp', 'target.cpp', 'target.h']);
+  }, 60_000);
+
+  it.each(['mode.h', 'mode.def'])('★★★ answers with a call that a new %s switched on', async (mode) => {
+    fs.writeFileSync(path.join(repoRoot, 'guard.cpp'), `#include "target.h"\n#if __has_include("${mode}")\n#include "${mode}"\n#endif\n${GUARD}`);
+    listed([...ALL, 'guard.cpp']);
+    const running = worker();
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    fs.writeFileSync(path.join(repoRoot, mode), '#define ENABLE 1\n');
+    expect(await running.callers()).toEqual(['guard.cpp', 'plain.cpp']);
+    fs.rmSync(path.join(repoRoot, mode));
+    expect(await running.callers(), 'and gone again').toEqual(['plain.cpp']);
+  }, 60_000);
+
+  it('★★★ keeps its answer from one that runs beside it since before the edit', async () => {
+    fs.writeFileSync(path.join(repoRoot, 'mode.h'), '#define ENABLE 0\n');
+    fs.writeFileSync(path.join(repoRoot, 'guard.cpp'), `#include "target.h"\n#include "mode.h"\n${GUARD}`);
+    listed([...ALL, 'guard.cpp']);
+    const old = worker();
+    expect(await old.callers()).toEqual(['plain.cpp']);
+    fs.writeFileSync(path.join(repoRoot, 'mode.h'), '#define ENABLE 1 // on\n');
+    const later = worker();
+    expect(await later.callers()).toEqual(['guard.cpp', 'plain.cpp']);
+    expect(await old.callers()).toEqual(['guard.cpp', 'plain.cpp']);
+    expect(await later.callers()).toEqual(['guard.cpp', 'plain.cpp']);
+  }, 120_000);
+
+  it('★★★ goes on while its setup stays, and ends with the last call that uses it when another one takes its place', async () => {
+    try {
+      let answered;
+      let first;
+      const call = usingSessions(async () => { first = await getLiveSession({ language: 'cpp', projectRoot: repoRoot }); await new Promise((done) => { answered = done; }); })();
+      await expect.poll(() => answered, { timeout: 20_000 }).toBeTruthy();
+      const second = await usingSessions(async () => {
+        expect(await getLiveSession({ language: 'cpp', projectRoot: repoRoot })).toBe(first);
+        listed(['target.cpp', 'plain.cpp']);
+        return getLiveSession({ language: 'cpp', projectRoot: repoRoot });
+      })();
+      expect(second).not.toBe(first);
+      expect(first.client.dead, 'the first call is still using it').toBeFalsy();
+      answered();
+      await call;
+      await expect.poll(() => first.client.dead, { timeout: 10_000 }).toBe(true);
+      expect(second.client.dead).toBeFalsy();
+    } finally { await shutdownAllSessions(); }
+  }, 60_000);
+
+  it('★★★ ends with the server that started it, also one out of use', async () => {
     try {
       const first = await getLiveSession({ language: 'cpp', projectRoot: repoRoot });
-      expect(await getLiveSession({ language: 'cpp', projectRoot: repoRoot })).toBe(first);
+      first.calls += 1;
       listed(['target.cpp', 'plain.cpp']);
       const second = await getLiveSession({ language: 'cpp', projectRoot: repoRoot });
-      expect(second).not.toBe(first);
-      expect(first.client.dead, 'another call may still be using it').toBeFalsy();
-      expect(await getLiveSession({ language: 'cpp', projectRoot: repoRoot })).toBe(second);
+      expect(first.client.dead).toBeFalsy();
       await shutdownAllSessions();
-      await expect.poll(() => [first.client.dead, second.client.dead], { timeout: 10_000, message: 'both end with the server that started them, long before the idle window' }).toEqual([true, true]);
+      await expect.poll(() => [first.client.dead, second.client.dead], { timeout: 10_000, message: 'long before the idle window' }).toEqual([true, true]);
     } finally { await shutdownAllSessions(); }
   }, 60_000);
 
   it('★★★ that is still starting is not handed to a call with a newer setup', async () => {
     try {
-      const starting = getLiveSession({ language: 'cpp', projectRoot: repoRoot });
+      let first;
+      let second;
+      const starting = usingSessions(async () => { first = await getLiveSession({ language: 'cpp', projectRoot: repoRoot }); await expect.poll(() => second, { timeout: 30_000 }).toBeTruthy(); return first.client.dead; })();
       listed(['target.cpp', 'plain.cpp']);
-      const second = await getLiveSession({ language: 'cpp', projectRoot: repoRoot });
-      const first = await starting;
+      second = await getLiveSession({ language: 'cpp', projectRoot: repoRoot });
+      expect(await starting, 'the first call goes on with its own').toBeFalsy();
       expect(second).not.toBe(first);
-      expect(first.client.dead, 'the first call goes on with its own').toBeFalsy();
     } finally { await shutdownAllSessions(); }
   }, 60_000);
 
@@ -135,7 +338,7 @@ describe('the folder of a setup, chosen by two processes', () => {
   beforeEach(() => {
     codeIntelDir = path.join(dir, 'code-intel');
     fs.mkdirSync(codeIntelDir);
-    databaseDirOfSetup({ codeIntelDir, database: JSON.stringify([entry('a.cpp')]), command: 'clangd', env: {} });
+    claimFolder({ projectRoot: codeIntelDir, codeIntelDir, database: JSON.stringify([entry('a.cpp')]), command: 'clangd', env: {} }).release();
   });
 
   /** A process that adds new.cpp with `flag`. With `gate` it stops after it read the known commands, until that file exists. */
@@ -146,8 +349,8 @@ describe('the folder of a setup, chosen by two processes', () => {
       if (gate) fs.readFileSync = (file, ...rest) => { const text = read(file, ...rest);
         if (String(file).endsWith('commands.json') && !String(file).endsWith('compile_commands.json')) { fs.writeSync(1, 'reading\\n'); while (!fs.existsSync(gate)) sleep(); }
         return text; };
-      const { databaseDirOfSetup } = await import(${JSON.stringify(MODULE)});
-      fs.writeSync(1, 'chosen ' + databaseDirOfSetup({ codeIntelDir, database, command: 'clangd', env: {} }));`;
+      const { claimFolder } = await import(${JSON.stringify(MODULE)});
+      fs.writeSync(1, 'chosen ' + claimFolder({ projectRoot: codeIntelDir, codeIntelDir, database, command: 'clangd', env: {} }).dir);`;
     const script = path.join(dir, 'chooser.mjs');
     fs.writeFileSync(script, code);
     const child = spawn(process.execPath, [script, codeIntelDir, JSON.stringify([entry('a.cpp'), entry('new.cpp', flag)]), gate], { windowsHide: true });

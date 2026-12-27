@@ -26,7 +26,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { getLiveSession } from '../../code-intel/live.js';
+import { getLiveSession, usingSessions } from '../../code-intel/live.js';
+import { openIfNeeded } from '../../code-intel/open-files.js';
 import { computeCoverage, coverageCause } from '../../code-intel/coverage.js';
 import { liveLanguageFor, unmappedFileMessage } from '../../code-intel/backends.js';
 import { liveProvenanceFor, backendNameFor } from '../../code-intel/provenance.js';
@@ -119,17 +120,6 @@ function resolveColdParseWaitMs(mode) {
 
 function uriToRel(uri, projectRoot) {
   try { return toRepoRelative(projectRoot, fileURLToPath(uri)); } catch { return uri; }
-}
-
-async function openIfNeeded(session, file) {
-  const abs = path.isAbsolute(file) ? file : path.join(session.projectRoot, file);
-  const uri = pathToFileURL(abs).toString();
-  if (session.openedUris.has(uri)) return uri;
-  let text = '';
-  try { text = fs.readFileSync(abs, 'utf8'); } catch { /* leave empty */ }
-  await session.client.didOpen(uri, session.language, text);
-  session.openedUris.add(uri);
-  return uri;
 }
 
 // Derive the 1-based COLUMN of a symbol's identifier on its declaration line.
@@ -670,7 +660,7 @@ export function renderTree(node, { indent = '', isLast = true, isRoot = true } =
  *   kind: 'callers' | 'callees' | 'subtypes' | 'supertypes'
  *   Resolve position from explicit file+line(+col) OR a symbol name (graph).
  */
-export async function codeIntelHierarchy(args = {}) {
+export const codeIntelHierarchy = usingSessions(async function codeIntelHierarchy(args = {}) {
   const startedAt = Date.now();
   const {
     language,
@@ -918,4 +908,4 @@ export async function codeIntelHierarchy(args = {}) {
       mode, indexReady, indexWaitMs, indexWaitReason, coldPrepareRetries
     }
   };
-}
+});
