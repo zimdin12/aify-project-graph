@@ -12,7 +12,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { withHidden } from '../util/exec.js';
 import { hostToWsl } from './compile-db.js';
-import { databaseDirOfSetup } from './clangd-index-setup.js';
+import { claimFolder, setupOf } from './clangd-index-setup.js';
+import { allSourceFiles } from './source-files.js';
 import { clangdChildEnv } from './msvc-env.js';
 
 const WIN_LLVM_CLANGD = 'C:/Program Files/LLVM/bin/clangd.exe';
@@ -229,6 +230,13 @@ export function trustedQueryDriver(env = process.env) {
   return globs.length > 0 ? globs.join(',') : null;
 }
 
+/** One value for what clangd would be started with now, without starting it or taking a folder. */
+export function clangdSetup({ compileDb, env = process.env, detect = detectWslClangd } = {}) {
+  const { index, command, args } = planStart({ compileDb, env, detect });
+  const built = index && setupOf(index);
+  return JSON.stringify([command, args, compileDb?.dbHash, built && [built.environment, [...built.commands]]]);
+}
+
 /**
  * Build the clangd spawn config (command + tuned args) for the L1 foundation.
  * Background index ON, in-memory PCH, bounded parallelism, large result cap,
@@ -252,9 +260,18 @@ export function trustedQueryDriver(env = process.env) {
  * @param {object} [opts.compileDb] result of prepareCompileDb
  * @param {NodeJS.ProcessEnv} [opts.env]
  * @param {(o?:object)=>{available:boolean,version:string|null,bin:string}} [opts.detect]
- * @returns {{ command: string, args: string[], pathMode?: 'wsl', wsl?: object }}
+ * @param {Map<string, string|null>} [opts.files] the source files as they are now; by default a look at the project
+ * @returns {{ command: string, args: string[], pathMode?: 'wsl', wsl?: object, folder?: object }} `folder` is held until its `release`
  */
-export function buildClangdSpawn({ compileDb, env = process.env, detect = detectWslClangd } = {}) {
+export function buildClangdSpawn({ projectRoot, compileDb, env = process.env, detect = detectWslClangd, files } = {}) {
+  const { index, ...start } = planStart({ compileDb, env, detect });
+  if (!index) return start;
+  const folder = claimFolder({ ...index, files: files ?? (projectRoot ? allSourceFiles(projectRoot, 'cpp') : new Map()) });
+  return { ...start, args: [...start.args, `--compile-commands-dir=${folder.dir}`], folder };
+}
+
+/** What clangd is started with. `index` is what the folder of its index is chosen by, or null when that is the project's own. */
+function planStart({ compileDb, env, detect }) {
   const decision = decideWslMode({ compileDb, env, detect });
 
   if (decision.use) {
@@ -269,7 +286,7 @@ export function buildClangdSpawn({ compileDb, env = process.env, detect = detect
     if (compileDb && compileDb.found && compileDb.sourceDir) {
       args.push(`--compile-commands-dir=${hostToWsl(compileDb.sourceDir)}`);
     }
-    return { command: 'wsl.exe', args, pathMode: 'wsl', wsl: decision.wsl };
+    return { command: 'wsl.exe', args, pathMode: 'wsl', wsl: decision.wsl, index: null };
   }
 
   // DEFAULT transport.
@@ -286,8 +303,7 @@ export function buildClangdSpawn({ compileDb, env = process.env, detect = detect
   // The headers were never missing. On this machine <cstddef> and <chrono> sit in
   // VC/Tools/MSVC/14.43.34604/include the whole time — clangd was simply never told where.
   const { env: childEnv, msvc } = clangdChildEnv({ base: env });
-  if (compileDb?.found && compileDb.normalizedText) {
-    args.push(`--compile-commands-dir=${databaseDirOfSetup({ codeIntelDir: compileDb.normalizedDir, database: compileDb.normalizedText, command, queryDriver, env: childEnv })}`);
-  }
-  return { command, args, env: childEnv, msvc };
+  const index = compileDb?.found && compileDb.normalizedText
+    ? { codeIntelDir: compileDb.normalizedDir, database: compileDb.normalizedText, command, queryDriver, env: childEnv } : null;
+  return { command, args, env: childEnv, msvc, index };
 }

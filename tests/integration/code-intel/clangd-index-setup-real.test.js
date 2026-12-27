@@ -8,8 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
-import { databaseDirOfSetup } from '../../../mcp/stdio/code-intel/clangd-index-setup.js';
-import { getLiveSession, shutdownAllSessions } from '../../../mcp/stdio/code-intel/live.js';
+import { claimFolder } from '../../../mcp/stdio/code-intel/clangd-index-setup.js';
+import { getLiveSession, shutdownAllSessions, usingSessions } from '../../../mcp/stdio/code-intel/live.js';
 import { clangdAvailable } from './clangd-gate.js';
 
 const APG = path.join(import.meta.dirname, '..', '..', '..', 'bin', 'apg.js');
@@ -101,28 +101,95 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
     expect(await running.lines()).toEqual(['plain.cpp:3']);
   }, 60_000);
 
-  it('★★★ goes on while its setup stays, and is not cut off when another one takes its place', async () => {
+  // guard.cpp and body.inl keep their own text, so clangd takes their stored parts again: only the header or macro changed.
+  const GUARD = '#if ENABLE\nint guard() { return target(); }\n#endif\n';
+  it.each([
+    ['a header', { 'mode.h': '#define ENABLE 0\n', 'guard.cpp': `#include "target.h"\n#include "mode.h"\n${GUARD}` }, 'mode.h', 'guard.cpp'],
+    ['a file that a header includes', { 'mode.inl': '#define ENABLE 0\n', 'between.h': '#include "mode.inl"\n', 'guard.cpp': `#include "target.h"\n#include "between.h"\n${GUARD}` }, 'mode.inl', 'guard.cpp'],
+    ['the source file that includes the call', { 'body.inl': GUARD, 'guard.cpp': '#include "target.h"\n#define ENABLE 0\n#include "body.inl"\n' }, 'guard.cpp', 'body.inl'],
+  ])('★★★ answers with a call that an edit of %s switched on, and off again, also after new starts', async (_, files, edited, caller) => {
+    const write = (name, text) => fs.writeFileSync(path.join(repoRoot, name), text);
+    for (const [name, text] of Object.entries(files)) write(name, text);
+    listed([...ALL, 'guard.cpp']);
+    const running = worker();
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    write(edited, files[edited].replace('ENABLE 0', 'ENABLE 1 // on'));
+    expect(await running.callers(), 'the running one').toEqual([caller, 'plain.cpp'].sort());
+    await running.stop();
+    const next = worker();
+    expect(await next.callers(), 'the next one').toEqual([caller, 'plain.cpp'].sort());
+    await next.stop();
+    write(edited, files[edited]);
+    expect(await worker().callers(), 'edited while none ran').toEqual(['plain.cpp']);
+  }, 120_000);
+
+  it('★★★ answers after a new start with a call that a generated header switched on', async () => {
+    fs.mkdirSync(path.join(repoRoot, 'build'));
+    const generated = path.join(repoRoot, 'build', 'mode.h');
+    fs.writeFileSync(generated, '#define ENABLE 0\n');
+    fs.writeFileSync(path.join(repoRoot, 'guard.cpp'), `#include "target.h"\n#include "build/mode.h"\n${GUARD}`);
+    listed([...ALL, 'guard.cpp']);
+    const running = worker();
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    await running.stop();
+    fs.writeFileSync(generated, '#define ENABLE 1 // on\n');
+    expect(await worker().callers()).toEqual(['guard.cpp', 'plain.cpp']);
+  }, 120_000);
+
+  it('★★★ keeps its answer from one that runs beside it since before the edit', async () => {
+    fs.writeFileSync(path.join(repoRoot, 'mode.h'), '#define ENABLE 0\n');
+    fs.writeFileSync(path.join(repoRoot, 'guard.cpp'), `#include "target.h"\n#include "mode.h"\n${GUARD}`);
+    listed([...ALL, 'guard.cpp']);
+    const old = worker();
+    expect(await old.callers()).toEqual(['plain.cpp']);
+    fs.writeFileSync(path.join(repoRoot, 'mode.h'), '#define ENABLE 1 // on\n');
+    const later = worker();
+    expect(await later.callers()).toEqual(['guard.cpp', 'plain.cpp']);
+    expect(await old.callers()).toEqual(['guard.cpp', 'plain.cpp']);
+    expect(await later.callers()).toEqual(['guard.cpp', 'plain.cpp']);
+  }, 120_000);
+
+  it('★★★ goes on while its setup stays, and ends with the last call that uses it when another one takes its place', async () => {
+    try {
+      let answered;
+      let first;
+      const call = usingSessions(async () => { first = await getLiveSession({ language: 'cpp', projectRoot: repoRoot }); await new Promise((done) => { answered = done; }); })();
+      await expect.poll(() => answered, { timeout: 20_000 }).toBeTruthy();
+      const second = await usingSessions(async () => {
+        expect(await getLiveSession({ language: 'cpp', projectRoot: repoRoot })).toBe(first);
+        listed(['target.cpp', 'plain.cpp']);
+        return getLiveSession({ language: 'cpp', projectRoot: repoRoot });
+      })();
+      expect(second).not.toBe(first);
+      expect(first.client.dead, 'the first call is still using it').toBeFalsy();
+      answered();
+      await call;
+      await expect.poll(() => first.client.dead, { timeout: 10_000 }).toBe(true);
+      expect(second.client.dead).toBeFalsy();
+    } finally { await shutdownAllSessions(); }
+  }, 60_000);
+
+  it('★★★ ends with the server that started it, also one out of use', async () => {
     try {
       const first = await getLiveSession({ language: 'cpp', projectRoot: repoRoot });
-      expect(await getLiveSession({ language: 'cpp', projectRoot: repoRoot })).toBe(first);
+      first.calls += 1;
       listed(['target.cpp', 'plain.cpp']);
       const second = await getLiveSession({ language: 'cpp', projectRoot: repoRoot });
-      expect(second).not.toBe(first);
-      expect(first.client.dead, 'another call may still be using it').toBeFalsy();
-      expect(await getLiveSession({ language: 'cpp', projectRoot: repoRoot })).toBe(second);
+      expect(first.client.dead).toBeFalsy();
       await shutdownAllSessions();
-      await expect.poll(() => [first.client.dead, second.client.dead], { timeout: 10_000, message: 'both end with the server that started them, long before the idle window' }).toEqual([true, true]);
+      await expect.poll(() => [first.client.dead, second.client.dead], { timeout: 10_000, message: 'long before the idle window' }).toEqual([true, true]);
     } finally { await shutdownAllSessions(); }
   }, 60_000);
 
   it('★★★ that is still starting is not handed to a call with a newer setup', async () => {
     try {
-      const starting = getLiveSession({ language: 'cpp', projectRoot: repoRoot });
+      let first;
+      let second;
+      const starting = usingSessions(async () => { first = await getLiveSession({ language: 'cpp', projectRoot: repoRoot }); await expect.poll(() => second, { timeout: 30_000 }).toBeTruthy(); return first.client.dead; })();
       listed(['target.cpp', 'plain.cpp']);
-      const second = await getLiveSession({ language: 'cpp', projectRoot: repoRoot });
-      const first = await starting;
+      second = await getLiveSession({ language: 'cpp', projectRoot: repoRoot });
+      expect(await starting, 'the first call goes on with its own').toBeFalsy();
       expect(second).not.toBe(first);
-      expect(first.client.dead, 'the first call goes on with its own').toBeFalsy();
     } finally { await shutdownAllSessions(); }
   }, 60_000);
 
@@ -146,7 +213,7 @@ describe('the folder of a setup, chosen by two processes', () => {
   beforeEach(() => {
     codeIntelDir = path.join(dir, 'code-intel');
     fs.mkdirSync(codeIntelDir);
-    databaseDirOfSetup({ codeIntelDir, database: JSON.stringify([entry('a.cpp')]), command: 'clangd', env: {} });
+    claimFolder({ codeIntelDir, database: JSON.stringify([entry('a.cpp')]), command: 'clangd', env: {} }).release();
   });
 
   /** A process that adds new.cpp with `flag`. With `gate` it stops after it read the known commands, until that file exists. */
@@ -157,8 +224,8 @@ describe('the folder of a setup, chosen by two processes', () => {
       if (gate) fs.readFileSync = (file, ...rest) => { const text = read(file, ...rest);
         if (String(file).endsWith('commands.json') && !String(file).endsWith('compile_commands.json')) { fs.writeSync(1, 'reading\\n'); while (!fs.existsSync(gate)) sleep(); }
         return text; };
-      const { databaseDirOfSetup } = await import(${JSON.stringify(MODULE)});
-      fs.writeSync(1, 'chosen ' + databaseDirOfSetup({ codeIntelDir, database, command: 'clangd', env: {} }));`;
+      const { claimFolder } = await import(${JSON.stringify(MODULE)});
+      fs.writeSync(1, 'chosen ' + claimFolder({ codeIntelDir, database, command: 'clangd', env: {} }).dir);`;
     const script = path.join(dir, 'chooser.mjs');
     fs.writeFileSync(script, code);
     const child = spawn(process.execPath, [script, codeIntelDir, JSON.stringify([entry('a.cpp'), entry('new.cpp', flag)]), gate], { windowsHide: true });

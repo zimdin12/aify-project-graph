@@ -54,6 +54,18 @@ d('typescript-language-server (real) — live verbs', () => {
     expect(r.evidence.precision, 'each returned location is still compiler-resolved').toBe('compiler_resolved');
   }, 30000);
 
+  it('★★★ codeIntelReferences has the edit of a file that an earlier question left open', async () => {
+    const main = path.join(repo, 'src', 'main.ts');
+    const before = fs.readFileSync(main, 'utf8');
+    const uses = async () => (await codeIntelReferences({ repoRoot: repo, file: 'src/math.ts', line: 1, col: 17, waitForReadyMs: 6000 })).referenceLocations
+      .filter(({ file }) => file === 'src/main.ts').map(({ range }) => range.start.line);
+    await codeIntelSymbols({ repoRoot: repo, file: 'src/main.ts' });
+    const asked = await uses();
+    fs.writeFileSync(main, `// moved\n${before}`);
+    try { expect(await uses()).toEqual(asked.map((line) => line + 1)); } finally { fs.writeFileSync(main, before); }
+    expect(asked.length).toBeGreaterThan(0);
+  }, 60000);
+
   it('codeIntelHierarchy (callers) builds a call tree for a TS symbol', async () => {
     const r = await codeIntelHierarchy({ repoRoot: repo, file: 'src/math.ts', line: 1, col: 17, kind: 'callers', depth: 1 });
     expect(r.status).toBe('ok');

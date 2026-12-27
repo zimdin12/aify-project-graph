@@ -6,10 +6,12 @@
 // Reference-pattern parity: matches agent-code-intel's "bounded clients on
 // demand" — APG owns the lifecycle; hosts target one stable wrapper command.
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { pathToFileURL } from 'node:url';
 import { LspClient } from './lsp-client.js';
 import { getBackend, normalizeLanguage } from './backends.js';
 import { editedBetween } from './source-files.js';
+import { syncOpenFiles } from './open-files.js';
 
 const SESSIONS = new Map();
 /** Sessions another one took the place of, until their server has ended. */
@@ -42,38 +44,61 @@ function armIdle(key, session) {
   clearTimeout(session.idleTimer);
   if (retainers > 0) return;
   session.idleTimer = setTimeout(() => {
-    if (session.client.pending?.size > 0) { armIdle(key, session); return; }
+    if (session.calls > 0 || session.client.pending?.size > 0) { armIdle(key, session); return; }
     if (SESSIONS.get(key) === session) SESSIONS.delete(key);
     session.client.shutdown().catch(() => { /* already gone */ });
   }, idleMsFrom());
   session.idleTimer.unref?.();
 }
 
-/**
- * Bring a running session up to what is on disk, or return false when it needs a new start. clangd reads the list of
- * files and flags, its index and the files at the start, and pyright the list of files, so an older session leaves out
- * what is new and says ready. A backend that names no setup, and a session a test started, have nothing to compare.
- */
-function bringUpToDate(session) {
-  if (session.setup === undefined) return true;
-  const { setup, files } = getBackend(session.language).spawnFor(session.projectRoot);
-  if (setup !== session.setup) return false;
-  const edited = files ? editedBetween(session.files, files) : [];
-  if (edited.length > 0) session.client.filesEdited(edited.map((file) => pathToFileURL(file).toString()));
-  session.files = files;
-  return true;
+/** The sessions the present call uses. A session counts its calls, so that one out of use ends after the last, not before. */
+const CALL = new AsyncLocalStorage();
+
+/** Make a verb of `answer` that lets go of the sessions it asked for when it has its answer. */
+export function usingSessions(answer) {
+  return async (...args) => {
+    const used = new Set();
+    try { return await CALL.run(used, () => answer(...args)); } finally {
+      for (const session of used) {
+        session.calls -= 1;
+        if (session.calls === 0 && RETIRED.has(session)) end(session);
+      }
+    }
+  };
 }
 
-/**
- * Take a session out of use. A host worker answers one question at a time, so nobody is using it and it ends now. In a
- * standalone server another call may be: there it ends after the idle window, as one that is not used any more.
- */
-function retire(key, session) {
-  SESSIONS.delete(key);
+function use(session) {
+  const used = CALL.getStore();
+  if (used && !used.has(session)) { used.add(session); session.calls += 1; }
+  return session;
+}
+
+/** Whether a running session still fits what is on disk: its setup, for a backend that names one. */
+function fits(session, now) {
+  return session.setup === undefined || now.setup === session.setup;
+}
+
+/** Tell the server of the edits since the last question. */
+async function bringUpToDate(session, { files }) {
+  const edited = files && session.files ? editedBetween(session.files, files) : [];
+  if (files) session.files = files;
+  await syncOpenFiles(session);
+  if (edited.length > 0) session.client.filesEdited(edited.map((file) => pathToFileURL(file).toString()));
+}
+
+/** Take a session out of use. It ends now, or with the last call that uses it. Resolves once it has ended, or at once when it goes on. */
+async function retire(key, session) {
+  if (SESSIONS.get(key) === session) SESSIONS.delete(key);
+  clearTimeout(session.idleTimer);
   RETIRED.add(session);
-  session.client.once('exit', () => RETIRED.delete(session));
-  if (retainers > 0) session.client.shutdown().catch(() => { /* already gone */ });
-  else armIdle(key, session);
+  if (session.calls === 0) await end(session);
+}
+
+async function end(session) {
+  const ended = session.client.dead ? null : new Promise((done) => { session.client.once('exit', done); });
+  await session.client.shutdown().catch(() => { /* already gone */ });
+  await ended;
+  RETIRED.delete(session);
 }
 
 /**
@@ -86,35 +111,35 @@ export async function getLiveSession({ language, projectRoot, spawn } = {}) {
   const lang = normalizeLanguage(language);
   const key = keyFor(lang, projectRoot);
   const existing = SESSIONS.get(key);
+  const now = existing && !existing.client.dead && existing.setup !== undefined ? getBackend(lang).setupOf(projectRoot) : {};
   // A crashed/exited client must never be handed back — evict and re-spawn.
-  if (existing && !existing.client.dead && bringUpToDate(existing)) { armIdle(key, existing); return existing; }
+  if (existing && !existing.client.dead && fits(existing, now)) {
+    use(existing);
+    armIdle(key, existing);
+    await bringUpToDate(existing, now);
+    return existing;
+  }
   if (existing?.client.dead) SESSIONS.delete(key);
-  else if (existing) retire(key, existing);
 
   // One that another call is starting may have an older setup than this call, so it is looked at like a running one.
   const inflight = STARTING.get(key);
   if (inflight) { await inflight; return getLiveSession({ language, projectRoot, spawn }); }
 
-  let spawnCfg = spawn;
-  let timeoutMs;
-  if (!spawnCfg) {
-    const backend = getBackend(lang);
-    if (backend) {
-      spawnCfg = backend.spawnFor(projectRoot);
-      timeoutMs = backend.coldTimeoutMs;
-    }
-  }
-  if (!spawnCfg) {
+  const backend = spawn ? null : getBackend(lang);
+  if (!spawn && !backend) {
     const err = new Error(`no language server registered for '${language}'`);
     err.code = 'language_unsupported';
     throw err;
   }
 
   const startPromise = (async () => {
+    // First, so that a C++ server which nobody uses has given its index folder back.
+    if (existing && !existing.client.dead) await retire(key, existing);
+    const spawnCfg = spawn ?? backend.spawnFor(projectRoot);
     const client = new LspClient({
       ...spawnCfg,
       rootUri: pathToFileURL(projectRoot).toString(),
-      ...(timeoutMs ? { timeoutMs } : {})
+      ...(backend ? { timeoutMs: backend.coldTimeoutMs } : {})
     });
     // `warmedOnce` flips after the first diagnostics batch so cold sessions
     // get one longer warm-up (reference parity: cold servers return empty
@@ -124,7 +149,7 @@ export async function getLiveSession({ language, projectRoot, spawn } = {}) {
     // remember the cause until a later ready+exhaustive result clears it.
     // Subsequent technically-clean results in the degraded window carry a
     // warning so an agent doesn't bump confidence prematurely.
-    const session = { language: lang, projectRoot, setup: spawnCfg.setup, files: spawnCfg.files, client, openedUris: new Set(), warmedOnce: false, referencesStickyDegraded: null };
+    const session = { language: lang, projectRoot, setup: spawnCfg.setup, files: spawnCfg.files, client, calls: 0, openedUris: new Set(), warmedOnce: false, referencesStickyDegraded: null };
     try {
       await client.start();
     } catch (err) {
@@ -142,6 +167,7 @@ export async function getLiveSession({ language, projectRoot, spawn } = {}) {
       throw wrapped;
     }
     SESSIONS.set(key, session);
+    use(session);
     armIdle(key, session);
     // Self-evict on crash/exit so a dead session is never returned and the next
     // call re-spawns cleanly (client.dead is also checked above as a backstop).
@@ -180,10 +206,9 @@ export function indexingSessions() {
 }
 
 export async function shutdownAllSessions() {
-  for (const session of [...SESSIONS.values(), ...RETIRED]) {
-    clearTimeout(session.idleTimer);
-    try { await session.client.shutdown(); } catch { /* ignore */ }
-  }
+  const all = [...SESSIONS.values(), ...RETIRED];
+  for (const session of all) clearTimeout(session.idleTimer);
+  await Promise.all(all.map(end));
   SESSIONS.clear();
   RETIRED.clear();
 }

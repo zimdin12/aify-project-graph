@@ -102,6 +102,18 @@ d('pyright (real): a use in a file nobody opened', () => {
       expect(await at()).toEqual(['z_use.py:2', 'z_use.py:6', 'z_use.py:6']);
     }, 60000);
 
+    it('★★★ has the edit of a file that an earlier question left open, also when this one names another file', async () => {
+      const uses = async (file, line, col) => (await codeIntelReferences({ repoRoot: project, file, line, col, waitForReadyMs: 20_000 })).referenceLocations
+        .map(({ file: name, range }) => `${name}:${range.start.line}`).filter((use) => use.startsWith('z_')).sort();
+      const before = fs.readFileSync(path.join(project, 'z_use.py'), 'utf8');
+      await uses('z_use.py', 5, 5);
+      const asked = await uses('a_core.py', 1, 5);
+      write('z_use.py', `# moved again\n${before}`);
+      expect(await uses('a_core.py', 1, 5)).toEqual(asked.map((use) => use.replace(/\d+$/u, (line) => Number(line) + 1)));
+      expect(asked.length).toBeGreaterThan(0);
+      write('z_use.py', before);
+    }, 60000);
+
     it('★★★ has a new and a renamed file, and not the old name', async () => {
       write('z_more.py', 'from a_core import shared\nshared(4)\n');
       expect(await at()).toEqual(['z_more.py:1', 'z_more.py:2', 'z_use.py:2', 'z_use.py:6', 'z_use.py:6']);

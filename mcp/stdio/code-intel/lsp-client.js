@@ -95,7 +95,7 @@ function rewriteUris(node, dir) {
 }
 
 export class LspClient extends EventEmitter {
-  constructor({ command, args = [], cwd, env, rootUri, timeoutMs = 10000, pathMode, readyMessage = null } = {}) {
+  constructor({ command, args = [], cwd, env, rootUri, timeoutMs = 10000, pathMode, readyMessage = null, folder = null } = {}) {
     super();
     this.command = command;
     this.args = args;
@@ -112,6 +112,8 @@ export class LspClient extends EventEmitter {
      * something else. Its first group is the number found, and missing when there were none.
      */
     this.readyMessage = readyMessage;
+    /** The index folder that is this server's alone, given back when its process has ended. */
+    this.folder = folder;
     this.proc = null;
     this.buffer = Buffer.alloc(0);
     this.nextId = 1;
@@ -192,6 +194,8 @@ export class LspClient extends EventEmitter {
 
   async start() {
     this.proc = spawn(this.command, this.args, { cwd: this.cwd, env: this.env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    if (this.proc.pid) this.folder?.servedBy(this.proc.pid);
+    else this.folder?.release();
 
     // Review-fix #1: Node's child_process emits ENOENT on the spawn 'error'
     // event ASYNCHRONOUSLY after spawn() returns. Without an early listener
@@ -263,6 +267,8 @@ export class LspClient extends EventEmitter {
       // ENOENT (or any other spawn-level error) wins the race. Preserve
       // err.code and err.path so the wrap site (getLiveSession in live.js)
       // can propagate language_server_missing with the binary name attached.
+      // A server that never answered is of no use to anybody, and would keep its index folder.
+      this.proc.kill();
       throw err;
     }
     if (spawnRejected) {
@@ -293,6 +299,7 @@ export class LspClient extends EventEmitter {
     this.dead = true;
     this.started = false;
     this._stopPpidPoll();
+    this.folder?.release();
     for (const p of this.pending.values()) {
       try { p.reject(new Error(`LSP server exited (code ${code}) before responding`)); } catch { /* noop */ }
     }

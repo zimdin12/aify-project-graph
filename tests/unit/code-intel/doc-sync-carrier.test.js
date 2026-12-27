@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openIfNeeded } from '../../../mcp/stdio/query/verbs/code_intel_live.js';
+import { openIfNeeded } from '../../../mcp/stdio/code-intel/open-files.js';
 
 function fixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apg-sync-'));

@@ -1,24 +1,35 @@
 // clangd keeps its index beside the compile database it is started with, and uses a part of it again while the source
-// file is unchanged. It does not notice that the setup changed: an index built without the Microsoft headers misses
-// every call through a std::unique_ptr, and with the headers back it still answered 1 use of 10, ready.
+// file of that part is unchanged. It does not notice that something else changed: an index built without the Microsoft
+// headers misses every call through a std::unique_ptr, and with the headers back it still answered 1 use of 10, ready. And
+// after an edit of a header that switches code on, the files that include it kept their old calls, ready.
 //
-// So each setup has its own folder, with its own copy of the database and its own index. Two sessions with different
-// setups, one of an older version included, never write into the same index, whenever they start and however long they
-// live. A setup is what clangd is started with (the program, the variables and trusted compilers that decide which headers
-// it finds, the user's config) and what each source file is compiled with (its commands, the response files in them, the
-// .clangd files above it). A file that is new in the database does not make a new setup, or each one would cost a rebuild.
+// So a session has a folder to itself while it runs, with its own copy of the database and its own index. It takes one that
+// was built with the same setup, and removes the parts that the changes since then can reach. A setup is what clangd is
+// started with (the program, the variables and trusted compilers that decide which headers it finds, the user's config) and
+// what each source file is compiled with (its commands, the response files in them, the .clangd files above it). A file that
+// is new in the database does not make a new setup, or each one would cost a rebuild.
 //
-// Choosing a folder and writing its list of commands happen under one lock, so two sessions cannot both add a file with
-// different commands. Folders are not removed: nothing here can tell whether another session still uses one.
+// While another session uses the folder, a new one gets a copy: a clangd that is still building writes what it read before
+// the change. Folders are not removed; there are as many as setups and sessions at the same time.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
+import { changedBetween } from './source-files.js';
+import { reachOf } from './include-reach.js';
 
 const DATABASE = 'compile_commands.json';
 const COMMANDS = 'commands.json';
+const FILES = 'files.json';
+const PROCESS = 'process';
+const IN_USE = 'in-use.lock';
 const PREFIX = 'clangd-';
+/** Changes with what a folder must hold. Older versions share a folder between sessions and do not know what changed. */
+const LAYOUT = 2;
+/** Where clangd keeps the parts, and the name of one: the name of its file and a hash of the path. */
+const PARTS = path.join('.cache', 'clangd', 'index');
+const PART = /^(.+)\.[0-9A-F]+\.idx$/iu;
 /** A start holds the lock for some file reads and writes. One that waits longer than this fails and says so. */
 const LOCK_WAIT_MS = 20_000;
 /** What a compiler reads from the environment to find headers (paths), and extra options (as they are). */
@@ -27,18 +38,93 @@ const OPTION_VARIABLES = ['CL', '_CL_'];
 
 const hash = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
 
-/** The folder to start clangd with for this database (its text): one built with the same setup, or a new one. */
-export function databaseDirOfSetup({ codeIntelDir, database, command, queryDriver = null, env = process.env }) {
-  const commands = commandsByFile(database);
-  const environment = hash([programOf(command, env), queryDriver, PATH_VARIABLES.map((name) => pathList(env[name])), OPTION_VARIABLES.map((name) => env[name] ?? ''), textOf(userConfig(env))]);
+/** What decides whether a stored index holds: `environment` for every file, and for each source file its commands. */
+export function setupOf({ database, command, queryDriver = null, env = process.env }) {
+  const environment = hash([LAYOUT, programOf(command, env), queryDriver, PATH_VARIABLES.map((name) => pathList(env[name])), OPTION_VARIABLES.map((name) => env[name] ?? ''), textOf(userConfig(env))]);
+  return { environment, commands: commandsByFile(database) };
+}
+
+/**
+ * Take a folder to start clangd with for this database (its text) and these source files (path to state, looked at before
+ * the start). `servedBy` takes the id of the process that writes into it, and `release` gives the folder back when that has ended.
+ */
+export function claimFolder({ codeIntelDir, database, files = new Map(), ...start }) {
+  const { environment, commands } = setupOf({ database, ...start });
   return underLock(codeIntelDir, () => {
-    const known = setupDirs(codeIntelDir).filter((dir) => path.basename(dir).startsWith(`${PREFIX}${environment}-`));
-    const dir = known.find((candidate) => agrees(commands, builtWith(candidate))) ?? newDir(codeIntelDir, environment);
-    // Files that left the database stay in the list: parts of the index still come from their old commands.
-    writeIfOther(path.join(dir, COMMANDS), JSON.stringify([...new Map([...builtWith(dir) ?? [], ...commands])]));
-    writeIfOther(path.join(dir, DATABASE), database);
-    return dir;
+    const known = setupDirs(codeIntelDir).filter((dir) => path.basename(dir).startsWith(`${PREFIX}${environment}-`) && agrees(commands, builtWith(dir))).sort(latestFirst);
+    const { dir, lock } = firstFree(known) ?? newFolder(codeIntelDir, environment, known[0]);
+    try { bringUpToDate(dir, { files, database, commands }); } catch (error) { lock.close(); throw error; }
+    return {
+      dir,
+      servedBy: (pid) => fs.writeFileSync(path.join(dir, PROCESS), String(pid)),
+      release: () => { if (lock.open) { fs.rmSync(path.join(dir, PROCESS), { force: true }); lock.close(); } },
+    };
   });
+}
+
+function bringUpToDate(dir, { files, database, commands }) {
+  removeReached(dir, files, database);
+  // Files that left the database stay in the list: parts of the index still come from their old commands.
+  writeIfOther(path.join(dir, COMMANDS), JSON.stringify([...new Map([...builtWith(dir) ?? [], ...commands])]));
+  writeIfOther(path.join(dir, DATABASE), database);
+  // Last, so that a start that ends halfway leaves the changes to the next one. Its time is that of the last start.
+  fs.writeFileSync(path.join(dir, FILES), JSON.stringify([...files]));
+}
+
+/** Remove the parts of the index that a file changed since the last start can reach, or all when that is unknown. */
+function removeReached(dir, files, database) {
+  const parts = partsOf(dir);
+  if (parts.length === 0) return;
+  const before = mapIn(path.join(dir, FILES));
+  const changed = before === null ? null : changedBetween(before, files);
+  if (changed?.length === 0) return;
+  const entries = JSON.parse(database).map(({ file, directory, command, arguments: list }) => ({ file, directory, words: withResponseFiles(list ?? wordsOf(command ?? ''), directory) }));
+  const reached = changed && reachOf(changed, { files: files.keys(), forced: entries.flatMap(forcedIncludes), defined: (macro) => entries.some(({ words }) => words.some((word) => word.includes(macro))) });
+  for (const part of parts) if (reached === null || reached.has(PART.exec(part)[1].toLowerCase())) fs.rmSync(path.join(dir, PARTS, part), { force: true });
+}
+
+const withResponseFiles = (words, directory) => [...words, ...responseFiles(words, directory).flatMap((text) => wordsOf(text ?? ''))];
+
+/** The pairs of a source file and a file that its command includes before the first line, as CMake does with a precompiled header. */
+function forcedIncludes({ file, directory, words: all }) {
+  const words = all.filter((word) => word !== '-Xclang');
+  return words.flatMap((word, at) => {
+    const [, joined] = /^(?:[-/]FI|--include=)(.+)$/u.exec(word) ?? [];
+    const header = joined ?? (/^(?:[-/]FI|--?include|-imacros)$/u.test(word) ? words[at + 1] : undefined);
+    return header ? [[file, path.resolve(directory, header)]] : [];
+  });
+}
+
+const partsOf = (dir) => { try { return fs.readdirSync(path.join(dir, PARTS)).filter((name) => PART.test(name)); } catch { return []; } };
+const startedAt = (dir) => { try { return fs.statSync(path.join(dir, FILES)).mtimeMs; } catch { return 0; } };
+const latestFirst = (a, b) => startedAt(b) - startedAt(a);
+
+/** The first of these folders that no session has, with the lock that keeps it. */
+function firstFree(dirs) {
+  for (const dir of dirs) {
+    const lock = lockOf(dir);
+    if (lock) return { dir, lock };
+  }
+  return null;
+}
+
+/**
+ * The lock on a folder, or null when a session has it. It is the operating system's, so it ends with the process that holds it.
+ * A clangd can outlive a process that was killed, and write what it was building, so its own id counts as well.
+ */
+function lockOf(dir) {
+  if (isRunning(Number(textOf(path.join(dir, PROCESS))))) return null;
+  const lock = new Database(path.join(dir, IN_USE), { timeout: 0 });
+  try { lock.exec('BEGIN EXCLUSIVE'); return lock; } catch (error) {
+    lock.close();
+    if (error.code === 'SQLITE_BUSY') return null;
+    throw error;
+  }
+}
+
+function isRunning(pid) {
+  if (!(pid > 0)) return false;
+  try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
 }
 
 /** The lock is the operating system's, through an empty SQLite file. It ends with its holder and never by time: a holder that
@@ -116,17 +202,30 @@ function userConfig(env) {
   return path.join(base, 'clangd', 'config.yaml');
 }
 
-/** A folder that was never there. One whose list of commands is lost keeps its index, so it is not taken again. */
-function newDir(codeIntelDir, environment) {
-  for (let n = 1; ; n += 1) {
-    const dir = path.join(codeIntelDir, `${PREFIX}${environment}-${n}`);
-    if (!fs.existsSync(dir)) { fs.mkdirSync(dir); return dir; }
-  }
+/** A folder that was never there, with a copy of the index in `from`. One whose list of commands is lost is not taken again. */
+function newFolder(codeIntelDir, environment, from) {
+  let n = 1;
+  while (fs.existsSync(path.join(codeIntelDir, `${PREFIX}${environment}-${n}`))) n += 1;
+  const dir = path.join(codeIntelDir, `${PREFIX}${environment}-${n}`);
+  fs.mkdirSync(path.join(dir, PARTS), { recursive: true });
+  const lock = lockOf(dir);
+  try {
+    for (const part of from ? partsOf(from) : []) copy(path.join(from, PARTS, part), path.join(dir, PARTS, part));
+    for (const name of from ? [FILES, COMMANDS] : []) copy(path.join(from, name), path.join(dir, name));
+    return { dir, lock };
+  } catch (error) { lock.close(); throw error; }
+}
+
+/** The clangd that uses the folder replaces its files while we copy; one that is gone just now is built again. */
+function copy(from, to) {
+  try { fs.copyFileSync(from, to); } catch (error) { if (!['ENOENT', 'EBUSY', 'EPERM', 'EACCES'].includes(error.code)) throw error; }
 }
 
 /** Every command a folder's index was ever built with, or null when that is unknown. */
-function builtWith(dir) {
-  try { return new Map(JSON.parse(fs.readFileSync(path.join(dir, COMMANDS), 'utf8'))); } catch { return null; }
+const builtWith = (dir) => mapIn(path.join(dir, COMMANDS));
+
+function mapIn(file) {
+  try { return new Map(JSON.parse(fs.readFileSync(file, 'utf8'))); } catch { return null; }
 }
 
 /** Whether an index built with `built` holds for `commands`: each file that was ever indexed still has its command. */

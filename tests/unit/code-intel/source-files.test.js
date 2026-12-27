@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { editedBetween, fingerprint, sourceFiles } from '../../../mcp/stdio/code-intel/source-files.js';
+import { allSourceFiles, changedBetween, editedBetween, fingerprint, sourceFiles } from '../../../mcp/stdio/code-intel/source-files.js';
 
 let dir;
 const write = (file, text = 'x') => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), text); };
@@ -14,9 +14,14 @@ afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
 describe('the source files of a project', () => {
   it('are those of the language, without ignored folders', () => {
-    for (const file of ['a.py', 'sub/b.pyi', 'c.cpp', 'sub/d.H', 'node_modules/e.py', 'build-x/f.cpp', 'g.txt']) write(file);
+    for (const file of ['a.py', 'sub/b.pyi', 'c.cpp', 'sub/d.H', 'node_modules/e.py', 'build-x/f.cpp', 'g.txt', 'h.inl', 'i.inc', 'j.ipp']) write(file);
     expect(names(sourceFiles(dir, 'python').keys())).toEqual(['a.py', 'sub/b.pyi']);
-    expect(names(sourceFiles(dir, 'cpp').keys())).toEqual(['c.cpp', 'sub/d.H']);
+    expect(names(sourceFiles(dir, 'cpp').keys())).toEqual(['c.cpp', 'h.inl', 'i.inc', 'j.ipp', 'sub/d.H']);
+  });
+
+  it('are also those in ignored folders for a start, such as headers a build generates', () => {
+    for (const file of ['a.cpp', 'build/gen/version.h', '.git/b.h', 'node_modules/c.h', '.aify-graph/d.h']) write(file);
+    expect(names(allSourceFiles(dir, 'cpp').keys())).toEqual(['a.cpp', 'build/gen/version.h']);
   });
 
   it('name an edited file, and neither a new nor a removed one', () => {
@@ -26,6 +31,7 @@ describe('the source files of a project', () => {
     write('new.py');
     fs.rmSync(path.join(dir, 'removed.py'));
     expect(names(editedBetween(before, sourceFiles(dir, 'python')))).toEqual(['edited.py']);
+    expect(names(changedBetween(before, sourceFiles(dir, 'python'))), 'and all three as changed').toEqual(['edited.py', 'new.py', 'removed.py']);
   });
 
   it('see an edit that keeps the size', () => {
