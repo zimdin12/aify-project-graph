@@ -1,31 +1,31 @@
  The full suite in 16 separate vitest runs, at most 4 workers each. Every test file on disk ran in exactly one.
 
-   run 1: 40 files, 381 passed, 1 skipped, exit 0, 40 s
-   run 2: 40 files, 352 passed, 0 skipped, exit 0, 79 s
-   run 3: 40 files, 306 passed, 1 skipped, exit 0, 52 s
-   run 4: 40 files, 341 passed, 0 skipped, exit 0, 41 s
-   run 5: 40 files, 244 passed, 0 skipped, exit 0, 39 s
-   run 6: 40 files, 297 passed, 0 skipped, exit 0, 53 s
-   run 7: 40 files, 284 passed, 0 skipped, exit 0, 31 s
-   run 8: 40 files, 319 passed, 0 skipped, exit 0, 37 s
-   run 9: 40 files, 412 passed, 0 skipped, exit 0, 38 s
-   run 10: 40 files, 265 passed, 1 skipped, exit 0, 7 s
-   run 11: 40 files, 331 passed, 1 skipped, exit 0, 8 s
-   run 12: 40 files, 323 passed, 0 skipped, exit 0, 10 s
-   run 13: 40 files, 420 passed, 0 skipped, exit 0, 17 s
-   run 14: 40 files, 405 passed, 0 skipped, exit 0, 27 s
-   run 15: 29 files, 261 passed, 0 skipped, exit 0, 19 s
-   run 16: 16 files, 108 passed, 0 skipped, exit 0, 166 s
+   run 1: 40 files, 374 passed, 0 skipped, exit 0, 51 s
+   run 2: 40 files, 380 passed, 1 skipped, exit 0, 44 s
+   run 3: 40 files, 272 passed, 1 skipped, exit 0, 64 s
+   run 4: 40 files, 415 passed, 0 skipped, exit 0, 46 s
+   run 5: 40 files, 291 passed, 0 skipped, exit 0, 37 s
+   run 6: 40 files, 284 passed, 0 skipped, exit 0, 38 s
+   run 7: 40 files, 293 passed, 0 skipped, exit 0, 52 s
+   run 8: 40 files, 283 passed, 0 skipped, exit 0, 30 s
+   run 9: 40 files, 335 passed, 0 skipped, exit 0, 32 s
+   run 10: 40 files, 414 passed, 0 skipped, exit 0, 41 s
+   run 11: 40 files, 269 passed, 2 skipped, exit 0, 6 s
+   run 12: 40 files, 324 passed, 0 skipped, exit 0, 9 s
+   run 13: 40 files, 325 passed, 0 skipped, exit 0, 10 s
+   run 14: 40 files, 465 passed, 0 skipped, exit 0, 28 s
+   run 15: 30 files, 217 passed, 0 skipped, exit 0, 12 s
+   run 16: 17 files, 111 passed, 0 skipped, exit 0, 168 s
 
- Test Files  605 passed (605)
-      Tests  5049 passed | 4 skipped
+ Test Files  607 passed (607)
+      Tests  5052 passed | 4 skipped
 
 SKIPPED TESTS (4) — a skip is not a pass:
   [skipped] tests/unit/code-intel/coverage-first-party-gate.test.js > compile-DB coverage requires first-party coverage keeps the foreign-toolchain verdict when the DB is also foreign
   [skipped] tests/unit/eval/regression-invariants.test.js > invariant: target_rollup-style filenames survive ignore-prefix logic (regression for commit 27f4d86) bare filenames without a directory prefix are not in scope for the 27f4d86 fix
-  [skipped] tests/unit/code-intel/selection-digest-vectors.test.js > selected_tu_set_digest — metamorphic properties ★★★ a case-SIBLING tree is NOT inside the root (the executed WSL defect)
   [skipped] tests/unit/graph-identity-differential.test.js > graphIdentity refuses rather than reporting a partial identity ★★ SYMLINK — fails CLOSED, because stat() would have followed it out of the population
+  [skipped] tests/unit/code-intel/selection-digest-vectors.test.js > selected_tu_set_digest — metamorphic properties ★★★ a case-SIBLING tree is NOT inside the root (the executed WSL defect)
 
-SUITE FOR COMMIT 12b80762525e3e3f8aa898f66db350784e549a03
-FINISHED 2026-12-27T11:19:06.323Z
+SUITE FOR COMMIT ddfe37ebba7cbd49fc5e9a5f719e73c81e485513
+FINISHED 2026-12-27T17:22:01.404Z
 VITEST_EXIT=0
