@@ -71,21 +71,24 @@ function removeIndex(dir) {
   for (const part of partsOf(dir)) fs.rmSync(path.join(dir, PARTS, part), { force: true });
 }
 
-/** The sources of a database, by their one spelling, and the folders in which a compiler looks for includes: by the commands, the .clangd files above the sources, the user's config and the environment. */
+/** The sources of a database, by their one spelling, the folders in which a compiler looks for includes, and the files that an option includes: by the commands,
+ *  the .clangd files above the sources, the user's config and the environment. */
 function filesAndFolders(database, env) {
   const sources = new Map();
   const folders = new Set(PATH_VARIABLES.flatMap((name) => (env[name] ?? '').split(path.delimiter)).filter((folder) => path.isAbsolute(folder)));
   const configs = new Map();
-  const everywhere = includeFolders([...valuesOfConfig(textOf(userConfig(env))), ...OPTION_VARIABLES.flatMap((name) => wordsOf(env[name] ?? ''))]);
+  const forced = new Set();
+  const everywhere = [valuesOfConfig(textOf(userConfig(env))), ...OPTION_VARIABLES.map((name) => wordsOf(env[name] ?? ''))];
   for (const { file, directory, command, arguments: list } of JSON.parse(database)) {
     const full = path.resolve(directory, file);
     sources.set(samePath(full), full);
     const words = list ?? wordsOf(command ?? '');
-    const lists = [words, ...[list ? '' : command, ...responseFiles(words, directory)].flatMap((text) => [wordsOf(text ?? ''), shellWordsOf(text ?? '')]),
+    const lists = [...everywhere, words, ...[list ? '' : command, ...responseFiles(words, directory)].flatMap((text) => [wordsOf(text ?? ''), shellWordsOf(text ?? '')]),
       ...configsAbove(path.dirname(full), configs).map(([, text]) => valuesOfConfig(text))];
-    for (const folder of [...everywhere, ...lists.flatMap(includeFolders)]) folders.add(path.resolve(directory, folder));
+    for (const folder of lists.flatMap(includeFolders)) folders.add(path.resolve(directory, folder));
+    for (const file of lists.flatMap(forcedIncludes)) { forced.add(file); folders.add(directory); }
   }
-  return { sources, folders: [...folders] };
+  return { sources, folders: [...folders], forced: [...forced] };
 }
 
 /** The words as a Unix shell and most response files have them: a backslash keeps the next character, and quotes of both kinds hold words together.
@@ -108,10 +111,15 @@ function valuesOfConfig(text) {
   });
 }
 
-/** The values of the options that name an include folder: -I and its relatives, joined to the value or before it. */
-function includeFolders(words) {
+/** The values of the options that name an include folder: -I and its relatives. */
+const includeFolders = (words) => valuesOf(words, /^(?:[-/]I|-isystem|-iquote|-idirafter|-cxx-isystem|--include-directory=?|[-/]imsvc|[-/]external:I)(.*)$/u);
+/** The files that an option includes before the first line. */
+const forcedIncludes = (words) => valuesOf(words.filter((word) => word !== '-Xclang'), /^(?:[-/]FI|--include(?!-)=?|-include(?!-)|-imacros)(.*)$/u);
+
+/** A value stands behind its option, joined to it or as the next word. */
+function valuesOf(words, option) {
   return words.flatMap((word, at) => {
-    const [, value] = /^(?:[-/]I|-isystem|-iquote|-idirafter|-cxx-isystem|--include-directory=?|[-/]imsvc|[-/]external:I)(.*)$/u.exec(word) ?? [];
+    const [, value] = option.exec(word) ?? [];
     return value === undefined ? [] : [value || words[at + 1]].filter(Boolean);
   });
 }

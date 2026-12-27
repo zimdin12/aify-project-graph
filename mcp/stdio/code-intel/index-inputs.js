@@ -25,14 +25,14 @@ const NAMED = /"([^"\r\n]+)"|<([^<>\r\n]+)>|([^\s"'<>(),;:*?|=]+\.[\w+]+)/gu;
 const nameOf = (file) => path.posix.basename(file.replaceAll('\\', '/')).toLowerCase();
 
 /**
- * The inputs of the index in `dir`. `sources` are the files with a command, by their one spelling, and `folders` the ones that
- * a compiler looks for includes in.
+ * The inputs of the index in `dir`. `sources` are the files with a command, by their one spelling, `folders` the ones that a
+ * compiler looks for includes in, and `forced` the files that an option includes.
  *   holds()     nothing changed that counts
  *   needsAll()  the whole index must be built again. If not, clangd itself builds what changed.
  *   unseen()    clangd has read files since the last answer, so that one says nothing about those
  *   save()      from now on compare with the files as they are now. Call it before clangd starts.
  */
-export function inputsOf({ dir, projectRoot, sources, folders }) {
+export function inputsOf({ dir, projectRoot, sources, folders, forced }) {
   const record = recordOf(dir);
   const texts = new Map();
   let before = load(path.join(dir, INPUTS));
@@ -87,10 +87,11 @@ export function inputsOf({ dir, projectRoot, sources, folders }) {
     const says = [...inputs()].filter(([, file]) => isBelow(projectRoot, file)).map(([key, file]) => [file, textOf(key, file, disk).operands]);
     const names = new Set(says.flatMap(([, operands]) => operands.map(nameOf)));
     const own = says.filter(([file]) => isOpen.has(samePath(file)));
-    const asked = new Set(own.flatMap(([, operands]) => operands));
-    const places = new Map([...own.map(([file, operands]) => [path.dirname(file), operands]), ...folders.map((folder) => [folder, [...asked]])]
-      .flatMap(([folder, operands]) => operands.map((operand) => [path.join(folder, operand), operand])));
-    return { names, asked, isOpen, places, there: new Set([...open.filter((file) => isHeader(file) || names.has(nameOf(file))), ...[...places.keys()].filter(disk.has)]) };
+    const asked = new Set([...forced, ...own.flatMap(([, operands]) => operands)]);
+    const all = byFolder(asked);
+    const places = new Map([...own.map(([file, operands]) => [path.dirname(file), byFolder(operands)]), ...folders.map((folder) => [folder, all])]
+      .flatMap(([folder, operands]) => filesAt(folder, operands, disk)));
+    return { names, asked, isOpen, places, there: new Set([...open.filter((file) => isHeader(file) || names.has(nameOf(file))), ...places.keys()]) };
   }
 
   /** The includes of a file, read again only when it changed. */
@@ -112,17 +113,34 @@ export function inputsOf({ dir, projectRoot, sources, folders }) {
   }
 }
 
-/** The disk for one answer: each file is looked at once, and each folder is listed once. There are up to 100,000 places an include could find a file. */
+/** Includes by the folder that is written in them. */
+function byFolder(operands) {
+  const groups = new Map();
+  for (const operand of operands) {
+    const folder = path.dirname(operand);
+    if (!groups.has(folder)) groups.set(folder, []);
+    groups.get(folder).push(operand);
+  }
+  return groups;
+}
+
+/** The files that these includes find from a folder, each with its include. */
+function filesAt(folder, groups, disk) {
+  return [...groups].flatMap(([below, operands]) => {
+    const place = path.join(folder, below);
+    const names = disk.list(place);
+    return names.size === 0 ? [] : operands.filter((operand) => names.has(samePath(path.basename(operand))))
+      .map((operand) => [path.join(place, path.basename(operand)), operand]).filter(([file]) => disk.look(file).isFile);
+  });
+}
+
+/** The disk for one answer: each file is looked at once, and each folder is listed once. */
 function lookAtDisk() {
   const looks = new Map();
   const lists = new Map();
   const lookOnce = (file) => { if (!looks.has(file)) looks.set(file, look(file)); return looks.get(file); };
-  const has = (file) => {
-    const folder = path.dirname(file);
-    if (!lists.has(folder)) lists.set(folder, namesIn(folder));
-    return lists.get(folder).has(samePath(path.basename(file))) && lookOnce(file).isFile;
-  };
-  return { look: lookOnce, has };
+  const list = (folder) => { if (!lists.has(folder)) lists.set(folder, namesIn(folder)); return lists.get(folder); };
+  return { look: lookOnce, list };
 }
 
 function namesIn(folder) {

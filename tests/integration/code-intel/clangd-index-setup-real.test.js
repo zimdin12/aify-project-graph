@@ -215,11 +215,13 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
     ['-I', '-Ibuild -Idefaults'],
     ['-I outside the project', '-I../headers -Idefaults', '../headers'],
     ['a .clangd file', '-idirafter defaults', 'build', { '.clangd': 'CompileFlags: { Add: [-Ibuild] }\n' }],
+    ['-I for a header that an option includes', '-include mode.h -Ibuild -Idefaults', 'build', { 'guard.cpp': plainGuard }],
+    ['-I for one that a .clangd file includes', '-Ibuild -Idefaults', 'build', { '.clangd': 'CompileFlags: { Add: [-include, mode.h] }\n', 'guard.cpp': plainGuard }],
     ['a .clangd file with a space in the folder', '-idirafter defaults', 'build/made code', { '.clangd': 'CompileFlags: { Add: ["-Ibuild/made code"] }\n' }],
     ['the environment', '-idirafter defaults', 'build', {}, () => ({ CPATH: path.join(repoRoot, 'build') })],
   ])('★★★ answers with a call that a new header switched on which comes before the one in use, by %s', async (_, flags, folder = 'build', files = {}, env = () => ({})) => {
     for (const each of ['build/made code', 'defaults']) fs.mkdirSync(path.join(repoRoot, each), { recursive: true });
-    for (const [name, text] of Object.entries({ ...files, 'defaults/mode.h': '#define ENABLE 0\n', 'guard.cpp': `#include <mode.h>\n${plainGuard}` })) fs.writeFileSync(path.join(repoRoot, name), text);
+    for (const [name, text] of Object.entries({ 'defaults/mode.h': '#define ENABLE 0\n', 'guard.cpp': `#include <mode.h>\n${plainGuard}`, ...files })) fs.writeFileSync(path.join(repoRoot, name), text);
     withFlags(flags);
     const running = worker(env());
     expect(await running.callers()).toEqual(['plain.cpp']);
