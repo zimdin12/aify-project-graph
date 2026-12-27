@@ -55,11 +55,20 @@ beforeAll(async () => {
   write('more.cpp', '#include "pump.h"\nint Pump::stop() { return 0; }\n');
   write('includes.cpp', '#include "pump.h"\nint includes(Pump& p) { return p.start(1) + drain(2) + Pump::stop(); }\n');
   write('elsewhere.cpp', 'int elsewhere() { return drain(3); }\n');
-  // PHP and Go see what is declared in their own folder without an import. A method of the same name is still only a name.
+  // The class of a method has to be a class: utility.h has a function with that name.
+  write('reactor.h', '#pragma once\nstruct Reactor { static int coolant(); };\n');
+  write('utility.h', '#pragma once\nnamespace factory { inline int Reactor() { return 8; } }\n');
+  write('pieces.cpp', '#include "reactor.h"\n#include "utility.h"\nint Reactor::coolant() { return factory::Reactor(); }\n');
+  write('real.cpp', '#include "reactor.h"\nint real() { return Reactor::coolant(); }\n');
+  write('client.cpp', '#include "utility.h"\nint client() { return coolant(); }\n');
+  // PHP and Go see what is declared in their own namespace without an import. A method of the same name is still only a name.
   mkdirSync(join(root, 'models')); mkdirSync(join(root, 'pkg')); mkdirSync(join(root, 'cmd'));
   write('models/Owner.php', '<?php\nnamespace Models;\nclass Owner { public function label() { return 1; } }\n');
   write('models/Boat.php', '<?php\nnamespace Models;\nclass Boat { public function owner() { return $this->belongsTo(Owner::class); } }\n');
   write('models/Dinghy.php', '<?php\nnamespace Models;\nclass Dinghy { public function sign() { return (new Owner())->label(); } }\n');
+  write('models/Pirate.php', '<?php\nnamespace Other;\nclass Pirate { public function owner() { return Owner::class; } }\n');
+  write('models/Guest.php', '<?php\nnamespace Other;\nuse Models\\Owner;\nclass Guest { public function owner() { return Owner::class; } }\n');
+  write('cmd/Mate.php', '<?php\nnamespace Models;\nclass Mate { public function owner() { return Owner::class; } }\n');
   write('models/Buoy.php', '<?php\nnamespace Models;\nclass Buoy { public function text($x) { return $x->label(); } }\n');
   write('cmd/Notice.php', '<?php\nnamespace Cmd;\nfunction notice() { return Owner::class; }\n');
   write('pkg/tide.go', 'package pkg\n\nfunc Tide() int { return 1 }\n');
@@ -127,14 +136,22 @@ it('★★★ takes the header of a C++ definition for its declaration', async (
   const elsewhere = await value({ changes:[change(file('more.cpp'))], watches:[watch(file('includes.cpp'))] });
   expect(elsewhere.reached, 'a method defined in a file with another name than its header').toHaveLength(1);
 });
-it('★★★ follows a link inside a folder that is a namespace, where nobody writes an import', async () => {
+it('takes only a class for the class of a C++ method', async () => {
+  const out = await value({ changes:[change(file('pieces.cpp'))], watches:['real.cpp','client.cpp'].map(p => watch(file(p),p)) });
+  expect(out).toMatchObject({ status: 'bounded', unresolved: [] });
+  expect(out.reached.map(h => h.watchId)).toEqual(['real.cpp']);
+  expect(out.nameOnly, 'CONTROL: the index has a link from the other file').toBeGreaterThan(0);
+});
+it('★★★ follows a link inside a namespace, where nobody writes an import', async () => {
   const reached = async (changed, paths) => {
     const out = await value({ changes:[change(file(changed))], watches: paths.map(p => watch(file(p),p)) });
     expect(out).toMatchObject({ status: 'bounded', unresolved: [] });
     expect(out.nameOnly, 'CONTROL: the index has the other links').toBeGreaterThan(0);
     return out.reached.map(h => h.watchId);
   };
-  expect(await reached('models/Owner.php', ['models/Boat.php','models/Buoy.php','cmd/Notice.php'])).toEqual(['models/Boat.php']);
+  expect(await reached('models/Owner.php', ['models/Boat.php','models/Buoy.php','models/Pirate.php','models/Guest.php','cmd/Notice.php','cmd/Mate.php']),
+    'in the folder but another namespace: Pirate; with an import: Guest; in another folder but the same namespace: Mate').toEqual(expect.arrayContaining(['models/Boat.php','models/Guest.php','cmd/Mate.php']));
+  expect(await reached('models/Owner.php', ['models/Buoy.php','models/Pirate.php','cmd/Notice.php'])).toEqual([]);
   const label = { ...file('models/Owner.php'), kind: 'method', name: 'label', parentClass: 'Owner' };
   const named = await value({ changes:[change(label)], watches:['models/Dinghy.php','models/Buoy.php'].map(p => watch(file(p),p)) });
   expect(named.reached.map(h => h.watchId), 'a method of a class that the file uses').toEqual(['models/Dinghy.php']);

@@ -52,10 +52,9 @@ const fileSeeds = JSON.stringify([...CODE_NODE_TYPES, 'Module']);
 const relations = JSON.stringify(IMPACT_FAMILY);
 const importRelations = JSON.stringify(IMPORT_FAMILY);
 const C_FAMILY = new Set(['c', 'cpp']);
-/** Where a folder is a namespace, a file uses the types declared beside it without an import. In Go it sees everything there. */
-const TYPES_OF_FOLDER = new Set(['php', 'java']);
+/** Where files share a namespace, one uses the types of another without an import. In Go it sees everything in its package. */
+const SHARED_TYPES = new Set(['php', 'java']);
 const TYPES = JSON.stringify(['Class', 'Interface', 'Type']);
-const sameFolder = (a, b) => posix.dirname(a) === posix.dirname(b);
 const stem = path => posix.basename(path, posix.extname(path));
 const columns = 'id, type, label, file_path, start_line, end_line, extra';
 
@@ -67,6 +66,7 @@ class ImpactView extends GraphView {
     this.db = db;
     this.files = new Map();
     this.imports = new Map();
+    this.namespaces = new Map();
   }
 
   parsedFile(path) {
@@ -106,13 +106,23 @@ class ImpactView extends GraphView {
     return [file, ...rows];
   }
 
-  /** The files a file imports, and those it takes a type from in its own folder where that needs no import. */
+  /** The namespace a file is in: its module name without its own. For PHP that is the declared one, for others the folder. */
+  namespaceOf(path) {
+    if (!this.namespaces.has(path)) {
+      // The plus sign keeps SQLite on the few nodes of the file. By type it reads every module of the project.
+      const { label = '' } = this.db.get("SELECT label FROM nodes WHERE file_path=$path AND +type='Module' ORDER BY start_line LIMIT 1", { path }) ?? {};
+      this.namespaces.set(path, label.endsWith(`.${stem(path)}`) ? label.slice(0, -stem(path).length - 1) : '');
+    }
+    return this.namespaces.get(path);
+  }
+
+  /** The files a file imports, and those it takes a type from in its own namespace where that needs no import. */
   importsOf(path) {
     if (!this.imports.has(path)) {
       const used = this.db.all(`SELECT DISTINCT t.file_path AS path, t.language, e.relation IN (SELECT value FROM json_each($importRelations)) AS imported
         FROM nodes f JOIN edges e ON e.from_id=f.id JOIN nodes t ON t.id=e.to_id WHERE f.file_path=$path
         AND (e.relation IN (SELECT value FROM json_each($importRelations)) OR t.type IN (SELECT value FROM json_each($types)))`, { path, importRelations, types: TYPES });
-      this.imports.set(path, new Set(used.filter(row => row.imported || (TYPES_OF_FOLDER.has(row.language) && sameFolder(row.path, path))).map(row => row.path)));
+      this.imports.set(path, new Set(used.filter(row => row.imported || (SHARED_TYPES.has(row.language) && this.namespaceOf(row.path) === this.namespaceOf(path))).map(row => row.path)));
     }
     return this.imports.get(path);
   }
@@ -124,23 +134,23 @@ class ImpactView extends GraphView {
    */
   declares(header, { file_path: path, language, extra }) {
     return C_FAMILY.has(language) && this.importsOf(path).has(header) && (stem(header) === stem(path)
-      || this.holds(header, JSON.parse(extra ?? '{}')?.parent_class));
+      || this.holdsType(header, JSON.parse(extra ?? '{}')?.parent_class));
   }
 
-  holds(path, name) {
-    return Boolean(name) && this.db.get('SELECT 1 FROM nodes WHERE file_path=$path AND label=$name LIMIT 1', { path, name }) !== undefined;
+  holdsType(path, name) {
+    return Boolean(name) && this.db.get('SELECT 1 FROM nodes WHERE file_path=$path AND label=$name AND +type IN (SELECT value FROM json_each($types)) LIMIT 1', { path, name, types: TYPES }) !== undefined;
   }
 
   /**
    * Whether more than a shared name ties a link to its target: a language server, an import of a file that declares it, or
-   * a folder that is a namespace. Without that, `assert.match()` leads to any method of the project called `match`. An override is tied by its class.
+   * a namespace both are in. Without that, `assert.match()` leads to any method of the project called `match`. An override is tied by its class.
    */
   supported({ to_id: to, relation, provenance, written }) {
     if (relation === 'OVERRIDDEN_BY' || resolutionOf({ relation, provenance }) === 'compiler') return true;
     const target = this.db.get(`SELECT ${columns}, language FROM nodes WHERE id=$id`, { id: to });
     const imports = this.importsOf(written);
     return written === target.file_path || imports.has(target.file_path) || [...imports].some(path => this.declares(path, target))
-      || (target.language === 'go' && sameFolder(written, target.file_path));
+      || (target.language === 'go' && this.namespaceOf(written) === this.namespaceOf(target.file_path));
   }
 
   edges(id, remaining) {
