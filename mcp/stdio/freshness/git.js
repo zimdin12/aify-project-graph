@@ -8,14 +8,6 @@ import {
   pathContainsIgnoredDir,
 } from '../ingest/ignored-dirs.js';
 
-function normalizeLines(stdout) {
-  return stdout
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => line.replace(/\\/g, '/'));
-}
-
 // ⛔ A SYNCHRONOUS READER EXISTS BECAUSE ONE CALLER CANNOT AWAIT. The structural digest is captured
 // inside the rebuild transaction, and it must re-read HEAD there to prove the commit it is about to
 // publish under has not moved since the run began. Same shape as getDirtyFileEntries below: the
@@ -38,7 +30,9 @@ export async function getDirtyFiles(repoRoot) {
 }
 
 export function getDirtyFileEntriesSync(repoRoot) {
-  const stdout = execGit(repoRoot, ['status', '--porcelain']);
+  // -z: without it git puts quotes around a name with a space and writes "ü" as "\303\274", so the file is never found.
+  // --no-renames: a moved file is its old and its new name, each an entry of its own.
+  const stdout = execGit(repoRoot, ['status', '--porcelain', '--no-renames', '-z']);
   // Git has applied its own rules to what it names here, and names a tracked file whatever they say. So only our own names
   // are left to apply. A folder git names as a whole is walked, and that walk needs the full rule; it is read only then.
   const ownIgnores = loadEffectiveIgnoredDirs(repoRoot, { skipGitignore: true });
@@ -46,7 +40,7 @@ export function getDirtyFileEntriesSync(repoRoot) {
   const ignoredDirs = () => (fullIgnores ??= loadEffectiveIgnoredDirs(repoRoot));
 
   return stdout
-    .split(/\r?\n/u)
+    .split('\0')
     .map(parseStatusLine)
     .filter(Boolean)
     .flatMap((entry) => expandEntry(repoRoot, entry, ignoredDirs))
@@ -93,8 +87,8 @@ export async function getChangedFiles(repoRoot, fromRef, toRef = 'HEAD') {
 }
 
 // Shared sync git-diff name-only helper. Used by verify mode (which stays
-// sync) and the async getChangedFiles wrapper so both get identical line
-// normalization (trim, drop blanks, backslash→slash).
+// sync) and the async getChangedFiles wrapper. Names come with -z, as in
+// getDirtyFileEntriesSync.
 //
 // ⛔ RETURNS null WHEN THE DIFF COULD NOT BE COMPUTED — never [].
 //
@@ -144,8 +138,8 @@ export function getChangedFilesSync(repoRoot, fromRef, toRef = 'HEAD') {
     // The incremental graph and a clean rebuild simply disagreed, and nothing had ever
     // compared them. A plain delete was handled correctly — only a RENAME hid, because
     // only a rename is something git helpfully collapses for you.
-    const stdout = execGit(repoRoot, ['diff', '--no-renames', '--name-only', `${fromRef}..${toRef}`]);
-    return normalizeLines(stdout);
+    const stdout = execGit(repoRoot, ['diff', '--no-renames', '--name-only', '-z', `${fromRef}..${toRef}`]);
+    return stdout.split('\0').filter(Boolean);
   } catch {
     return null;
   }
@@ -241,14 +235,9 @@ export function resolveGraphRoot(repoRoot, { env = process.env, fsExists = exist
 }
 
 function parseStatusLine(line) {
-  const trimmed = String(line || '').trimEnd();
-  if (!trimmed) return null;
-  const status = trimmed.slice(0, 2);
-  let filePath = trimmed.slice(3).trim();
+  const status = line.slice(0, 2);
+  const filePath = line.slice(3);
   if (!filePath) return null;
-  if (filePath.includes(' -> ')) {
-    filePath = filePath.split(' -> ').at(-1) ?? filePath;
-  }
   return {
     status,
     path: filePath,

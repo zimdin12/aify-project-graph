@@ -14,6 +14,7 @@ import { getBackend } from '../../code-intel/backends.js';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { getChangedFilesSync } from '../../freshness/git.js';
 
 // HOW MUCH OF THE COLLECTION'S EVIDENCE HAS ALREADY DECAYED.
 //
@@ -53,12 +54,9 @@ export function decayFromCoveredFiles(covered, latest, head, repoRoot) {
   if (!latest?.indexedCommit || !head || !repoRoot) return unknown;
   try {
     if (!Array.isArray(covered) || covered.length === 0) return unknown;
-    const out = execFileSync(
-      'git',
-      ['-C', repoRoot, 'diff', '--name-only', `${latest.indexedCommit}..${head}`],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-    );
-    const changed = new Set(out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean));
+    const changedFiles = getChangedFilesSync(repoRoot, latest.indexedCommit, head);
+    if (!changedFiles) return unknown;
+    const changed = new Set(changedFiles);
     // Records may store OS-native separators; git always reports forward slashes.
     const norm = (f) => String(f).replace(/\\/gu, '/');
     return {

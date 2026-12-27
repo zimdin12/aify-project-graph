@@ -32,7 +32,7 @@ import { RebuildTransaction } from '../storage/rebuild-transaction.js';
 import { SCHEMA_VERSION } from '../storage/schema.js';
 import { upsertNode, getNodesByFile, deleteNode, countNodes } from '../storage/nodes.js';
 import { upsertEdge, deleteEdgesByFile, countEdges } from '../storage/edges.js';
-import { getHeadCommit, getDirtyFileEntries, getChangedFiles } from './git.js';
+import { getHeadCommit, getDirtyFileEntries, getChangedFiles, getChangedFilesSync } from './git.js';
 import { appendAll } from '../util/append-all.js';
 import { loadManifest, writeManifest } from './manifest.js';
 import {
@@ -167,10 +167,6 @@ function buildDeferredPartialResumeResult({ db, manifest, commit }) {
   };
 }
 
-// Line splitter for git plumbing output. Built from a character code so the pattern never has
-// to survive a shell heredoc — five separate 0x08 incidents this session came from exactly that.
-import { execFileSync } from 'node:child_process';
-
 /**
  * Which of a collection's files still have valid evidence after HEAD moved.
  *
@@ -186,8 +182,6 @@ export function salvageableFiles(collectionFiles, changedFiles) {
   if (!changedFiles) return new Set();
   return new Set((collectionFiles ?? []).filter((f) => f && !changedFiles.has(f)));
 }
-
-const NEWLINE_RE = new RegExp(String.fromCharCode(92) + 'r?' + String.fromCharCode(92) + 'n');
 
 // A readable generation can still predate the extraction rules. Readers disclose the same
 // differences that require a full rebuild here, without running a refresh themselves.
@@ -877,12 +871,8 @@ export async function ensureFresh({
             //
             // ⚠ FAILS CLOSED. If the diff cannot be computed we do NOT salvage: an unknown change
             // set is not an empty one, and guessing here re-stamps evidence as compiler-verified.
-            let changed = null;
-            try {
-              const out = execFileSync('git', ['-C', repoRoot, 'diff', '--name-only',
-                `${latest.indexedCommit}..${commit}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-              changed = new Set(out.split(NEWLINE_RE).map((l) => l.trim()).filter(Boolean));
-            } catch { changed = null; }
+            const changedFiles = getChangedFilesSync(repoRoot, latest.indexedCommit, commit);
+            const changed = changedFiles && new Set(changedFiles);
 
             let salvaged = null;
             if (changed) {

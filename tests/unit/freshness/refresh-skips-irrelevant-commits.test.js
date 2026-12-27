@@ -23,7 +23,7 @@ const { openDb } = await import('../../../mcp/stdio/storage/db.js');
 let base; let repo;
 const git = (dir, ...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 const write = (path, text) => { mkdirSync(dirname(join(repo, path)), { recursive: true }); writeFileSync(join(repo, path), text); };
-const commit = () => { git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'change'); };
+const commit = ({ add = true } = {}) => { if (add) git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'change'); };
 const manifestOf = (dir) => JSON.parse(readFileSync(join(dir, '.aify-graph', 'manifest.json'), 'utf8'));
 
 function graphOf(dir) {
@@ -102,6 +102,24 @@ describe('a commit that can change the graph is not', () => {
   ])('★★★ %s', async (_, change) => {
     change(); commit();
     expect(await refreshAndRebuild()).toEqual({ skipped: false });
+  }, 60_000);
+});
+
+describe('git says which files are ignored, and a refresh follows it', () => {
+  it.each([
+    ['takes back one file of an ignored folder with "!"', () => { write('.gitignore', '.aify-graph/\nlib/*\n!lib/tool.js\n'); git(repo, 'rm', '-rq', '--cached', 'lib'); commit(); }, ['lib/tool.js'], ['lib/made.gen.js']],
+    ['ignores a folder at the top only', () => { write('src/lib/deep.js', 'export function deep() { return 1; }\n'); write('.gitignore', '.aify-graph/\n/lib/\n'); git(repo, 'rm', '-rq', '--cached', 'lib'); commit(); }, ['src/lib/deep.js'], ['lib/tool.js']],
+    ['ignores a file in the .gitignore of its own folder', () => { write('lib/.gitignore', 'made.*\n'); git(repo, 'rm', '-q', '--cached', 'lib/made.gen.js'); commit(); }, ['lib/tool.js'], ['lib/made.gen.js']],
+    ['ignores a folder whose files git already tracks', () => { write('.gitignore', '.aify-graph/\nlib\n'); commit(); }, ['lib/tool.js', 'lib/made.gen.js'], []],
+    ['tracks a file that a rule ignores', () => { write('.gitignore', '.aify-graph/\n*.new.js\n'); write('src/x.new.js', 'export function x() { return 1; }\n'); git(repo, 'add', '-f', 'src/x.new.js'); commit(); }, ['src/x.new.js'], []],
+    ['stops tracking a file that a rule ignores', () => { write('.gitignore', '.aify-graph/\nmade.*\n'); commit(); git(repo, 'rm', '-q', '--cached', 'lib/made.gen.js'); commit({ add: false }); }, ['lib/tool.js'], ['lib/made.gen.js']],
+    ['adds files with a space and with letters outside ASCII', () => { write('src/two words.js', 'export function two() { return 1; }\n'); write('src/größe.js', 'export function size() { return 1; }\n'); commit(); }, ['src/two words.js', 'src/größe.js'], []],
+  ])('★★★ a commit that %s', async (_, change, held, gone) => {
+    change();
+    await refreshAndRebuild();
+    const files = graphOf(repo).nodes.filter((n) => n.type === 'File').map((n) => n.file_path);
+    for (const file of held) expect(files).toContain(file);
+    for (const file of gone) expect(files).not.toContain(file);
   }, 60_000);
 });
 
