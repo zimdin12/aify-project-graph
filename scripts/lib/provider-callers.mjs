@@ -2,7 +2,8 @@
 //
 //   args    { symbol, file?, limit? } or { anchor, limit? }
 //   answer  callers   calls the language server ties to this declaration, one entry per calling function, with a line
-//           sameName  calls the index ties to it by its name alone, not checked
+//           sameName  calls the index ties to it by its name alone, not checked: five of them beside checked callers, and as
+//                     many as the limit allows where no server answered, because they are all there is to go on
 //           checkedBy whether the language server answered, and what stopped it
 //
 // The index alone is not enough: a call on an object it cannot type binds to any project function of that name. On
@@ -43,7 +44,7 @@ export async function readCallers({ repoRoot, request, head, invoke }) {
     sameName: {
       matched: unchecked.length,
       files: new Set(unchecked.map(({ path }) => path)).size,
-      links: unchecked.slice(0, SAME_NAME_SHOWN).map(({ path, line }) => ({ path, line, text: textAt(linesOf, path, line) })),
+      links: unchecked.slice(0, asked.answered ? SAME_NAME_SHOWN : request.limit).map(({ path, line, anchor }) => ({ path, line, text: textAt(linesOf, path, line), anchor })),
       note: SAME_NAME_NOTE,
     },
     checkedBy: { languageServer: asked.answered, problem: asked.problem },

@@ -29,6 +29,7 @@ const FILES = {
   'src/aaa.js': "export function aaa(s) {\n  return s.split('-');\n}\n",
   'src/gear.h': 'inline int turn(int a) { return a; }\n',
   'src/use.cpp': '#include "gear.h"\nint go() { return turn(2); }\n',
+  'src/goal.php': '<?php\nfunction goal() {}\nfunction play() { goal(); }\ngoal();\n',
   'src/twins.js': 'export class Left { run() {} }\nexport class Right { run() {} }\n',
 };
 /** A reference as the live handler returns it: `length` characters from `col`, 1-based. */
@@ -97,6 +98,30 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     expect(value.sameName.matched, 'the real calls are among the unchecked, not lost').toBeGreaterThan(value.sameName.links.filter(({ path }) => path === 'src/text.js').length + 1);
   });
 
+  it('★★★ without a server every same-name call is shown up to the limit, and each can be followed further', async () => {
+    const none = { status: 'error', errors: [{ code: 'language_unsupported', message: 'no server' }] };
+    const all = (await ask({ symbol: 'split' }, none)).value.sameName;
+    expect(all.matched, 'CONTROL: more than the five that stand beside checked callers').toBeGreaterThan(5);
+    expect(all.links).toHaveLength(all.matched);
+    expect((await ask({ symbol: 'split', limit: 6 }, none)).value.sameName).toMatchObject({ matched: all.matched, links: { length: 6 } });
+    const words = all.links.find(({ path }) => path === 'src/text.js');
+    expect(words.anchor).toEqual({ kind: 'symbol', path: 'src/text.js', name: 'words' });
+    expect((await ask({ anchor: words.anchor }, none)).value.target, 'the anchor is a question callers takes').toMatchObject({ name: 'words' });
+  });
+
+  it('★★★ a call outside every function is shown, and says that the walk ends there', async () => {
+    const none = { status: 'error', errors: [{ code: 'language_unsupported', message: 'no server' }] };
+    const { links } = (await ask({ symbol: 'goal' }, none)).value.sameName;
+    expect(links.map(({ line, anchor }) => [line, anchor]).sort()).toEqual([[3, { kind: 'symbol', path: 'src/goal.php', name: 'play' }], [4, null]]);
+  });
+
+  it('beside callers a server confirmed, five same-name calls are shown and all are counted', async () => {
+    const { value } = await ask({ symbol: 'split' }, serverSays([REAL[1]]));
+    expect(value.checkedBy.languageServer).toBe(true);
+    expect(value.sameName.matched, 'CONTROL: there are more').toBeGreaterThan(5);
+    expect(value.sameName.links).toHaveLength(5);
+  });
+
   it('★★★ a server still loading is asked twice, and its silence is never zero callers', async () => {
     const recovered = await ask({ symbol: 'split' }, serverSays([], LOADING), serverSays(REAL));
     expect(recovered.asked).toHaveLength(2);
@@ -138,7 +163,7 @@ describe('callers holds what a language server confirmed, and nothing else', () 
 
   it('★★★ a C++ question opens only its own file', async () => {
     const { value, asked } = await ask({ symbol: 'turn' }, serverSays([], { ready: false, cause: 'cold_index' }, 'unknown'));
-    expect(value.sameName.links, 'CONTROL: the index has a call from a file that includes it').toEqual([{ path: 'src/use.cpp', line: 2, text: 'int go() { return turn(2); }' }]);
+    expect(value.sameName.links, 'CONTROL: the index has a call from a file that includes it').toMatchObject([{ path: 'src/use.cpp', line: 2, text: 'int go() { return turn(2); }', anchor: { name: 'go' } }]);
     expect(asked.length).toBeGreaterThan(0);
     for (const { warmupFiles } of asked) expect(warmupFiles).toEqual(['src/gear.h']);
   });
@@ -190,7 +215,7 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     try {
       const { value } = await ask({ symbol: 'split' }, { status: 'error', errors: [{ code: 'language_server_missing', message: 'not installed' }] });
       expect(value.callers).toEqual([]);
-      expect(value.sameName.links).toContainEqual({ path: 'src/router.js', line: 2, text: 'return [path];' });
+      expect(value.sameName.links).toContainEqual(expect.objectContaining({ path: 'src/router.js', line: 2, text: 'return [path];' }));
     } finally { setLeft('INFERRED'); }
   });
 

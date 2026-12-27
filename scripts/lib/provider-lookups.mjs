@@ -82,6 +82,9 @@ function firstPerCaller(edges) {
   return edges.filter(({ from_id: from }) => !seen.has(from) && seen.add(from));
 }
 
+/** The anchor when `callers` takes it as a question. A call outside every function has only its file, and ends the walk. */
+const askable = (anchor) => (parseLookupArgs('callers', { anchor }).ok ? anchor : null);
+
 function findIndexedCallers(db, request) {
   // The window count establishes ambiguity even when the requested candidate page has only one row.
   const { rows: targets, withheld: withheldTargets } = declarations(db, request, request.limit);
@@ -121,7 +124,8 @@ function findIndexedCallers(db, request) {
     callers: compiled.map((e) => ({ from: nodeEntry(view, view.node(e.from_id)), to, type: e.relation,
       provenance: e.provenance, resolution: resolutionOf(e), confidence: null, line: lineOf(e) })),
     // One link per calling function, most of them resting on a matching name; provider-callers.mjs takes out the confirmed ones.
-    links: firstPerCaller(edges).map((e) => ({ fromId: e.from_id, name: e.__label, path: e.__written, line: lineOf(e), imports: importers.has(e.__written) })),
+    links: firstPerCaller(edges).map((e) => ({ fromId: e.from_id, name: e.__label, path: e.__written, line: lineOf(e), imports: importers.has(e.__written),
+      anchor: askable(nodeEntry(view, view.node(e.from_id)).anchor) })),
     withheld: { outsideRepository: { targets: withheldTargets, callers: withheldCallers } },
     locationKind: 'caller_declaration', searchedRelations: [...EXECUTION_FAMILY], unsearchedRelations: [...unsearched],
   } };
