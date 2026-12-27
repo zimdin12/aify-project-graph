@@ -142,6 +142,7 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
     ['-includemode.h', { 'guard.cpp': plainGuard }, '-includemode.h'],
     ['-include in a .clangd file', { 'guard.cpp': plainGuard, '.clangd': 'CompileFlags: { Add: [-include, mode.h] }\n' }],
     ['a file with an ending that says nothing', { 'guard.cpp': `#include "list.def"\n${plainGuard}`, 'list.def': '#include "mode.h"\n' }],
+    ['a header outside the project', { 'guard.cpp': `#include <list.h>\n${plainGuard}`, '../headers/list.h': '#include "mode.h"\n' }, '-I. -I../headers'],
     ['a name that a macro puts together', { 'guard.cpp': `#define TEXT(x) #x\n#define NAMED(x) TEXT(x.h)\n#include NAMED(mode)\n${plainGuard}` }],
   ])('★★★ answers with a call that a header switched on which got in through %s', async (_, files, flags = '') => {
     for (const [name, text] of Object.entries({ ...files, 'mode.h': '#define ENABLE 0\n' })) fs.writeFileSync(path.join(repoRoot, name), text);

@@ -1,6 +1,6 @@
 // Random include graphs and random edits: the answer of a running worker against that of one with a new index. It found an
 // include by a file with an ending of its own, and a build folder named by a relative path, that no other test had.
-// The seed is fixed. For a long run: APG_RANDOM_SEED=5 APG_RANDOM_PROJECTS=9 APG_RANDOM_EDITS=25.
+// The seed is fixed. For a long run: APG_RANDOM_SEED=66 APG_RANDOM_PROJECTS=9 APG_RANDOM_EDITS=25.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -14,7 +14,7 @@ const number = (name, otherwise) => Number(process.env[name] ?? otherwise);
 const PROJECTS = number('APG_RANDOM_PROJECTS', 1);
 const EDITS = number('APG_RANDOM_EDITS', 15);
 
-let seed = number('APG_RANDOM_SEED', 8888);
+let seed = number('APG_RANDOM_SEED', 5);
 const below = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
 const pick = (list) => list[below(list.length)];
 
