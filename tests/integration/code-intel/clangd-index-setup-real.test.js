@@ -9,6 +9,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { databaseDirOfSetup } from '../../../mcp/stdio/code-intel/clangd-index-setup.js';
+import { getLiveSession, shutdownAllSessions } from '../../../mcp/stdio/code-intel/live.js';
 import { clangdAvailable } from './clangd-gate.js';
 
 const APG = path.join(import.meta.dirname, '..', '..', '..', 'bin', 'apg.js');
@@ -67,6 +68,64 @@ describe.skipIf(!clangdAvailable)('two setups on one project (real clangd)', () 
     await withHeader.stop();
     expect(await worker({ CPATH: path.join(dir, 'headers') }).callers(), 'from the stored index').toEqual(['guarded.cpp', 'plain.cpp']);
   }, 120_000);
+});
+
+/** Write the compile database with these files, `flags` for guarded.cpp. */
+const listed = (files, flags = '') => fs.writeFileSync(path.join(repoRoot, 'compile_commands.json'), JSON.stringify(files
+  .map((file) => ({ directory: repoRoot, file, command: `clang++ -std=c++17 ${file === 'guarded.cpp' ? flags : ''} -c ${file}` }))));
+
+describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
+  const ALL = ['target.cpp', 'plain.cpp', 'guarded.cpp'];
+
+  it('★★★ never says ready with the answer of an earlier setup', async () => {
+    listed(['target.cpp', 'plain.cpp']);
+    const running = worker();
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    fs.writeFileSync(path.join(repoRoot, 'later.cpp'), '#include "target.h"\n#ifndef HIDDEN\nint later() { return target(); }\n#endif\n');
+    listed([...ALL, 'later.cpp']);
+    expect(await running.callers(), 'a file added to the database').toEqual(['later.cpp', 'plain.cpp']);
+    listed([...ALL, 'later.cpp'], `-I ${path.join(dir, 'headers').replaceAll('\\', '/')}`);
+    expect(await running.callers(), 'other flags for a listed file').toEqual(['guarded.cpp', 'later.cpp', 'plain.cpp']);
+    fs.writeFileSync(path.join(repoRoot, '.clangd'), 'CompileFlags:\n  Add: [-DHIDDEN]\n');
+    expect(await running.callers(), 'a .clangd file').toEqual(['guarded.cpp', 'plain.cpp']);
+  }, 120_000);
+
+  it('★★★ goes on while its setup stays, and is not cut off when another one takes its place', async () => {
+    try {
+      const first = await getLiveSession({ language: 'cpp', projectRoot: repoRoot });
+      expect(await getLiveSession({ language: 'cpp', projectRoot: repoRoot })).toBe(first);
+      listed(['target.cpp', 'plain.cpp']);
+      const second = await getLiveSession({ language: 'cpp', projectRoot: repoRoot });
+      expect(second).not.toBe(first);
+      expect(first.client.dead, 'another call may still be using it').toBeFalsy();
+      expect(await getLiveSession({ language: 'cpp', projectRoot: repoRoot })).toBe(second);
+      await shutdownAllSessions();
+      await expect.poll(() => [first.client.dead, second.client.dead], { timeout: 10_000, message: 'both end with the server that started them, long before the idle window' }).toEqual([true, true]);
+    } finally { await shutdownAllSessions(); }
+  }, 60_000);
+
+  it('★★★ that is still starting is not handed to a call with a newer setup', async () => {
+    try {
+      const starting = getLiveSession({ language: 'cpp', projectRoot: repoRoot });
+      listed(['target.cpp', 'plain.cpp']);
+      const second = await getLiveSession({ language: 'cpp', projectRoot: repoRoot });
+      const first = await starting;
+      expect(second).not.toBe(first);
+      expect(first.client.dead, 'the first call goes on with its own').toBeFalsy();
+    } finally { await shutdownAllSessions(); }
+  }, 60_000);
+
+  it('★★★ sees a change of a database that APG_COMPILE_DB names, outside the project', async () => {
+    const elsewhere = path.join(dir, 'build');
+    fs.mkdirSync(elsewhere);
+    const flags = (text) => fs.writeFileSync(path.join(elsewhere, 'compile_commands.json'), JSON.stringify(ALL
+      .map((file) => ({ directory: repoRoot, file: path.join(repoRoot, file), command: `clang++ -std=c++17 ${text} -c ${file}` }))));
+    flags('-DUNUSED');
+    const running = worker({ APG_COMPILE_DB: elsewhere });
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    flags(`-I ${path.join(dir, 'headers').replaceAll('\\', '/')}`);
+    expect(await running.callers()).toEqual(['guarded.cpp', 'plain.cpp']);
+  }, 60_000);
 });
 
 describe('the folder of a setup, chosen by two processes', () => {

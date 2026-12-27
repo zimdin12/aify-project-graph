@@ -20,7 +20,9 @@ const NODE_LSP_COLD_TIMEOUT_MS = 30000;
 function cppSpawnFor(projectRoot) {
   let compileDb = null;
   try { compileDb = prepareCompileDb({ projectRoot }); } catch { compileDb = null; }
-  return buildClangdSpawn({ projectRoot, compileDb });
+  const start = buildClangdSpawn({ projectRoot, compileDb });
+  // The folder in the arguments stands for the setup, but it stays when a file is added; the hash changes then too.
+  return { ...start, setup: JSON.stringify([start.command, start.args, compileDb?.dbHash]) };
 }
 
 function tsSpawnFor(projectRoot) {
