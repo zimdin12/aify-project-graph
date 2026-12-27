@@ -17,7 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { changedBetween } from './source-files.js';
-import { reachOf } from './include-reach.js';
+import { leadOf, reachOf } from './include-reach.js';
 
 const DATABASE = 'compile_commands.json';
 const COMMANDS = 'commands.json';
@@ -62,27 +62,35 @@ export function claimFolder({ codeIntelDir, database, files = new Map(), ...star
   });
 }
 
+/** Make the index in a folder one that holds for these files, and write down what it is built with. */
 function bringUpToDate(dir, { files, database, commands }) {
-  removeReached(dir, files, database);
+  const before = mapIn(path.join(dir, FILES));
+  const now = new Map([...files].map(([file, state]) => [file, before?.get(file)?.state === state ? before.get(file) : { state, lead: hash(leadOf(file)) }]));
+  const parts = partsOf(dir);
+  const reached = parts.length === 0 ? new Set() : before && reachedSince(before, now, database);
+  for (const part of parts) if (reached === null || reached.has(PART.exec(part)[1].toLowerCase())) fs.rmSync(path.join(dir, PARTS, part), { force: true });
   // Files that left the database stay in the list: parts of the index still come from their old commands.
   writeIfOther(path.join(dir, COMMANDS), JSON.stringify([...new Map([...builtWith(dir) ?? [], ...commands])]));
   writeIfOther(path.join(dir, DATABASE), database);
   // Last, so that a start that ends halfway leaves the changes to the next one. Its time is that of the last start.
-  fs.writeFileSync(path.join(dir, FILES), JSON.stringify([...files]));
+  fs.writeFileSync(path.join(dir, FILES), JSON.stringify([...now]));
 }
 
-/** Remove the parts of the index that a file changed since the last start can reach, or all when that is unknown. */
-function removeReached(dir, files, database) {
-  const parts = partsOf(dir);
-  if (parts.length === 0) return;
-  const before = mapIn(path.join(dir, FILES));
-  const changed = before === null ? null : changedBetween(before, files);
-  if (changed?.length === 0) return;
+/** The names of the files that a change between two looks can reach. */
+function reachedSince(before, now, database) {
+  const changed = changedBetween(statesOf(before), statesOf(now));
+  if (changed.length === 0) return new Set();
   const entries = JSON.parse(database).map(({ file, directory, command, arguments: list }) => ({ file, directory, words: withResponseFiles(list ?? wordsOf(command ?? ''), directory) }));
-  const reached = changed && reachOf(changed, { files: files.keys(), forced: entries.flatMap(forcedIncludes), defined: (macro) => entries.some(({ words }) => words.some((word) => word.includes(macro))) });
-  for (const part of parts) if (reached === null || reached.has(PART.exec(part)[1].toLowerCase())) fs.rmSync(path.join(dir, PARTS, part), { force: true });
+  return reachOf(changed, {
+    led: changed.filter((file) => before.get(file)?.lead !== now.get(file)?.lead),
+    files: [...now.keys()],
+    compiled: entries.map(({ file }) => file),
+    forced: entries.flatMap(forcedIncludes),
+    defined: (macro) => entries.some(({ words }) => words.some((word) => word.includes(macro))),
+  });
 }
 
+const statesOf = (files) => new Map([...files].map(([file, { state }]) => [file, state]));
 const withResponseFiles = (words, directory) => [...words, ...responseFiles(words, directory).flatMap((text) => wordsOf(text ?? ''))];
 
 /** The pairs of a source file and a file that its command includes before the first line, as CMake does with a precompiled header. */
