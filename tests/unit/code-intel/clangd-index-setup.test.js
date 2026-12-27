@@ -13,6 +13,8 @@ let clangd;
 const codeIntelDir = () => path.join(dir, '.aify-graph', 'code-intel');
 const entry = (file, flags = '-DENABLE=0', directory = '/r/build') => ({ directory, file: `/r/${file}`, command: `clang++ ${flags} -o ${file}.o -MD -MT ${file}.o -MF ${file}.d -c /r/${file}` });
 const TWO = [entry('a.cpp'), entry('b.cpp')];
+const inRepo = (name, text) => { fs.mkdirSync(path.join(dir, 'src'), { recursive: true }); fs.writeFileSync(path.join(dir, name), text); };
+const RESPONSE = () => [{ directory: dir, file: 'src/a.cpp', command: 'clang++ "@f.rsp" -c src/a.cpp' }];
 const A = ['/msvc/include', '/sdk/include'].join(path.delimiter);
 /** The folder clangd is started with for one question, as the live verbs and a collection start it. */
 const start = (entries = TWO, env = { INCLUDE: A }) => {
@@ -50,6 +52,9 @@ describe('the folder clangd keeps its index in', () => {
     ['other flags for one file', () => start([entry('a.cpp', '-DENABLE=1'), entry('b.cpp')])],
     ['two files that swap their flags', () => start([entry('a.cpp', '-DENABLE=1'), entry('b.cpp', '-DENABLE=0')]), () => start([entry('a.cpp', '-DENABLE=0'), entry('b.cpp', '-DENABLE=1')])],
     ['the two commands of one file in another order', () => start([entry('a.cpp', '-DENABLE=1'), entry('a.cpp')]), () => start([entry('a.cpp'), entry('a.cpp', '-DENABLE=1')])],
+    ['other flags under another spelling of the file', () => start([{ ...entry('a.cpp', '-DENABLE=1'), file: '../a.cpp' }, entry('b.cpp')])],
+    ['another text in a response file', () => { inRepo('f.rsp', '@more.rsp'); inRepo('more.rsp', '-DENABLE'); return start(RESPONSE()); }, () => { inRepo('f.rsp', '@more.rsp'); inRepo('more.rsp', '-O1'); return start(RESPONSE()); }],
+    ['another .clangd above a file', () => { inRepo('.clangd', 'CompileFlags: { Add: [-DENABLE] }'); return start(RESPONSE()); }, () => { inRepo('.clangd', 'CompileFlags: {}'); return start(RESPONSE()); }],
     ['another working directory', () => start(TWO.map((e) => ({ ...e, directory: '/r/other' })))],
   ])('is another one with %s, and the first is still there afterwards', (name, change, before = start) => {
     const first = before();
@@ -80,6 +85,14 @@ describe('the folder clangd keeps its index in', () => {
     const first = start();
     start([entry('a.cpp')]);
     expect(start([entry('a.cpp'), entry('b.cpp', '-DENABLE=1')])).not.toBe(first);
+  });
+
+  it('is never one that is there with its list of commands lost: the index in it is of unknown commands', () => {
+    const first = start();
+    fs.rmSync(path.join(first, 'commands.json'));
+    const second = start();
+    expect(second).not.toBe(first);
+    expect(start()).toBe(second);
   });
 
   it('does not depend on how an include path is spelled', () => {

@@ -4,13 +4,15 @@
 //
 // So each setup has its own folder, with its own copy of the database and its own index. Two sessions with different
 // setups, one of an older version included, never write into the same index, whenever they start and however long they
-// live. A setup is the clangd program, the variables and trusted compilers that decide which headers it finds, and the
-// command of every file. A file that is new in the database does not make a new setup, or each one would cost a rebuild.
+// live. A setup is what clangd is started with (the program, the variables and trusted compilers that decide which headers
+// it finds, the user's config) and what each source file is compiled with (its commands, the response files in them, the
+// .clangd files above it). A file that is new in the database does not make a new setup, or each one would cost a rebuild.
 //
 // Choosing a folder and writing its list of commands happen under one lock, so two sessions cannot both add a file with
 // different commands. Folders are not removed: nothing here can tell whether another session still uses one.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 
@@ -28,11 +30,10 @@ const hash = (value) => crypto.createHash('sha256').update(JSON.stringify(value)
 /** The folder to start clangd with for this database (its text): one built with the same setup, or a new one. */
 export function databaseDirOfSetup({ codeIntelDir, database, command, queryDriver = null, env = process.env }) {
   const commands = commandsByFile(database);
-  const environment = hash([programOf(command, env), queryDriver, PATH_VARIABLES.map((name) => pathList(env[name])), OPTION_VARIABLES.map((name) => env[name] ?? '')]);
+  const environment = hash([programOf(command, env), queryDriver, PATH_VARIABLES.map((name) => pathList(env[name])), OPTION_VARIABLES.map((name) => env[name] ?? ''), textOf(userConfig(env))]);
   return underLock(codeIntelDir, () => {
     const known = setupDirs(codeIntelDir).filter((dir) => path.basename(dir).startsWith(`${PREFIX}${environment}-`));
-    const dir = known.find((candidate) => agrees(commands, builtWith(candidate))) ?? path.join(codeIntelDir, `${PREFIX}${environment}-${hash([...commands])}`);
-    fs.mkdirSync(dir, { recursive: true });
+    const dir = known.find((candidate) => agrees(commands, builtWith(candidate))) ?? newDir(codeIntelDir, environment);
     // Files that left the database stay in the list: parts of the index still come from their old commands.
     writeIfOther(path.join(dir, COMMANDS), JSON.stringify([...new Map([...builtWith(dir) ?? [], ...commands])]));
     writeIfOther(path.join(dir, DATABASE), database);
@@ -65,18 +66,61 @@ function programOf(command, env) {
 
 /** The folders of a path list in their order, without the spellings that make no difference: "a;b;" and "a\;b". */
 function pathList(value = '') {
-  const same = process.platform === 'win32' ? (dir) => dir.replaceAll('\\', '/').toLowerCase() : (dir) => dir;
-  return [...new Set(value.split(path.delimiter).map((dir) => same(dir.trim()).replace(/(?<=.)\/+$/u, '')).filter(Boolean))];
+  return [...new Set(value.split(path.delimiter).map((dir) => samePath(dir.trim()).replace(/(?<=.)\/+$/u, '')).filter(Boolean))];
 }
 
-/** What each file is compiled with, where: relative include paths start at the directory. For a file that is there twice
- *  the order counts, because clangd takes the first. */
-function commandsByFile(text) {
+/** What each source file is compiled with. The key is where the file is, however the database spells it. For a file that is
+ *  there twice the order counts, because clangd takes the first. */
+function commandsByFile(database) {
   const byFile = new Map();
-  for (const { file, directory, command, arguments: list } of JSON.parse(text)) {
-    byFile.set(file, [...(byFile.get(file) ?? []), hash([directory, command ?? null, list ?? null])]);
+  const configs = new Map();
+  for (const { file, directory, command, arguments: list } of JSON.parse(database)) {
+    const place = samePath(path.resolve(directory, file));
+    const parts = list ?? wordsOf(command ?? '');
+    byFile.set(place, [...(byFile.get(place) ?? []), hash([directory, command ?? null, list ?? null, responseFiles(parts, directory), configsAbove(path.dirname(place), configs)])]);
   }
   return byFile;
+}
+
+const samePath = (file) => (process.platform === 'win32' ? file.replaceAll('\\', '/').toLowerCase() : file);
+const wordsOf = (text) => [...text.matchAll(/(?:[^\s"]|"[^"]*")+/gu)].map(([word]) => word.replaceAll('"', ''));
+
+function textOf(file) {
+  try { return fs.readFileSync(file, 'utf8'); } catch { return null; }
+}
+
+/** The text of each `@file` among the words, and of those named in it. */
+function responseFiles(words, directory, seen = new Set()) {
+  return words.filter((word) => word.startsWith('@')).flatMap((word) => {
+    const file = path.resolve(directory, word.slice(1));
+    if (seen.has(file)) return [];
+    seen.add(file);
+    const text = textOf(file);
+    return [text, ...responseFiles(wordsOf(text ?? ''), directory, seen)];
+  });
+}
+
+/** The .clangd files that hold for a source file in `dir`. `known` keeps the answer for each folder. */
+function configsAbove(dir, known) {
+  if (!known.has(dir)) {
+    const above = path.dirname(dir);
+    known.set(dir, [textOf(path.join(dir, '.clangd')), ...(above === dir ? [] : configsAbove(above, known))].filter((text) => text !== null));
+  }
+  return known.get(dir);
+}
+
+function userConfig(env) {
+  const base = process.platform === 'win32' ? env.LOCALAPPDATA ?? ''
+    : process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Preferences') : env.XDG_CONFIG_HOME ?? path.join(os.homedir(), '.config');
+  return path.join(base, 'clangd', 'config.yaml');
+}
+
+/** A folder that was never there. One whose list of commands is lost keeps its index, so it is not taken again. */
+function newDir(codeIntelDir, environment) {
+  for (let n = 1; ; n += 1) {
+    const dir = path.join(codeIntelDir, `${PREFIX}${environment}-${n}`);
+    if (!fs.existsSync(dir)) { fs.mkdirSync(dir); return dir; }
+  }
 }
 
 /** Every command a folder's index was ever built with, or null when that is unknown. */
@@ -90,9 +134,7 @@ const agrees = (commands, built) => built !== null
 
 /** Another session may be reading the file, so it is replaced in one step. */
 function writeIfOther(file, text) {
-  let present = null;
-  try { present = fs.readFileSync(file, 'utf8'); } catch { /* new */ }
-  if (present === text) return;
+  if (textOf(file) === text) return;
   const next = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(next, text);
   fs.renameSync(next, file);
