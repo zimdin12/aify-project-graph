@@ -1,31 +1,31 @@
  The full suite in 16 separate vitest runs, at most 4 workers each. Every test file on disk ran in exactly one.
 
-   run 1: 40 files, 379 passed, 0 skipped, exit 0, 47 s
-   run 2: 40 files, 389 passed, 1 skipped, exit 0, 15 s
-   run 3: 40 files, 310 passed, 1 skipped, exit 0, 74 s
-   run 4: 40 files, 245 passed, 1 skipped, exit 0, 25 s
-   run 5: 40 files, 348 passed, 1 skipped, exit 0, 22 s
-   run 6: 40 files, 387 passed, 0 skipped, exit 0, 16 s
-   run 7: 40 files, 333 passed, 0 skipped, exit 0, 28 s
-   run 8: 40 files, 225 passed, 0 skipped, exit 0, 26 s
-   run 9: 40 files, 328 passed, 0 skipped, exit 0, 36 s
-   run 10: 40 files, 297 passed, 0 skipped, exit 0, 44 s
-   run 11: 40 files, 303 passed, 0 skipped, exit 0, 27 s
-   run 12: 40 files, 265 passed, 0 skipped, exit 0, 29 s
-   run 13: 40 files, 521 passed, 0 skipped, exit 0, 25 s
-   run 14: 40 files, 304 passed, 0 skipped, exit 0, 33 s
-   run 15: 28 files, 289 passed, 0 skipped, exit 0, 24 s
-   run 16: 16 files, 108 passed, 0 skipped, exit 0, 160 s
+   run 1: 40 files, 381 passed, 1 skipped, exit 0, 40 s
+   run 2: 40 files, 352 passed, 0 skipped, exit 0, 79 s
+   run 3: 40 files, 306 passed, 1 skipped, exit 0, 52 s
+   run 4: 40 files, 341 passed, 0 skipped, exit 0, 41 s
+   run 5: 40 files, 244 passed, 0 skipped, exit 0, 39 s
+   run 6: 40 files, 297 passed, 0 skipped, exit 0, 53 s
+   run 7: 40 files, 284 passed, 0 skipped, exit 0, 31 s
+   run 8: 40 files, 319 passed, 0 skipped, exit 0, 37 s
+   run 9: 40 files, 412 passed, 0 skipped, exit 0, 38 s
+   run 10: 40 files, 265 passed, 1 skipped, exit 0, 7 s
+   run 11: 40 files, 331 passed, 1 skipped, exit 0, 8 s
+   run 12: 40 files, 323 passed, 0 skipped, exit 0, 10 s
+   run 13: 40 files, 420 passed, 0 skipped, exit 0, 17 s
+   run 14: 40 files, 405 passed, 0 skipped, exit 0, 27 s
+   run 15: 29 files, 261 passed, 0 skipped, exit 0, 19 s
+   run 16: 16 files, 108 passed, 0 skipped, exit 0, 166 s
 
- Test Files  604 passed (604)
-      Tests  5031 passed | 4 skipped
+ Test Files  605 passed (605)
+      Tests  5049 passed | 4 skipped
 
 SKIPPED TESTS (4) — a skip is not a pass:
   [skipped] tests/unit/code-intel/coverage-first-party-gate.test.js > compile-DB coverage requires first-party coverage keeps the foreign-toolchain verdict when the DB is also foreign
-  [skipped] tests/unit/code-intel/selection-digest-vectors.test.js > selected_tu_set_digest — metamorphic properties ★★★ a case-SIBLING tree is NOT inside the root (the executed WSL defect)
   [skipped] tests/unit/eval/regression-invariants.test.js > invariant: target_rollup-style filenames survive ignore-prefix logic (regression for commit 27f4d86) bare filenames without a directory prefix are not in scope for the 27f4d86 fix
+  [skipped] tests/unit/code-intel/selection-digest-vectors.test.js > selected_tu_set_digest — metamorphic properties ★★★ a case-SIBLING tree is NOT inside the root (the executed WSL defect)
   [skipped] tests/unit/graph-identity-differential.test.js > graphIdentity refuses rather than reporting a partial identity ★★ SYMLINK — fails CLOSED, because stat() would have followed it out of the population
 
-SUITE FOR COMMIT 40d6d498d2a644e37bb3bf2869f3425a2764c081
-FINISHED 2026-12-27T09:55:47.206Z
+SUITE FOR COMMIT 12b80762525e3e3f8aa898f66db350784e549a03
+FINISHED 2026-12-27T11:19:06.323Z
 VITEST_EXIT=0
