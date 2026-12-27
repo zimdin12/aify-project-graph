@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { prepareCompileDb } from '../../../mcp/stdio/code-intel/compile-db.js';
 import { buildClangdSpawn } from '../../../mcp/stdio/code-intel/resolve-clangd.js';
 
@@ -25,7 +24,6 @@ const folderOf = (compileDb, env = { INCLUDE: A }) => {
   return args.find((arg) => arg.startsWith('--compile-commands-dir=')).slice('--compile-commands-dir='.length);
 };
 const database = (folder) => JSON.parse(fs.readFileSync(path.join(folder, 'compile_commands.json'), 'utf8'));
-const daysAgo = (file, days) => { const t = Date.now() / 1000 - days * 86_400; fs.utimesSync(file, t, t); };
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apg-index-setup-'));
@@ -88,27 +86,5 @@ describe('the folder clangd keeps its index in', () => {
     const first = start(TWO, { INCLUDE: A });
     expect(start(TWO, { INCLUDE: `${A}${path.delimiter}` })).toBe(first);
     if (process.platform === 'win32') expect(start(TWO, { INCLUDE: '\\MSVC\\include\\;/sdk/include' })).toBe(first);
-  });
-
-  it('goes after a month when its processes are gone, and never while one lives', () => {
-    const [gone, alive, recent, elsewhere] = ['/gone', '/alive', '/recent', '/elsewhere'].map((INCLUDE) => start(TWO, { INCLUDE }));
-    const users = (folder) => path.join(folder, 'users');
-    const [me] = fs.readdirSync(users(alive));
-    const past = me.replace(/\d+$/u, String(spawnSync(process.execPath, ['-e', '']).pid));
-    for (const folder of [gone, recent]) fs.renameSync(path.join(users(folder), me), path.join(users(folder), past));
-    fs.renameSync(path.join(users(elsewhere), me), path.join(users(elsewhere), 'linux-another-machine-1'));
-    for (const folder of [gone, alive, elsewhere]) daysAgo(path.join(folder, 'last-start.txt'), 31);
-    daysAgo(path.join(recent, 'last-start.txt'), 29);
-    start();
-    expect(fs.readdirSync(users(recent)), 'the registration of a process that is gone').toEqual([]);
-    expect([gone, alive, recent, elsewhere].map((d) => fs.existsSync(d))).toEqual([false, true, true, true]);
-  });
-
-  it('leaves the index of older versions alone: nothing says who still uses it', () => {
-    const shared = path.join(codeIntelDir(), '.cache', 'clangd', 'index');
-    fs.mkdirSync(shared, { recursive: true });
-    daysAgo(shared, 400);
-    start();
-    expect(fs.existsSync(shared)).toBe(true);
   });
 });

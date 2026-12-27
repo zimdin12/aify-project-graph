@@ -7,21 +7,16 @@
 // live. A setup is the clangd program, the variables and trusted compilers that decide which headers it finds, and the
 // command of every file. A file that is new in the database does not make a new setup, or each one would cost a rebuild.
 //
-// Choosing a folder, writing its list of commands and removing old folders happen under one lock, and every process
-// that starts clangd in a folder is registered there. So two sessions cannot both add a file with different commands,
-// and a folder goes only when none of its processes lives.
+// Choosing a folder and writing its list of commands happen under one lock, so two sessions cannot both add a file with
+// different commands. Folders are not removed: nothing here can tell whether another session still uses one.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import lockfile from 'proper-lockfile';
+import Database from 'better-sqlite3';
 
 const DATABASE = 'compile_commands.json';
 const COMMANDS = 'commands.json';
-const USED = 'last-start.txt';
 const PREFIX = 'clangd-';
-const USERS = 'users';
-const UNUSED_DAYS = 30;
 /** A start holds the lock for some file reads and writes. One that waits longer than this fails and says so. */
 const LOCK_WAIT_MS = 20_000;
 /** What a compiler reads from the environment to find headers (paths), and extra options (as they are). */
@@ -41,24 +36,18 @@ export function databaseDirOfSetup({ codeIntelDir, database, command, queryDrive
     // Files that left the database stay in the list: parts of the index still come from their old commands.
     writeIfOther(path.join(dir, COMMANDS), JSON.stringify([...new Map([...builtWith(dir) ?? [], ...commands])]));
     writeIfOther(path.join(dir, DATABASE), database);
-    fs.writeFileSync(path.join(dir, USED), new Date().toISOString());
-    fs.mkdirSync(path.join(dir, USERS), { recursive: true });
-    fs.writeFileSync(path.join(dir, USERS, `${HERE}${process.pid}`), '');
-    removeUnused(codeIntelDir);
     return dir;
   });
 }
 
+/** The lock is the operating system's, through an empty SQLite file. It ends with its holder and never by time: a holder that
+ *  stalls could still write afterwards. */
 function underLock(codeIntelDir, work) {
-  const until = Date.now() + LOCK_WAIT_MS;
-  let release;
-  while (release === undefined) {
-    try { release = lockfile.lockSync(codeIntelDir, { lockfilePath: path.join(codeIntelDir, 'clangd-setups.lock'), realpath: false, stale: LOCK_WAIT_MS / 2 }); } catch (error) {
-      if (error.code !== 'ELOCKED' || Date.now() > until) throw new Error(`the folder of the C++ index could not be locked (${error.code ?? error.message}): ${codeIntelDir}`);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
-    }
-  }
-  try { return work(); } finally { release(); }
+  const lock = new Database(path.join(codeIntelDir, 'clangd-setups.lock'), { timeout: LOCK_WAIT_MS });
+  try {
+    try { lock.exec('BEGIN EXCLUSIVE'); } catch (error) { throw new Error(`the folder of the C++ index could not be locked (${error.code}): ${codeIntelDir}`); }
+    return work();
+  } finally { lock.close(); }
 }
 
 const setupDirs = (codeIntelDir) => fs.readdirSync(codeIntelDir, { withFileTypes: true })
@@ -107,27 +96,4 @@ function writeIfOther(file, text) {
   const next = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(next, text);
   fs.renameSync(next, file);
-}
-
-/** Process numbers mean something only on the machine, and in the system, that gave them. */
-const HERE = `${process.platform}-${os.hostname()}-`;
-
-/** Whether a process may still use the folder. The registrations of processes that are gone are removed. */
-function isUsed(dir) {
-  const users = fs.readdirSync(path.join(dir, USERS));
-  const gone = users.filter((user) => user.startsWith(HERE) && !lives(Number(user.slice(HERE.length))));
-  for (const user of gone) fs.rmSync(path.join(dir, USERS, user), { force: true });
-  return gone.length < users.length;
-}
-
-function lives(pid) {
-  try { process.kill(pid, 0); return true; } catch (error) { return error.code !== 'ESRCH'; }
-}
-
-/** Setups nobody started for long and whose processes are gone. Whatever is unknown counts as used. */
-function removeUnused(codeIntelDir) {
-  const before = Date.now() - UNUSED_DAYS * 86_400_000;
-  for (const dir of setupDirs(codeIntelDir)) {
-    try { if (!isUsed(dir) && fs.statSync(path.join(dir, USED)).mtimeMs < before) fs.rmSync(dir, { recursive: true, force: true }); } catch { /* the next start tries again */ }
-  }
 }

@@ -69,30 +69,55 @@ describe.skipIf(!clangdAvailable)('two setups on one project (real clangd)', () 
   }, 120_000);
 });
 
-describe('the folder of a setup', () => {
-  it('is chosen by one process at a time: many that add one file with different flags never share a folder', async () => {
-    const codeIntelDir = path.join(dir, 'code-intel');
-    const entries = [{ directory: '/r', file: '/r/a.cpp', command: 'clang++ -c a.cpp' }];
+describe('the folder of a setup, chosen by two processes', () => {
+  const MODULE = pathToFileURL(path.join(import.meta.dirname, '..', '..', '..', 'mcp', 'stdio', 'code-intel', 'clangd-index-setup.js')).href;
+  const entry = (file, flags = '') => ({ directory: '/r', file: `/r/${file}`, command: `clang++ ${flags} -c ${file}` });
+  let codeIntelDir;
+  beforeEach(() => {
+    codeIntelDir = path.join(dir, 'code-intel');
     fs.mkdirSync(codeIntelDir);
-    databaseDirOfSetup({ codeIntelDir, database: JSON.stringify(entries), command: 'clangd', env: {} });
-    const url = (file) => pathToFileURL(path.join(import.meta.dirname, '..', '..', '..', 'mcp', 'stdio', 'code-intel', file)).href;
-    const go = path.join(dir, 'go');
-    const code = `import fs from 'node:fs'; import { databaseDirOfSetup } from ${JSON.stringify(url('clangd-index-setup.js'))};
-      const [, , flag, codeIntelDir, entries, go] = process.argv;
-      const database = JSON.stringify([...JSON.parse(entries), { directory: '/r', file: '/r/new.cpp', command: 'clang++ -DENABLE=' + flag }]);
-      console.log('ready'); while (!fs.existsSync(go)); const folder = databaseDirOfSetup({ codeIntelDir, database, command: 'clangd', env: {} }); console.log(flag + ' ' + folder);`;
-    const script = path.join(dir, 'starter.mjs');
+    databaseDirOfSetup({ codeIntelDir, database: JSON.stringify([entry('a.cpp')]), command: 'clangd', env: {} });
+  });
+
+  /** A process that adds new.cpp with `flag`. With `gate` it stops after it read the known commands, until that file exists. */
+  function chooser(flag, gate = '') {
+    const code = `import fs from 'node:fs';
+      const [codeIntelDir, database, gate] = process.argv.slice(2); const read = fs.readFileSync;
+      const sleep = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+      if (gate) fs.readFileSync = (file, ...rest) => { const text = read(file, ...rest);
+        if (String(file).endsWith('commands.json') && !String(file).endsWith('compile_commands.json')) { fs.writeSync(1, 'reading\\n'); while (!fs.existsSync(gate)) sleep(); }
+        return text; };
+      const { databaseDirOfSetup } = await import(${JSON.stringify(MODULE)});
+      fs.writeSync(1, 'chosen ' + databaseDirOfSetup({ codeIntelDir, database, command: 'clangd', env: {} }));`;
+    const script = path.join(dir, 'chooser.mjs');
     fs.writeFileSync(script, code);
-    const starters = Array.from({ length: 6 }, (_, i) => {
-      const child = spawn(process.execPath, [script, String(i % 2), codeIntelDir, JSON.stringify(entries), go], { windowsHide: true });
-      let out = ''; child.stdout.on('data', (c) => { out += c; });
-      return { ready: () => out.includes('ready'), done: new Promise((r) => { child.on('close', () => r(out.trim().split('\n').at(-1).trim())); }) };
-    });
-    while (!starters.every((s) => s.ready())) await new Promise((r) => { setTimeout(r, 20); });
-    fs.writeFileSync(go, '');
-    const chosen = (await Promise.all(starters.map((s) => s.done))).map((line) => [line[0], line.slice(2)]);
-    const of = (flag) => new Set(chosen.filter(([f]) => f === flag).map(([, folder]) => folder));
-    expect([of('0').size, of('1').size], 'the same flags, the same folder').toEqual([1, 1]);
-    expect([...of('0')][0]).not.toBe([...of('1')][0]);
+    const child = spawn(process.execPath, [script, codeIntelDir, JSON.stringify([entry('a.cpp'), entry('new.cpp', flag)]), gate], { windowsHide: true });
+    let out = '';
+    child.stdout.on('data', (chunk) => { out += chunk; });
+    const closed = new Promise((done) => { child.once('close', done); });
+    return { stop: () => { child.kill('SIGKILL'); return closed; }, chosen: () => out.split('chosen ')[1],
+      says: async (word) => { while (!out.includes(word)) { if (child.exitCode !== null && !out.includes(word)) throw new Error(`ended without "${word}": ${out}`); await new Promise((r) => { setTimeout(r, 20); }); } },
+      folder: async () => { await closed; return out.split('chosen ')[1]; } };
+  }
+
+  it('is not chosen while another process is choosing, however long that one stalls', async () => {
+    const gate = path.join(dir, 'go');
+    const stalled = chooser('-DENABLE=1', gate);
+    await stalled.says('reading');
+    const second = chooser('-DENABLE=0');
+    await new Promise((r) => { setTimeout(r, 12_000); });
+    expect(second.chosen(), 'the first can still write').toBeUndefined();
+    fs.writeFileSync(gate, '');
+    const folders = [await stalled.folder(), await second.folder()];
+    expect(folders[0]).toBeTruthy();
+    expect(folders[1]).toBeTruthy();
+    expect(folders[1], 'other flags for one file').not.toBe(folders[0]);
   }, 60_000);
+
+  it('does not wait for a process that died while choosing', async () => {
+    const dies = chooser('-DENABLE=1', path.join(dir, 'never'));
+    await dies.says('reading');
+    await dies.stop();
+    expect(await chooser('-DENABLE=0').folder()).toBeTruthy();
+  }, 15_000);
 });
