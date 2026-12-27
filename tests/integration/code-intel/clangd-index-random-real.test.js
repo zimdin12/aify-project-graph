@@ -1,5 +1,5 @@
-// Random include graphs and random edits: the answer of a running worker against that of one with a new index. It found an
-// include by a file with an ending of its own, and a build folder named by a relative path, that no other test had.
+// Random include graphs and random edits: the answer of a running worker against that of a new index for each source. It
+// found an edit in a file with an ending of its own, and a build folder named by a relative path, that no other test had.
 // The seed is fixed. For a long run: APG_RANDOM_SEED=66 APG_RANDOM_PROJECTS=9 APG_RANDOM_EDITS=25.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync, spawn } from 'node:child_process';
@@ -18,7 +18,7 @@ let seed = number('APG_RANDOM_SEED', 5);
 const below = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
 const pick = (list) => list[below(list.length)];
 
-/** Each defines a macro of its own number as 0 or 1. The calls stand in the sources, so that a new index has one right answer. */
+/** Each defines a macro of its own number as 0 or 1, and has a call that depends on another one. */
 const HEADERS = ['h0.h', 'h1.h', 'h2.hpp', 'h3.inl', 'h4.def', 'build/h5.h', 'h6.inc', 'h7.h'];
 const WAYS = [
   (h) => `#include "${h}"`,
@@ -35,7 +35,7 @@ const include = (header) => ({ header, way: pick(WAYS) });
 
 function randomProject() {
   const some = (headers) => headers.filter(() => below(3) === 0).map(include);
-  const files = new Map(HEADERS.map((name, at) => [name, { mark: below(4) === 0, on: below(2), includes: some(HEADERS.slice(0, at)) }]));
+  const files = new Map(HEADERS.map((name, at) => [name, { mark: below(4) === 0, on: below(2), asks: [below(8)], includes: some(HEADERS.slice(0, at)) }]));
   for (let n = 0; n < 6; n += 1) files.set(`s${n}.cpp`, { mark: below(4) === 0, includes: some(HEADERS), asks: [below(8), below(8), below(8)] });
   const commands = new Map([...files.keys()].filter(isSource).map((name) => [name, below(5) === 0 ? pick(['-includeh1.h', '-include h5.h']) : '']));
   return { files, commands };
@@ -59,8 +59,8 @@ const EDIT = {
 
 function textOf(name, { mark, on, includes, asks }) {
   const lines = includes.map(({ header, way }) => way(path.basename(header)));
-  if (isSource(name)) lines.push('#include "target.h"', ...asks.map((macro, at) => `#if defined(M${macro}) && M${macro}\nint ${name.slice(0, 2)}_${at}() { return target(); }\n#endif`));
-  else lines.push(`#ifndef M${macroOf(name)}`, `#define M${macroOf(name)} ${on}`, '#endif');
+  if (!isSource(name)) lines.push(`#ifndef M${macroOf(name)}`, `#define M${macroOf(name)} ${on}`, '#endif');
+  lines.push('#include "target.h"', ...asks.map((macro, at) => `#if defined(M${macro}) && M${macro}\ninline int ${path.basename(name).slice(0, 2)}_${at}() { return target(); }\n#endif`));
   return `${mark ? '\uFEFF' : ''}${lines.join('\n')}\n`;
 }
 
@@ -97,13 +97,26 @@ function worker(repoRoot) {
         child.stdin.write(`${JSON.stringify({ id: '1', call: 'references', repoRoot, args: { file: 'target.h', line: 2, col: 5 } })}\n`);
         const { value, problem } = JSON.parse((await lines.next()).value);
         if (!value?.evidence) throw new Error(problem);
-        if (value.evidence.ready) return value.references.map((r) => `${r.path}:${r.range.start.line}`).filter((at) => isSource(at.split(':')[0]) && !at.startsWith('target')).sort();
+        if (value.evidence.ready) return value.references.map((r) => `${r.path}:${r.range.start.line}`).filter((at) => !at.startsWith('target')).sort();
       }
     },
   };
   workers.add(made);
   return made;
 }
+
+/**
+ * What a new index has for each source alone, together. A header can mean something else in each source, and clangd keeps one
+ * of those: any is right that some source has. A call in a source has one right answer.
+ */
+async function rightCalls(project) {
+  const answers = await Promise.all(['target.cpp', ...project.commands.keys()].map(async (source) => {
+    const fresh = worker(folder({ files: project.files, commands: new Map([...project.commands].filter(([name]) => name === source)) }));
+    try { return await fresh.calls(); } finally { await fresh.end(); }
+  }));
+  return [...new Set(answers.flat())].sort();
+}
+const inSources = (calls) => calls.filter((at) => isSource(at.split(':')[0]));
 
 afterEach(async () => {
   await Promise.all([...workers].map((each) => each.end()));
@@ -116,17 +129,18 @@ describe.skipIf(!clangdAvailable)('the stored index after random edits (real cla
     const root = folder(project);
     let running = worker(root);
     const done = [];
-    let calls = (await running.calls()).length;
+    let calls = 0;
+    await running.calls();
     for (let n = 0; n < EDITS; n += 1) {
       done.push(EDIT[pick(Object.keys(EDIT))](project));
       write(root, project);
       if (below(5) === 0) { await running.end(); running = worker(root); done.push('a new worker'); }
-      const fresh = worker(folder(project));
-      const right = await fresh.calls();
-      await fresh.end();
-      expect(await running.calls(), done.join('; ')).toEqual(right);
-      calls += right.length;
+      const right = await rightCalls(project);
+      const answer = await running.calls();
+      expect(inSources(answer), done.join('; ')).toEqual(inSources(right));
+      expect(answer.filter((at) => !right.includes(at)), `calls that no source has, after ${done.join('; ')}`).toEqual([]);
+      calls += right.length - inSources(right).length;
     }
-    expect(calls, 'CONTROL: there was something to find').toBeGreaterThan(EDITS / 2);
+    expect(calls, 'CONTROL: there were calls in headers').toBeGreaterThan(EDITS / 2);
   }, 60_000 + EDITS * 10_000);
 });

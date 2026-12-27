@@ -103,6 +103,10 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
 
   // guard.cpp and body.inl keep their own text, so clangd takes their stored parts again: only the header or macro changed.
   const GUARD = '#if ENABLE\nint guard() { return target(); }\n#endif\n';
+  const plainGuard = `#include "target.h"\n${GUARD}`;
+  /** List all files and guard.cpp, with these flags for guard.cpp. */
+  const withFlags = (flags) => fs.writeFileSync(path.join(repoRoot, 'compile_commands.json'), JSON.stringify([...ALL, 'guard.cpp']
+    .map((file) => ({ directory: repoRoot, file, command: `clang++ -std=c++17 ${file === 'guard.cpp' ? flags : ''} -c ${file}` }))));
   it.each([
     ['a header', { 'mode.h': '#define ENABLE 0\n', 'guard.cpp': `#include "target.h"\n#include "mode.h"\n${GUARD}` }, 'mode.h', 'guard.cpp'],
     ['a file that a header includes', { 'mode.inl': '#define ENABLE 0\n', 'between.h': '#include "mode.inl"\n', 'guard.cpp': `#include "target.h"\n#include "between.h"\n${GUARD}` }, 'mode.inl', 'guard.cpp'],
@@ -135,8 +139,6 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
     expect(await running.callers()).toEqual(['plain.cpp']);
   }, 120_000);
 
-  // The header is the same each time, and only the way it gets into guard.cpp differs.
-  const plainGuard = `#include "target.h"\n${GUARD}`;
   it.each([
     ['a first line behind a byte order mark', { 'guard.cpp': `\uFEFF#include "mode.h"\n${plainGuard}` }],
     ['-includemode.h', { 'guard.cpp': plainGuard }, '-includemode.h'],
@@ -146,7 +148,7 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
     ['a name that a macro puts together', { 'guard.cpp': `#define TEXT(x) #x\n#define NAMED(x) TEXT(x.h)\n#include NAMED(mode)\n${plainGuard}` }],
   ])('★★★ answers with a call that a header switched on which got in through %s', async (_, files, flags = '') => {
     for (const [name, text] of Object.entries({ ...files, 'mode.h': '#define ENABLE 0\n' })) fs.writeFileSync(path.join(repoRoot, name), text);
-    fs.writeFileSync(path.join(repoRoot, 'compile_commands.json'), JSON.stringify([...ALL, 'guard.cpp'].map((file) => ({ directory: repoRoot, file, command: `clang++ -std=c++17 ${file === 'guard.cpp' ? flags : ''} -c ${file}` }))));
+    withFlags(flags);
     const running = worker();
     expect(await running.callers()).toEqual(['plain.cpp']);
     fs.writeFileSync(path.join(repoRoot, 'mode.h'), '#define ENABLE 1 // on\n');
@@ -159,6 +161,8 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
   it.each([
     ['the source file', { 'guard.cpp': '#include "target.h"\n#define ENABLE 1\n#include "body.inl"\n' }, 'guard.cpp', 'ENABLE 1', 'ENABLE 0'],
     ['a header before it', { 'mode.h': '#define ENABLE 1\n', 'guard.cpp': '#include "target.h"\n#include "mode.h"\n#include "body.inl"\n' }, 'mode.h', 'ENABLE 1', 'ENABLE 0'],
+    ['a header before it, whose file a macro names earlier', { 'mode.h': '#define ENABLE 1\n', 'guard.cpp': '#include "target.h"\n#define BODY "body.inl"\n#include "mode.h"\n#include BODY\n' }, 'mode.h', 'ENABLE 1', 'ENABLE 0'],
+    ['a header before it, which another branch includes later', { 'mode.h': '#define ENABLE 1\n', 'guard.cpp': '#include "target.h"\n#ifdef ALT\n#include "body.inl"\n#else\n#include "mode.h"\n#include "body.inl"\n#endif\n' }, 'mode.h', 'ENABLE 1', 'ENABLE 0'],
     ['the include itself', { 'guard.cpp': '#include "target.h"\n#define ENABLE 1\n#include "body.inl"\n' }, 'guard.cpp', '#include "body.inl"', ''],
     ['an include between them', { 'between.h': '#include "body.inl"\n', 'guard.cpp': '#include "target.h"\n#define ENABLE 1\n#include "between.h"\n' }, 'between.h', '#include "body.inl"', ''],
   ])('★★★ loses a call in a file that two sources include, when an edit of %s takes it away', async (_, files, edited, from, to) => {
@@ -177,12 +181,16 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
 
   it.each([
     ['a header that a build generated', 'build/mode.h', { 'guard.cpp': `#include "target.h"\n#include "build/mode.h"\n${GUARD}` }],
+    ['a generated header behind another file', 'build/mode.h', { 'guard.cpp': `#include "target.h"\n#include "list.def"\n${GUARD}`, 'list.def': '#include "build/mode.h"\n' }],
     ['a file with an ending of its own', 'mode.def', { 'guard.cpp': `#include "target.h"\n#include "mode.def"\n${GUARD}` }],
     ['one that such a file includes', 'mode.tpp', { 'guard.cpp': `#include "target.h"\n#include "list.def"\n${GUARD}`, 'list.def': '#include "mode.tpp"\n' }],
-  ])('★★★ answers with a call that %s switched on, in the running one and after a new start', async (_, mode, files) => {
+    ['one whose name a macro puts together', 'mode.def', { 'guard.cpp': `#define TEXT(x) #x\n#define NAMED(x) TEXT(x.def)\n#include NAMED(mode)\n${plainGuard}` }],
+    ['one that only an option names', 'mode.def', { 'guard.cpp': plainGuard }, '-include mode.def'],
+    ['a header outside the project', '../headers/mode.h', { 'guard.cpp': `#include <mode.h>\n${plainGuard}` }, '-I../headers'],
+  ])('★★★ answers with a call that %s switched on, in the running one and after a new start', async (_, mode, files, flags = '') => {
     fs.mkdirSync(path.join(repoRoot, 'build'));
     for (const [name, text] of Object.entries({ ...files, [mode]: '#define ENABLE 0\n' })) fs.writeFileSync(path.join(repoRoot, name), text);
-    listed([...ALL, 'guard.cpp']);
+    withFlags(flags);
     const running = worker();
     expect(await running.callers()).toEqual(['plain.cpp']);
     fs.writeFileSync(path.join(repoRoot, mode), '#define ENABLE 1 // on\n');
@@ -191,6 +199,34 @@ describe.skipIf(!clangdAvailable)('a running clangd (real)', () => {
     fs.writeFileSync(path.join(repoRoot, mode), '#define ENABLE 0\n');
     expect(await worker().callers(), 'edited while none ran').toEqual(['plain.cpp']);
   }, 120_000);
+
+  it('★★★ answers with a call that a header switched on which a build made only now', async () => {
+    fs.mkdirSync(path.join(repoRoot, 'build'));
+    fs.writeFileSync(path.join(repoRoot, 'guard.cpp'), `#include "target.h"\n#if __has_include(<mode.h>)\n#include <mode.h>\n#endif\n${GUARD}`);
+    withFlags('-Ibuild');
+    const running = worker();
+    expect(await running.callers()).toEqual(['plain.cpp']);
+    fs.writeFileSync(path.join(repoRoot, 'build', 'mode.h'), '#define ENABLE 1\n');
+    expect(await running.callers()).toEqual(['guard.cpp', 'plain.cpp']);
+  }, 60_000);
+
+  it('leaves the rest of the index alone after an edit of a source, and builds all of it again after one of a header', async () => {
+    listed(ALL);
+    const running = worker();
+    await running.callers();
+    const built = () => { const [folder] = fs.readdirSync(path.join(repoRoot, '.aify-graph', 'code-intel'), { withFileTypes: true }).filter((entry) => entry.isDirectory());
+      const parts = path.join(repoRoot, '.aify-graph', 'code-intel', folder.name, '.cache', 'clangd', 'index');
+      return new Map(fs.readdirSync(parts).filter((name) => name.endsWith('.idx')).map((name) => [name.split('.').slice(0, 2).join('.'), fs.statSync(path.join(parts, name)).mtimeMs])); };
+    const changedSince = (before) => [...built()].filter(([name, time]) => before.get(name) !== time).map(([name]) => name).sort();
+    let before = built();
+    fs.appendFileSync(path.join(repoRoot, 'plain.cpp'), '// more\n');
+    await running.callers();
+    expect(changedSince(before)).toEqual(['plain.cpp']);
+    before = built();
+    fs.appendFileSync(path.join(repoRoot, 'target.h'), '// more\n');
+    await running.callers();
+    expect(changedSince(before)).toEqual(['guarded.cpp', 'plain.cpp', 'target.cpp', 'target.h']);
+  }, 60_000);
 
   it.each(['mode.h', 'mode.def'])('★★★ answers with a call that a new %s switched on', async (mode) => {
     fs.writeFileSync(path.join(repoRoot, 'guard.cpp'), `#include "target.h"\n#if __has_include("${mode}")\n#include "${mode}"\n#endif\n${GUARD}`);

@@ -507,7 +507,8 @@ export class LspClient extends EventEmitter {
     if (this.indexingState === 'indexing') return 'stale';
     if (this.workspaceWarmCount === 0) return 'cold';
     if (this.foundNoProject) return 'unknown';
-    if (this.indexingState === 'ready') return 'fresh';
+    // What clangd read since the question began was not compared then. One of those files can have changed after that.
+    if (this.indexingState === 'ready') return this.folder?.inputs.unseen() && !this.folder.inputs.holds() ? 'stale' : 'fresh';
     return 'unknown';
   }
 

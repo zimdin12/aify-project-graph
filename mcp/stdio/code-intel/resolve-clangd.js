@@ -229,11 +229,11 @@ export function trustedQueryDriver(env = process.env) {
   return globs.length > 0 ? globs.join(',') : null;
 }
 
-/** One value for what clangd would be started with now, without starting it or taking a folder. */
+/** What clangd would be started with now, as one value, without starting it or taking a folder; and whether it would get an index folder. */
 export function clangdSetup({ compileDb, env = process.env, detect = detectWslClangd } = {}) {
   const { index, command, args } = planStart({ compileDb, env, detect });
   const built = index && setupOf(index);
-  return JSON.stringify([command, args, compileDb?.dbHash, built && [built.environment, [...built.commands]]]);
+  return { setup: JSON.stringify([command, args, compileDb?.dbHash, built && [built.environment, [...built.commands]]]), hasFolder: index !== null };
 }
 
 /**
