@@ -475,7 +475,7 @@
           "type": "object", "required": ["matched", "files", "links", "note"], "additionalProperties": false,
           "properties": {
             "matched": { "$ref": "#/$defs/count" }, "files": { "$ref": "#/$defs/count" }, "note": { "type": "string", "minLength": 1 },
-            "links": { "description": "At most five beside callers that a language server confirmed. Where no server answered, as many as the request's limit allows. The anchor is the calling function: ask callers with it to follow the call further.", "type": "array", "maxItems": 1000, "items": {
+            "links": { "description": "At most five beside callers that a language server confirmed. Where no server answered, as many as the request's limit allows. The anchor is the calling function: ask callers with it to follow the call further. It is null when the call stands outside every function: the walk ends there.", "type": "array", "maxItems": 1000, "items": {
               "type": "object", "required": ["path", "line", "text"], "additionalProperties": false,
               "properties": { "path": { "type": "string", "minLength": 1 }, "line": { "type": "integer", "minimum": 1 }, "text": { "type": "string", "maxLength": 160 },
                 "anchor": { "anyOf": [{ "$ref": "#/$defs/anchor" }, { "type": "null" }] } }

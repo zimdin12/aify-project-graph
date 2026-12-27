@@ -29,6 +29,7 @@ const FILES = {
   'src/aaa.js': "export function aaa(s) {\n  return s.split('-');\n}\n",
   'src/gear.h': 'inline int turn(int a) { return a; }\n',
   'src/use.cpp': '#include "gear.h"\nint go() { return turn(2); }\n',
+  'src/goal.php': '<?php\nfunction goal() {}\nfunction play() { goal(); }\ngoal();\n',
   'src/twins.js': 'export class Left { run() {} }\nexport class Right { run() {} }\n',
 };
 /** A reference as the live handler returns it: `length` characters from `col`, 1-based. */
@@ -106,6 +107,12 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     const words = all.links.find(({ path }) => path === 'src/text.js');
     expect(words.anchor).toEqual({ kind: 'symbol', path: 'src/text.js', name: 'words' });
     expect((await ask({ anchor: words.anchor }, none)).value.target, 'the anchor is a question callers takes').toMatchObject({ name: 'words' });
+  });
+
+  it('★★★ a call outside every function is shown, and says that the walk ends there', async () => {
+    const none = { status: 'error', errors: [{ code: 'language_unsupported', message: 'no server' }] };
+    const { links } = (await ask({ symbol: 'goal' }, none)).value.sameName;
+    expect(links.map(({ line, anchor }) => [line, anchor]).sort()).toEqual([[3, { kind: 'symbol', path: 'src/goal.php', name: 'play' }], [4, null]]);
   });
 
   it('beside callers a server confirmed, five same-name calls are shown and all are counted', async () => {
