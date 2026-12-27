@@ -14,7 +14,7 @@ const number = (name, otherwise) => Number(process.env[name] ?? otherwise);
 const PROJECTS = number('APG_RANDOM_PROJECTS', 1);
 const EDITS = number('APG_RANDOM_EDITS', 15);
 
-let seed = number('APG_RANDOM_SEED', 12);
+let seed = number('APG_RANDOM_SEED', 2);
 const below = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
 const pick = (list) => list[below(list.length)];
 
