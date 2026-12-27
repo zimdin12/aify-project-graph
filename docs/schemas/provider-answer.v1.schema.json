@@ -143,6 +143,10 @@
         "limits"
       ],
       "properties": {
+        "nameOnly": {
+          "description": "How many links between two files the walk met and did not follow, because nothing but a shared name ties them to their target. Some of them are real, so a watch that was not reached is not shown to be unaffected.",
+          "$ref": "#/$defs/count"
+        },
         "watchRevision": {
           "type": "string",
           "minLength": 1,
