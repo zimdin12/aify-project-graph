@@ -107,6 +107,14 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     expect(partial.value).toMatchObject({ matched: 1, checkedBy: { languageServer: true, problem: expect.stringMatching(/still reading.*may be missing/u) } });
   });
 
+  it('★★★ a file the server could not compile is named as the reason, although the server is ready', async () => {
+    const failed = { ready: true, cause: 'translation_unit_did_not_compile', translationUnitFailed: true, missingHeaders: ['cstdint'] };
+    const some = await ask({ symbol: 'split' }, serverSays(REAL, failed));
+    expect(some.value).toMatchObject({ matched: 2, checkedBy: { languageServer: true, problem: expect.stringMatching(/could not compile the file.*cstdint.*may be missing/u) } });
+    const none = await ask({ symbol: 'split' }, serverSays([], failed));
+    expect(none.value).toMatchObject({ matched: 0, checkedBy: { languageServer: false, problem: expect.stringMatching(/could not compile.*found no use/u) } });
+  });
+
   it('★★★ a server that never says it is done is not called busy: asking again would not help', async () => {
     const silent = { ready: false, cause: 'cold_index' };
     const named = await ask({ symbol: 'split' }, serverSays(REAL, silent, 'unknown'));

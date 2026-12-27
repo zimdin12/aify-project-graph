@@ -199,6 +199,7 @@ describe('references', () => {
 
   it.each([
     ['a server that is still reading', { ready: false }, 'stale', /^Locations may be missing: .*still reading.*ask again\. Read the working-tree/u],
+    ['a file that did not compile', { ready: true, translationUnitFailed: true, missingHeaders: ['vector'] }, 'fresh', /^Locations may be missing: .*could not compile the file.*vector\. Read the working-tree/u],
     ['a server that never says it is done', { ready: false }, 'unknown', /^Locations may be missing: .*does not say.*project\. Read the working-tree/u],
     ['a server that is ready', { ready: true }, 'fresh', /^Read the working-tree/u],
   ])('says in the advice what an empty answer means from %s', async (_, over, freshness, advice) => {

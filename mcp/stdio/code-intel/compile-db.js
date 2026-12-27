@@ -875,6 +875,8 @@ export function prepareCompileDb({ projectRoot }) {
     sourceDir: path.dirname(best.sourcePath),
     normalizedDir,
     normalizedPath,
+    // What this process prepared. Another one, with another database chosen, may write the file after this.
+    normalizedText: serialized,
     entryCount: best.entryCount,
     firstPartyCount,
     unity: best.unity,

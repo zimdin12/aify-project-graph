@@ -45,9 +45,13 @@ export const isLoading = ({ evidence, freshness }) => evidence.ready === false &
 /** The freshness of an answer that named a file which is gone: the server's list of files is older than the folder. */
 const FILES_CHANGED = 'files_changed';
 
+/** A server that has read the project can still have failed on the file asked about; it then ties few calls to it. */
+const uncompiled = ({ missingHeaders = [] }) => 'the language server could not compile the file, so it misses uses'
+  + (missingHeaders.length > 0 ? `; headers it did not find: ${missingHeaders.slice(0, 3).join(', ')}` : '');
+
 /** Why the server may not have read the whole project, or null when it says that it is ready. */
 export const readingDoubt = ({ evidence, freshness }) => {
-  if (evidence.ready !== false) return null;
+  if (evidence.ready !== false) return evidence.translationUnitFailed === true ? uncompiled(evidence) : null;
   if (freshness === FILES_CHANGED) return 'the language server named a file that is no longer there, so it may not know files added or renamed since';
   return isLoading({ evidence, freshness }) ? 'the language server is still reading the project; ask again'
     : 'the language server does not say whether it read the whole project';
