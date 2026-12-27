@@ -2,12 +2,13 @@
 import { readFileSync } from 'node:fs';
 import { basename, posix } from 'node:path';
 import Ajv from 'ajv/dist/2020.js';
-import { CODE_NODE_TYPES, IMPACT_FAMILY } from '../../mcp/stdio/storage/taxonomy.js';
+import { CODE_NODE_TYPES, IMPACT_FAMILY, IMPORT_FAMILY } from '../../mcp/stdio/storage/taxonomy.js';
+import { moduleNameForPath } from '../../mcp/stdio/ingest/extractors/generic.js';
 import { GraphView, nodeEntry, resolutionOf } from './provider-subgraph.mjs';
 import { repoRelativeProblem } from './provider-paths.mjs';
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
 
-export const IMPACT_HOW = 'Possible impact from one read-only index snapshot. A file seeds all indexed declarations, not just changed lines. No path does not prove unaffected.';
+export const IMPACT_HOW = 'Possible impact from one read-only index snapshot. A file seeds all indexed declarations, not just changed lines. A link between two files that rests on a name alone is not followed; nameOnly counts them. No path does not prove unaffected.';
 const LIMITS = Object.freeze({ depth: 3, visitedNodes: 2000, examinedEdges: 8000, paths: 100, bytes: 262144 });
 const schema = JSON.parse(readFileSync(new URL('../../docs/schemas/impact-args.v1.schema.json', import.meta.url), 'utf8'));
 const fields = schema.$defs.codeAnchor.properties;
@@ -39,7 +40,7 @@ export function readImpact({ repoRoot, request, head }) {
   }
   return readAttestedSnapshot({ repoRoot, head, capture: (db, snapshot) => {
     const { stale, generation } = snapshot;
-    const value = { watchRevision: request.watchRevision, generation, status: 'unknown', reached: [], unresolved: [], truncated: false, cutBy: [], limits: LIMITS };
+    const value = { watchRevision: request.watchRevision, generation, status: 'unknown', reached: [], unresolved: [], nameOnly: 0, truncated: false, cutBy: [], limits: LIMITS };
     if (!stale) new ImpactBatch(db, value).run(request);
     return { ok: true, value };
   } });
@@ -50,6 +51,10 @@ const declarations = JSON.stringify(CODE_NODE_TYPES);
 // Some calls bind to the module itself. Preserve that endpoint rather than guessing a declaration.
 const fileSeeds = JSON.stringify([...CODE_NODE_TYPES, 'Module']);
 const relations = JSON.stringify(IMPACT_FAMILY);
+const importRelations = JSON.stringify(IMPORT_FAMILY);
+const C_FAMILY = new Set(['c', 'cpp']);
+const TYPES = JSON.stringify(['Class', 'Interface', 'Type']);
+const stem = path => posix.basename(path, posix.extname(path));
 const columns = 'id, type, label, file_path, start_line, end_line, extra';
 
 // A file hit is a match on the defining path, not a hop through containment.
@@ -59,6 +64,8 @@ class ImpactView extends GraphView {
     super(db, null);
     this.db = db;
     this.files = new Map();
+    this.imports = new Map();
+    this.namespaces = new Map();
   }
 
   parsedFile(path) {
@@ -98,11 +105,67 @@ class ImpactView extends GraphView {
     return [file, ...rows];
   }
 
+  /**
+   * The namespace a PHP file declares, or null when the index cannot tell. Its module is named after the declaration, and
+   * after the path where there is none; a name that is the path's own can be either.
+   */
+  declaredNamespace(path) {
+    if (!this.namespaces.has(path)) {
+      // The plus sign keeps SQLite on the few nodes of the file. By type it reads every module of the project.
+      const { label } = this.db.get("SELECT label FROM nodes WHERE file_path=$path AND +type='Module' ORDER BY start_line LIMIT 1", { path }) ?? {};
+      const declared = label !== undefined && label !== moduleNameForPath(path) && label.endsWith(`.${stem(path)}`);
+      this.namespaces.set(path, declared ? label.slice(0, -stem(path).length - 1) : null);
+    }
+    return this.namespaces.get(path);
+  }
+
+  /**
+   * The files a file imports, and in PHP those of its own namespace that it takes a type from, which needs no import. The
+   * folder alone is no such sign: in Go it also holds the package of external tests.
+   */
+  importsOf(path) {
+    if (!this.imports.has(path)) {
+      const used = this.db.all(`SELECT DISTINCT t.file_path AS path, t.language, e.relation IN (SELECT value FROM json_each($importRelations)) AS imported
+        FROM nodes f JOIN edges e ON e.from_id=f.id JOIN nodes t ON t.id=e.to_id WHERE f.file_path=$path
+        AND (e.relation IN (SELECT value FROM json_each($importRelations)) OR t.type IN (SELECT value FROM json_each($types)))`, { path, importRelations, types: TYPES });
+      this.imports.set(path, new Set(used.filter(row => row.imported || (row.language === 'php' && this.declaredNamespace(path) !== null && this.declaredNamespace(row.path) === this.declaredNamespace(path))).map(row => row.path)));
+    }
+    return this.imports.get(path);
+  }
+
+  /**
+   * Whether importing `header` brings in the declaration of a node that another file defines. That is so in C++ for a header
+   * the defining file includes that has its name, or that holds the class of the method. The index has no node for the
+   * declaration of a free function, so one defined in a file with another name than its header stays unknown.
+   */
+  declares(header, { file_path: path, language, extra }) {
+    return C_FAMILY.has(language) && this.importsOf(path).has(header) && (stem(header) === stem(path)
+      || this.holdsType(header, JSON.parse(extra ?? '{}')?.parent_class));
+  }
+
+  holdsType(path, name) {
+    return Boolean(name) && this.db.get('SELECT 1 FROM nodes WHERE file_path=$path AND label=$name AND +type IN (SELECT value FROM json_each($types)) LIMIT 1', { path, name, types: TYPES }) !== undefined;
+  }
+
+  /**
+   * Whether more than a shared name ties a link to its target: a language server, an import of a file that declares it, or
+   * a class of the same PHP namespace. Without that, `assert.match()` leads to any method of the project called `match`. An
+   * override is tied by its class.
+   */
+  supported({ to_id: to, relation, provenance, written }) {
+    if (relation === 'OVERRIDDEN_BY' || resolutionOf({ relation, provenance }) === 'compiler') return true;
+    const target = this.db.get(`SELECT ${columns}, language FROM nodes WHERE id=$id`, { id: to });
+    const imports = this.importsOf(written);
+    return written === target.file_path || imports.has(target.file_path) || [...imports].some(path => this.declares(path, target));
+  }
+
   edges(id, remaining) {
     // Reverse dependencies. A dispatch bridge may also be followed from base to override.
-    return this.db.all(`SELECT from_id, to_id, relation, provenance, 'reverse' AS direction
+    // `written` is the file the link stands in. For a route that is not the calling function's own file.
+    return this.db.all(`SELECT from_id, to_id, relation, provenance, 'reverse' AS direction,
+        coalesce(nullif(source_file, ''), (SELECT file_path FROM nodes WHERE id=from_id)) AS written
       FROM edges WHERE to_id=$id AND relation IN (SELECT value FROM json_each($relations))
-      UNION ALL SELECT from_id, to_id, relation, provenance, 'forward' AS direction
+      UNION ALL SELECT from_id, to_id, relation, provenance, 'forward' AS direction, NULL AS written
       FROM edges WHERE from_id=$id AND relation='OVERRIDDEN_BY' LIMIT $limit`,
     { id, relations, limit: remaining + 1 });
   }
@@ -196,6 +259,7 @@ class ImpactBatch {
         const id = direction === 'reverse' ? from : to;
         if (seen.has(id)) continue;
         const prior = path.steps.at(-1);
+        if (!this.view.supported(edge)) { this.result.nameOnly++; continue; }
         if (type === 'OVERRIDDEN_BY' && prior?.type === type && prior.direction !== direction) continue;
         if (path.steps.length >= LIMITS.depth) { this.cut('depth'); continue; }
         const row = this.view.node(id);

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
 import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
 import { openExistingDb } from '../../../mcp/stdio/storage/db.js';
@@ -44,7 +44,39 @@ beforeAll(async () => {
   write('broken.js', 'export function broken( {\n');
   write('base.js', 'export function base() {}');
   write('other.js', 'export function other() {}');
-  write('check.test.js', 'export function check() {}');
+  write('check.test.js', "import { leaf } from './source.js';\nexport function check() {}\nexport { leaf };\n");
+  // Links that rest on a name: assert.match() is not Router.match, and a local variable is not a function elsewhere.
+  write('router.js', 'export class Router { match() { return 1; } }\nexport function rows() { return []; }\n');
+  write('uses-router.js', "import { Router } from './router.js';\nexport function served() { return new Router().match(); }\n");
+  write('unrelated.js', "import assert from 'node:assert';\nexport function checked(a) { const rows = a; assert.match(a, /x/); return rows; }\n");
+  // C++: the link points at the .cpp file, and the caller includes the header.
+  write('pump.h', '#pragma once\nclass Pump {\npublic:\n  int start(int a);\n  static int stop();\n};\nint drain(\n  int a);\n');
+  write('pump.cpp', '#include "pump.h"\nint Pump::start(int a) { return a; }\nint drain(int a) { return a; }\n');
+  write('more.cpp', '#include "pump.h"\nint Pump::stop() { return 0; }\n');
+  write('includes.cpp', '#include "pump.h"\nint includes(Pump& p) { return p.start(1) + drain(2) + Pump::stop(); }\n');
+  write('elsewhere.cpp', 'int elsewhere() { return drain(3); }\n');
+  // The class of a method has to be a class: utility.h has a function with that name.
+  write('reactor.h', '#pragma once\nstruct Reactor { static int coolant(); };\n');
+  write('utility.h', '#pragma once\nnamespace factory { inline int Reactor() { return 8; } }\n');
+  write('pieces.cpp', '#include "reactor.h"\n#include "utility.h"\nint Reactor::coolant() { return factory::Reactor(); }\n');
+  write('real.cpp', '#include "reactor.h"\nint real() { return Reactor::coolant(); }\n');
+  write('client.cpp', '#include "utility.h"\nint client() { return coolant(); }\n');
+  // PHP sees the classes of its own namespace without an import. In Go one folder can hold two packages. A method of the same name is still only a name.
+  mkdirSync(join(root, 'models')); mkdirSync(join(root, 'pkg')); mkdirSync(join(root, 'cmd'));
+  write('models/Owner.php', '<?php\nnamespace Models;\nclass Owner { public function label() { return 1; } }\n');
+  write('models/Boat.php', '<?php\nnamespace Models;\nclass Boat { public function owner() { return $this->belongsTo(Owner::class); } }\n');
+  write('models/Dinghy.php', '<?php\nnamespace Models;\nclass Dinghy { public function sign() { return (new Owner())->label(); } }\n');
+  write('models/Pirate.php', '<?php\nnamespace Other;\nclass Pirate { public function owner() { return Owner::class; } }\n');
+  write('models/Guest.php', '<?php\nnamespace Other;\nuse Models\\Owner;\nclass Guest { public function owner() { return Owner::class; } }\n');
+  write('cmd/Mate.php', '<?php\nnamespace Models;\nclass Mate { public function owner() { return Owner::class; } }\n');
+  write('models/Buoy.php', '<?php\nnamespace Models;\nclass Buoy { public function text($x) { return $x->label(); } }\n');
+  write('cmd/Notice.php', '<?php\nnamespace Cmd;\nfunction notice() { return Owner::class; }\n');
+  write('pkg/tide.go', 'package pkg\n\nfunc Tide() int { return 1 }\n');
+  write('pkg/moon_test.go', 'package pkg_test\n\nimport "testing"\n\nfunc TestMoon(t *testing.T) { t.Tide() }\n');
+  // A PHP file without a namespace has the name of its path in the index.
+  mkdirSync(join(root, 'Dock')); mkdirSync(join(root, 'far'));
+  write('far/Crane.php', '<?php\nnamespace Dock;\nclass Crane {}\n');
+  write('Dock/globals.php', '<?php\nfunction globals() { return Crane::class; }\n');
   git('init','-q'); git('add','-A'); git('-c','user.name=t','-c','user.email=t@t','commit','-qm','fixture');
   head = git('rev-parse','HEAD');
   const none = await ask();
@@ -91,6 +123,51 @@ it('preserves a real module-targeted call without inventing a function edge', as
   const out = await value({changes:[change(file('same.js'))], watches:[watch(file('client.js'))]});
   expect(out.reached).toHaveLength(1);
   expect(out.reached[0].nodes.map(n=>n.kind)).toEqual(['Module','Function']);
+});
+it('★★★ follows a link the calling file has an import for, and counts one that only shares a name', async () => {
+  const out = await value({ changes:[change(file('router.js'))], watches:['uses-router.js','unrelated.js'].map(p => watch(file(p),p)) });
+  expect(out.reached.map(h => h.watchId)).toEqual(['uses-router.js']);
+  expect(out).toMatchObject({ status: 'bounded', unresolved: [] });
+  expect(out.nameOnly, 'CONTROL: the index has the other links').toBeGreaterThan(0);
+  expect((await value()).nameOnly).toBe(0);
+});
+it('★★★ takes the header of a C++ definition for its declaration', async () => {
+  const out = await value({ changes:[change(file('pump.cpp'))], watches:['includes.cpp','elsewhere.cpp'].map(p => watch(file(p),p)) });
+  expect(out.reached.map(h => h.watchId)).toEqual(['includes.cpp']);
+  expect(out).toMatchObject({ status: 'bounded', unresolved: [] });
+  expect(out.nameOnly, 'CONTROL: the index has a link from the other file').toBeGreaterThan(0);
+  const elsewhere = await value({ changes:[change(file('more.cpp'))], watches:[watch(file('includes.cpp'))] });
+  expect(elsewhere.reached, 'a method defined in a file with another name than its header').toHaveLength(1);
+});
+it('takes only a class for the class of a C++ method', async () => {
+  const out = await value({ changes:[change(file('pieces.cpp'))], watches:['real.cpp','client.cpp'].map(p => watch(file(p),p)) });
+  expect(out).toMatchObject({ status: 'bounded', unresolved: [] });
+  expect(out.reached.map(h => h.watchId)).toEqual(['real.cpp']);
+  expect(out.nameOnly, 'CONTROL: the index has a link from the other file').toBeGreaterThan(0);
+});
+it('★★★ follows a link to a class of the same PHP namespace, where nobody writes an import', async () => {
+  const reached = async (changed, paths) => {
+    const out = await value({ changes:[change(file(changed))], watches: paths.map(p => watch(file(p),p)) });
+    expect(out).toMatchObject({ status: 'bounded', unresolved: [] });
+    expect(out.nameOnly, 'CONTROL: the index has the other links').toBeGreaterThan(0);
+    return out.reached.map(h => h.watchId);
+  };
+  expect(await reached('models/Owner.php', ['models/Boat.php','models/Buoy.php','models/Pirate.php','models/Guest.php','cmd/Notice.php','cmd/Mate.php']),
+    'in the folder but another namespace: Pirate; with an import: Guest; in another folder but the same namespace: Mate').toEqual(expect.arrayContaining(['models/Boat.php','models/Guest.php','cmd/Mate.php']));
+  expect(await reached('models/Owner.php', ['models/Buoy.php','models/Pirate.php','cmd/Notice.php'])).toEqual([]);
+  const label = { ...file('models/Owner.php'), kind: 'method', name: 'label', parentClass: 'Owner' };
+  const named = await value({ changes:[change(label)], watches:['models/Dinghy.php','models/Buoy.php'].map(p => watch(file(p),p)) });
+  expect(named.reached.map(h => h.watchId), 'a method of a class that the file uses').toEqual(['models/Dinghy.php']);
+  expect(await reached('pkg/tide.go', ['pkg/moon_test.go']), 'one Go folder is no proof of one package').toEqual([]);
+  expect(await reached('far/Crane.php', ['Dock/globals.php']), 'a file that declares no namespace').toEqual([]);
+});
+it('follows what a language server confirmed without an import', async () => {
+  const db = openExistingDb(dbPath, { readonly: false });
+  const where = "WHERE from_id IN (SELECT id FROM nodes WHERE file_path='elsewhere.cpp') AND relation='CALLS'";
+  db.run(`UPDATE edges SET provenance='LSP_VERIFIED' ${where}`); db.close();
+  try {
+    expect((await value({ changes:[change(file('pump.cpp'))], watches:[watch(file('elsewhere.cpp'))] })).reached).toHaveLength(1);
+  } finally { writeFileSync(dbPath, before); }
 });
 it('does not lose attribution when two changes converge', async () => {
   const out = await value({ changes:[change(file('source.js')),change(file('bridge.js'),'m')] });
