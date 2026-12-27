@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { BUILD_DEP_PREFIXES } from './providers/cpp-clangd.js';
+import { hashOfFlags } from './clangd-index-setup.js';
 
 // Build dirs probed in priority-agnostic order; the richest (most in-repo
 // first-party entries) wins, so order only matters for ties (first kept).
@@ -875,6 +876,7 @@ export function prepareCompileDb({ projectRoot }) {
     sourceDir: path.dirname(best.sourcePath),
     normalizedDir,
     normalizedPath,
+    flagsHash: hashOfFlags(cleaned),
     entryCount: best.entryCount,
     firstPartyCount,
     unity: best.unity,

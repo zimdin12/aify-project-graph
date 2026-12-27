@@ -12,6 +12,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { withHidden } from '../util/exec.js';
 import { hostToWsl } from './compile-db.js';
+import { indexSetup, keepIndexOfSetup } from './clangd-index-setup.js';
 import { clangdChildEnv } from './msvc-env.js';
 
 const WIN_LLVM_CLANGD = 'C:/Program Files/LLVM/bin/clangd.exe';
@@ -288,5 +289,8 @@ export function buildClangdSpawn({ compileDb, env = process.env, detect = detect
   // The headers were never missing. On this machine <cstddef> and <chrono> sit in
   // VC/Tools/MSVC/14.43.34604/include the whole time — clangd was simply never told where.
   const { env: childEnv, msvc } = clangdChildEnv({ base: env });
+  if (compileDb?.found && compileDb.normalizedDir) {
+    keepIndexOfSetup({ databaseDir: compileDb.normalizedDir, setup: indexSetup({ command, include: childEnv.INCLUDE, flagsHash: compileDb.flagsHash }) });
+  }
   return { command, args, env: childEnv, msvc };
 }
