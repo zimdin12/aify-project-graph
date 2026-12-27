@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { basename, posix } from 'node:path';
 import Ajv from 'ajv/dist/2020.js';
 import { CODE_NODE_TYPES, IMPACT_FAMILY, IMPORT_FAMILY } from '../../mcp/stdio/storage/taxonomy.js';
+import { moduleNameForPath } from '../../mcp/stdio/ingest/extractors/generic.js';
 import { GraphView, nodeEntry, resolutionOf } from './provider-subgraph.mjs';
 import { repoRelativeProblem } from './provider-paths.mjs';
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
@@ -106,12 +107,22 @@ class ImpactView extends GraphView {
     return [file, ...rows];
   }
 
-  /** The namespace a file is in: its module name without its own. For PHP that is the declared one, for others the folder. */
-  namespaceOf(path) {
+  /** Whether two files are in one namespace. In Java and Go that is the folder, in PHP what both declare. */
+  sameNamespace(a, b, language) {
+    if (language !== 'php') return posix.dirname(a) === posix.dirname(b);
+    return this.declaredNamespace(a) !== null && this.declaredNamespace(a) === this.declaredNamespace(b);
+  }
+
+  /**
+   * The namespace a PHP file declares, or null when the index cannot tell. Its module is named after the declaration, and
+   * after the path where there is none; a name that is the path's own can be either.
+   */
+  declaredNamespace(path) {
     if (!this.namespaces.has(path)) {
       // The plus sign keeps SQLite on the few nodes of the file. By type it reads every module of the project.
-      const { label = '' } = this.db.get("SELECT label FROM nodes WHERE file_path=$path AND +type='Module' ORDER BY start_line LIMIT 1", { path }) ?? {};
-      this.namespaces.set(path, label.endsWith(`.${stem(path)}`) ? label.slice(0, -stem(path).length - 1) : '');
+      const { label } = this.db.get("SELECT label FROM nodes WHERE file_path=$path AND +type='Module' ORDER BY start_line LIMIT 1", { path }) ?? {};
+      const declared = label !== undefined && label !== moduleNameForPath(path) && label.endsWith(`.${stem(path)}`);
+      this.namespaces.set(path, declared ? label.slice(0, -stem(path).length - 1) : null);
     }
     return this.namespaces.get(path);
   }
@@ -122,7 +133,7 @@ class ImpactView extends GraphView {
       const used = this.db.all(`SELECT DISTINCT t.file_path AS path, t.language, e.relation IN (SELECT value FROM json_each($importRelations)) AS imported
         FROM nodes f JOIN edges e ON e.from_id=f.id JOIN nodes t ON t.id=e.to_id WHERE f.file_path=$path
         AND (e.relation IN (SELECT value FROM json_each($importRelations)) OR t.type IN (SELECT value FROM json_each($types)))`, { path, importRelations, types: TYPES });
-      this.imports.set(path, new Set(used.filter(row => row.imported || (SHARED_TYPES.has(row.language) && this.namespaceOf(row.path) === this.namespaceOf(path))).map(row => row.path)));
+      this.imports.set(path, new Set(used.filter(row => row.imported || (SHARED_TYPES.has(row.language) && this.sameNamespace(row.path, path, row.language))).map(row => row.path)));
     }
     return this.imports.get(path);
   }
@@ -150,7 +161,7 @@ class ImpactView extends GraphView {
     const target = this.db.get(`SELECT ${columns}, language FROM nodes WHERE id=$id`, { id: to });
     const imports = this.importsOf(written);
     return written === target.file_path || imports.has(target.file_path) || [...imports].some(path => this.declares(path, target))
-      || (target.language === 'go' && this.namespaceOf(written) === this.namespaceOf(target.file_path));
+      || (target.language === 'go' && this.sameNamespace(written, target.file_path, 'go'));
   }
 
   edges(id, remaining) {

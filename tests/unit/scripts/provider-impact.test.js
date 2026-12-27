@@ -73,6 +73,13 @@ beforeAll(async () => {
   write('cmd/Notice.php', '<?php\nnamespace Cmd;\nfunction notice() { return Owner::class; }\n');
   write('pkg/tide.go', 'package pkg\n\nfunc Tide() int { return 1 }\n');
   write('pkg/moon.go', 'package pkg\n\nfunc Moon() int { return Tide() }\n');
+  // An index.go or index file has its folder's name in the index. A PHP file without a namespace has the name of its path.
+  mkdirSync(join(root, 'Dock')); mkdirSync(join(root, 'far'));
+  write('pkg/index.go', 'package pkg\n\nfunc Index() int { return Tide() }\n');
+  write('far/index.go', 'package far\n\nfunc Level() int { return 1 }\n');
+  write('cmd/index.go', 'package cmd\n\nfunc Reads() int { return Level() }\n');
+  write('far/Crane.php', '<?php\nnamespace Dock;\nclass Crane {}\n');
+  write('Dock/globals.php', '<?php\nfunction globals() { return Crane::class; }\n');
   write('cmd/run.go', 'package cmd\n\nfunc Run() int { return Tide() }\n');
   git('init','-q'); git('add','-A'); git('-c','user.name=t','-c','user.email=t@t','commit','-qm','fixture');
   head = git('rev-parse','HEAD');
@@ -155,7 +162,9 @@ it('★★★ follows a link inside a namespace, where nobody writes an import',
   const label = { ...file('models/Owner.php'), kind: 'method', name: 'label', parentClass: 'Owner' };
   const named = await value({ changes:[change(label)], watches:['models/Dinghy.php','models/Buoy.php'].map(p => watch(file(p),p)) });
   expect(named.reached.map(h => h.watchId), 'a method of a class that the file uses').toEqual(['models/Dinghy.php']);
-  expect(await reached('pkg/tide.go', ['pkg/moon.go','cmd/run.go'])).toEqual(['pkg/moon.go']);
+  expect((await reached('pkg/tide.go', ['pkg/moon.go','pkg/index.go','cmd/run.go'])).sort()).toEqual(['pkg/index.go','pkg/moon.go']);
+  expect(await reached('far/index.go', ['cmd/index.go'])).toEqual([]);
+  expect(await reached('far/Crane.php', ['Dock/globals.php']), 'a file that declares no namespace').toEqual([]);
 });
 it('follows what a language server confirmed without an import', async () => {
   const db = openExistingDb(dbPath, { readonly: false });
