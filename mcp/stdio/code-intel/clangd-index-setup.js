@@ -76,19 +76,37 @@ function filesAndFolders(database, env) {
   const sources = new Map();
   const folders = new Set(PATH_VARIABLES.flatMap((name) => (env[name] ?? '').split(path.delimiter)).filter((folder) => path.isAbsolute(folder)));
   const configs = new Map();
-  const everywhere = includeFolders(wordsOfConfig([textOf(userConfig(env)), ...OPTION_VARIABLES.map((name) => env[name])]));
+  const everywhere = includeFolders([...valuesOfConfig(textOf(userConfig(env))), ...OPTION_VARIABLES.flatMap((name) => wordsOf(env[name] ?? ''))]);
   for (const { file, directory, command, arguments: list } of JSON.parse(database)) {
     const full = path.resolve(directory, file);
     sources.set(samePath(full), full);
     const words = list ?? wordsOf(command ?? '');
-    const all = [...words, ...responseFiles(words, directory).flatMap((text) => wordsOf(text ?? '')), ...wordsOfConfig(configsAbove(path.dirname(full), configs).map(([, text]) => text))];
-    for (const folder of [...everywhere, ...includeFolders(all)]) folders.add(path.resolve(directory, folder));
+    const lists = [words, ...[list ? '' : command, ...responseFiles(words, directory)].flatMap((text) => [wordsOf(text ?? ''), shellWordsOf(text ?? '')]),
+      ...configsAbove(path.dirname(full), configs).map(([, text]) => valuesOfConfig(text))];
+    for (const folder of [...everywhere, ...lists.flatMap(includeFolders)]) folders.add(path.resolve(directory, folder));
   }
   return { sources, folders: [...folders] };
 }
 
-/** The words of a config file, without what YAML puts around them. */
-const wordsOfConfig = (texts) => texts.flatMap((text) => (text ?? '').split(/[\s,[\]{}"']+/u)).filter(Boolean);
+/** The words as a Unix shell and most response files have them: a backslash keeps the next character, and quotes of both kinds hold words together.
+ *  Which of the two ways a compiler takes depends on the system and the compiler, so both count. On Windows a backslash is
+ *  part of nearly every path, so there it is only read this way when something says so. */
+function shellWordsOf(text) {
+  if (process.platform === 'win32' && !/'|\\\s/u.test(text)) return [];
+  return [...text.matchAll(/(?:\\[^]|"(?:\\[^]|[^"\\])*"|'[^']*'|[^\s"'\\])+/gu)]
+    .map(([word]) => word.replace(/'([^']*)'|\\([^])|"/gu, (_, single, kept) => single ?? kept ?? ''));
+}
+
+/** Every value in a YAML config: in quotes, or up to the end of the line or of the place in a list. */
+function valuesOfConfig(text) {
+  // A key or a dash ends where its value begins.
+  const values = (text ?? '').replace(/(?<=^|[\s{,])(?:[\w-]+:|-)(?=\s)/gmu, '\n');
+  return [...values.matchAll(/"((?:\\[^]|[^"\\])*)"|'((?:''|[^'])*)'|(?<![^\s,[{])#.*|([^\s,[\]{}"'](?:[^,[\]{}\r\n#]|(?<=\S)#)*)/gu)].flatMap(([, double, single, plain]) => {
+    if (double !== undefined) return [double.replace(/\\(?:x([0-9a-f]{2})|u([0-9a-f]{4})|([^]))/giu, (_, two, four, one) => (one ?? String.fromCodePoint(parseInt(two ?? four, 16))))];
+    if (single !== undefined) return [single.replaceAll("''", "'")];
+    return plain === undefined ? [] : [plain.trim()];
+  });
+}
 
 /** The values of the options that name an include folder: -I and its relatives, joined to the value or before it. */
 function includeFolders(words) {

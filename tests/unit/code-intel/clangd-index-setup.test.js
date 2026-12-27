@@ -226,6 +226,29 @@ describe('a folder and the index in it', () => {
     expect(after(() => inRepo('build/gen/made.h', ''), folder)).toEqual([]);
   });
 
+  const inConfig = (text) => () => { inRepo('.clangd', text); return ''; };
+  const inResponse = (text) => () => { inRepo('f.rsp', text); return '@f.rsp'; };
+  it.each([
+    ['a double quoted value in .clangd', inConfig('CompileFlags: { Add: ["-Ibuild/made code"] }\n')],
+    ['a single quoted one', inConfig("CompileFlags: { Add: ['-Ibuild/made code'] }\n")],
+    ['one with an escape', inConfig('CompileFlags: { Add: ["-Ibuild\\x2fmade\\x20code"] }\n')],
+    ['one without quotes', inConfig('CompileFlags: { Add: [-DX, -Ibuild/made code] }\n')],
+    ['two values', inConfig('CompileFlags: { Add: [-I, "build/made code"] }\n')],
+    ['a list with a value on each line', inConfig('CompileFlags:\n  Add:\n    - -DX # a comment\n    - -Ibuild/made code # another\n')],
+    ['a list with a quoted value on each line', inConfig('CompileFlags:\n  Add:\n    - "-DX=\\"a, b\\""\n    - "-Ibuild/made code"\n')],
+    ['a value that is no list', inConfig('CompileFlags:\n  Add: "-Ibuild/made code"\n')],
+    ['an option in quotes', () => '\\"-Ibuild/made code\\"'],
+    ['an option with a quoted end', () => '-I\\"build/made code\\"'],
+    ['an option in single quotes', () => "'-Ibuild/made code'"],
+    ['an option with an escaped space', () => '-Ibuild/made\\\\ code'],
+    ['a response file with quotes', inResponse('-I"build/made code"')],
+    ['a response file with an escaped space', inResponse('-Ibuild/made\\ code')],
+  ])('★★★ looks for new headers in a folder with a space in its name, by %s', (_, flags) => {
+    fs.mkdirSync(at('build/made code'), { recursive: true });
+    const folder = withIndex({ flags: JSON.parse(`"${flags()}"`), texts: { 'a.cpp': '#include "mode.h"\n#include <made.h>\n' } });
+    expect(after(() => inRepo('build/made code/made.h', ''), folder)).toEqual([]);
+  });
+
   describe('while its clangd runs', () => {
     it('★★★ says that the index does not hold any more, also for a file clangd read only now', () => {
       inRepo('list.def', '// one');
