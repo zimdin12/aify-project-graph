@@ -152,9 +152,9 @@ function parseGitignoreFile(contents) {
   return safe;
 }
 
-// The one rule for which files belong to the graph. Every reader asks it, with
-// pathContainsIgnoredDir or isIgnoredDirName: our own names (IGNORED_DIRS, plus
-// .aifyignore, minus .aifyinclude), and what git ignores.
+// The one rule for which files belong to the graph: our own names (IGNORED_DIRS,
+// plus .aifyignore, minus .aifyinclude), and what git ignores. A reader asks
+// pathContainsIgnoredDir; isIgnoredDirName knows only our own names.
 //
 // What git ignores comes from git (`gitIgnored`), so "!" and "/" lines and a
 // .gitignore in any folder count, and a tracked file is never left out by one.
