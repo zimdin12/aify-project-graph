@@ -14,7 +14,7 @@
 
 import path from 'node:path';
 import { LSP_LANGUAGE_BY_EXTENSION } from '../language-registry.js';
-import { buildClangdSpawn, clangdSetup, clangdVersion, resolveClangd } from './resolve-clangd.js';
+import { buildClangdSpawn, clangdSetup, clangdTooOld, clangdVersion, resolveClangd } from './resolve-clangd.js';
 import { prepareCompileDb } from './compile-db.js';
 import { nodeLspSpawn } from './node-bin.js';
 import { fingerprint, sourceFiles, stateOf } from './source-files.js';
@@ -83,13 +83,15 @@ export function getBackend(language) {
   return BACKENDS[normalizeLanguage(language)] || null;
 }
 
-/** Is the server for `language` on this machine? Starts a process only for a clangd found by name on PATH. */
+/** Is a server for `language` that we can use on this machine? Starts a process only for a clangd found by name on PATH. */
 export function serverInstalled(language, projectRoot) {
   const backend = getBackend(language);
   if (backend === null) return false;
   if (backend.language === 'cpp') {
     const { command, source } = resolveClangd();
-    return source !== 'path' || clangdVersion(command) !== null;
+    if (source !== 'path') return true;
+    const version = clangdVersion(command);
+    return version !== null && clangdTooOld(version) === null;
   }
   return backend.spawnFor(projectRoot).command === process.execPath;
 }

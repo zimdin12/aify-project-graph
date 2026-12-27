@@ -136,7 +136,7 @@ export function supportLine({ name, reads, serverMissing = false }) {
   const lookups = [['using files', reads.uses], ['declarations', reads.find], ['callers', reads.callers !== 'none']];
   const named = (works) => lookups.filter(([, does]) => does === works).map(([lookup]) => lookup).join(', ');
   const remedy = serverMissing
-    ? 'Its language server is not on this PC: "apg code-intel doctor" says how to install it.'
+    ? 'Its language server is not on this PC, or too old: "apg code-intel doctor" says how to install it.'
     : `Better support for ${name} could be added.`;
   return [`${name}: partly read. Works: ${named(true)}.`,
     reads.callers === 'by_name' ? 'Callers are found by name only, not checked.' : '',

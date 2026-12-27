@@ -25,6 +25,8 @@ Optional C++ precision backend:
 sudo apt-get install -y clangd
 ```
 
+It needs clangd 15 or newer. Debian 12 installs 14, which does not start: there, install `clangd-16` and set `APG_CLANGD=/usr/bin/clangd-16`.
+
 Skip `clangd` on small devices unless the target repo already has `compile_commands.json` and you specifically need C++ precision facts.
 
 ## Step 1 - clone to a stable plugin path

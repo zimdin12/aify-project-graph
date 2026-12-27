@@ -95,7 +95,7 @@ function rewriteUris(node, dir) {
 }
 
 export class LspClient extends EventEmitter {
-  constructor({ command, args = [], cwd, env, rootUri, timeoutMs = 10000, pathMode, readyMessage = null, folder = null } = {}) {
+  constructor({ command, args = [], cwd, env, rootUri, timeoutMs = 10000, pathMode, readyMessage = null, folder = null, whyNotStarted = () => null } = {}) {
     super();
     this.command = command;
     this.args = args;
@@ -114,6 +114,8 @@ export class LspClient extends EventEmitter {
     this.readyMessage = readyMessage;
     /** The index folder that is this server's alone, given back when its process has ended. */
     this.folder = folder;
+    /** Asked when the server did not start: the reason in words, or null when it is not known. */
+    this.whyNotStarted = whyNotStarted;
     this.proc = null;
     this.buffer = Buffer.alloc(0);
     this.nextId = 1;
@@ -269,6 +271,8 @@ export class LspClient extends EventEmitter {
       // can propagate language_server_missing with the binary name attached.
       // A server that never answered is of no use to anybody, and would keep its index folder.
       this.proc.kill();
+      const reason = this.whyNotStarted();
+      if (reason) err.message = `${reason} (${err.message})`;
       throw err;
     }
     if (spawnRejected) {

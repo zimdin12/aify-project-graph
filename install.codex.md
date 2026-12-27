@@ -129,7 +129,7 @@ Tell the user (paraphrase is fine):
 >
 > For C++ inner-loop editing, the bounded live verbs (`code_intel_diagnostics`, `code_intel_references`, `code_intel_definitions`, `code_intel_hover`, `code_intel_symbols`, `code_intel_hierarchy`, `code_intel_analyze`) drive clangd live or bounded `clang-tidy` / compile-command checks with no collect/import round-trip — ~5-12× less response data than `graph_collect_code_intel` + `graph_pull` for atomic LSP questions. For repo-wide ranked callers, `graph_collect_code_intel({language:"cpp"})` once → `graph_callers` then renders `[lsp✓]` + `LSP_VERIFIED` caller edges (don't re-grep those); `graph_shader` bridges C++↔GLSL bindings. Pair with `graph_packet({mode:"verify", files:[...]})` after edits. **Trust rule: `[lsp✓]` / `LSP_VERIFIED` = clangd ground truth; returned locations are a floor, so an absence claim needs `rg`: no field licenses one.**
 >
-> clangd is optional. Resolution order: `APG_CLANGD` env var → `clangd` on PATH (Codex/WSL). Set `APG_CLANGD` if clangd isn't on PATH; `node ~/.codex/plugins/aify-project-graph/bin/apg.js code-intel doctor cpp` reports prerequisites with fix hints. WSL clangd against a WSL-built `compile_commands.json` gives full diagnostics; references/hierarchy stay trustworthy cross-platform.
+> clangd is optional. Resolution order: `APG_CLANGD` env var → `clangd` on PATH (Codex/WSL). It needs clangd 15 or newer; Debian 12 installs 14 (use `clangd-16` there). Set `APG_CLANGD` if clangd isn't on PATH; `node ~/.codex/plugins/aify-project-graph/bin/apg.js code-intel doctor cpp` reports prerequisites with fix hints. WSL clangd against a WSL-built `compile_commands.json` gives full diagnostics; references/hierarchy stay trustworthy cross-platform.
 
 ## Verify (after restart)
 

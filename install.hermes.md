@@ -165,7 +165,7 @@ If a hand-launched hermes session sees the tools but a **managed/spawned** one (
 
 ### Optional — clangd setup for the C++ code-intel trust spine
 
-clangd is **optional** but powers the `code_intel_*` verbs + `LSP_VERIFIED` caller edges. Resolution order: `APG_CLANGD` env var → `C:/Program Files/LLVM/bin/clangd.exe` (Windows) → `clangd` on PATH. On Hermes, set `APG_CLANGD` in the MCP server's `env` (the `config.yaml` `mcp_servers.aify-project-graph` stanza) when clangd isn't on PATH — for a WSL Hermes that means the WSL clangd path (e.g. `/usr/bin/clangd`), which also gives full diagnostics against a WSL-built `compile_commands.json`:
+clangd is **optional** but powers the `code_intel_*` verbs + `LSP_VERIFIED` caller edges. Resolution order: `APG_CLANGD` env var → `C:/Program Files/LLVM/bin/clangd.exe` (Windows) → `clangd` on PATH. It needs clangd 15 or newer; Debian 12 installs 14 (use `clangd-16` there). On Hermes, set `APG_CLANGD` in the MCP server's `env` (the `config.yaml` `mcp_servers.aify-project-graph` stanza) when clangd isn't on PATH — for a WSL Hermes that means the WSL clangd path (e.g. `/usr/bin/clangd`), which also gives full diagnostics against a WSL-built `compile_commands.json`:
 
 ```yaml
 # config.yaml — mcp_servers stanza env (illustrative)
