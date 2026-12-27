@@ -144,7 +144,7 @@ Tell the user (paraphrase is fine):
 
 ### Optional — clangd setup (enables the C++ code-intel trust spine)
 
-clangd is **optional**; the graph works without it. When present it powers the `code_intel_*` verbs and `LSP_VERIFIED` caller edges. Resolution order: `APG_CLANGD` env var (explicit path) → `C:/Program Files/LLVM/bin/clangd.exe` on Windows → `clangd` on PATH.
+clangd is **optional**; the graph works without it. When present it powers the `code_intel_*` verbs and `LSP_VERIFIED` caller edges. Resolution order: `APG_CLANGD` env var (explicit path) → `C:/Program Files/LLVM/bin/clangd.exe` on Windows → `clangd` on PATH. It needs clangd 15 or newer; 14, which Debian 12 installs as `clangd`, does not start: there, install `clangd-16` and set `APG_CLANGD=/usr/bin/clangd-16`.
 
 ```bash
 # If clangd is not on PATH, point APG at it explicitly (Windows LLVM install):

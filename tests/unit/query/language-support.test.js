@@ -21,7 +21,7 @@ const validate = new Ajv2020({ strict: false }).compile(JSON.parse(readFileSync(
 // One file per language, each declaring `alpha`, or a class of that name in CSS. Where callers go by name, `beta` calls it.
 const FILES = {
   'a.ts': 'export function alpha() { return 1; }\n', 'a.js': 'export function alpha() { return 1; }\n',
-  'a.py': 'def alpha():\n    return 1\n', 'a.cpp': 'int alpha() { return 1; }\n', 'a.php': '<?php\nfunction alpha() { return 1; }\nfunction beta() { return alpha(); }\n',
+  'a.py': 'def alpha():\n    return 1\n', 'a.cpp': 'int alpha() { return 1; }\nint beta() { return alpha(); }\n', 'a.php': '<?php\nfunction alpha() { return 1; }\nfunction beta() { return alpha(); }\n',
   'a.go': 'package main\nfunc alpha() int { return 1 }\nfunc beta() int { return alpha() }\n',
   'a.rs': 'fn alpha() -> i32 { 1 }\nfn beta() -> i32 { alpha() }\n', 'a.rb': 'def alpha\n  1\nend\ndef beta\n  alpha()\nend\n',
   'a.java': 'class A { int alpha() { return 1; }\n int beta() { return alpha(); } }\n', 'a.css': '.alpha { color: red; }\n', 'a.glsl': 'float alpha() { return 1.0; }\nfloat beta() { return alpha(); }\n',
@@ -72,6 +72,7 @@ describe('the stated levels are what the lookups do', () => {
     const callers = await ask('callers', { symbol: 'alpha', file: path }, readers);
     expect(callers.ok, 'callers').toBe(reads.find);
     if (reads.callers === 'checked') expect(served).toBe(true);
+    if (served && reads.find && reads.callers !== 'checked') expect(rowOf(file).server).toBe('missing');
     else if (reads.find && !served) expect(callers.value.checkedBy).toEqual({ languageServer: false, problem: expect.stringContaining('no language server reads') });
     if (reads.find && reads.callers !== 'checked') expect(callers.value.sameName.matched > 0, 'callers by name').toBe(reads.callers === 'by_name');
   });

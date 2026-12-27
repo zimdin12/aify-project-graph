@@ -144,6 +144,15 @@ export function clangdVersion(command) {
   }
 }
 
+/** The oldest clangd that takes the arguments below. 14 stops at once, because it does not know --background-index-priority. */
+export const OLDEST_CLANGD = 15;
+
+/** What to say when `version`, the line a clangd printed, is of one that is too old, or null. */
+export function clangdTooOld(version) {
+  const major = Number(/clangd version (\d+)/u.exec(version ?? '')?.[1]);
+  return major < OLDEST_CLANGD ? `clangd ${major} is too old: version ${OLDEST_CLANGD} or newer is needed` : null;
+}
+
 // ⛔ FLAGS THAT BOUND clangd's RESOURCE USE, SPLIT OUT BECAUSE A SECOND SPAWN PATH MISSED THEM.
 //
 // `cli/serve-lsp.js` — the host-integration relay (Claude `.lsp.json`, Codex MCP, Pi) — carried its
@@ -284,7 +293,7 @@ function planStart({ compileDb, env, detect }) {
     if (compileDb && compileDb.found && compileDb.sourceDir) {
       args.push(`--compile-commands-dir=${hostToWsl(compileDb.sourceDir)}`);
     }
-    return { command: 'wsl.exe', args, pathMode: 'wsl', wsl: decision.wsl, index: null };
+    return { command: 'wsl.exe', args, pathMode: 'wsl', wsl: decision.wsl, whyNotStarted: () => clangdTooOld(decision.wsl?.version), index: null };
   }
 
   // DEFAULT transport.
@@ -303,5 +312,5 @@ function planStart({ compileDb, env, detect }) {
   const { env: childEnv, msvc } = clangdChildEnv({ base: env });
   const index = compileDb?.found && compileDb.normalizedText
     ? { codeIntelDir: compileDb.normalizedDir, database: compileDb.normalizedText, command, queryDriver, env: childEnv } : null;
-  return { command, args, env: childEnv, msvc, index };
+  return { command, args, env: childEnv, msvc, whyNotStarted: () => clangdTooOld(clangdVersion(command)), index };
 }

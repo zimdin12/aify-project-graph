@@ -9,7 +9,7 @@
 // carry `--project-root <dir>`. Returns 0 (informational).
 
 import fs from 'node:fs';
-import { resolveClangd, clangdVersion, detectWslClangd, wslModeRequested } from '../resolve-clangd.js';
+import { resolveClangd, clangdTooOld, clangdVersion, detectWslClangd, wslModeRequested } from '../resolve-clangd.js';
 import { prepareCompileDb } from '../compile-db.js';
 import { nodeLspSpawn } from '../node-bin.js';
 import { computeCoverage } from '../coverage.js';
@@ -17,7 +17,7 @@ import { computeCoverage } from '../coverage.js';
 const LANGUAGES = {
   cpp: {
     serverBinary: 'clangd',
-    install: 'install LLVM (winget install LLVM.LLVM / brew install llvm / apt install clangd) or set APG_CLANGD=<path to clangd>'
+    install: 'install LLVM (winget install LLVM.LLVM / brew install llvm / apt install clangd, or clangd-16 on Debian 12) or set APG_CLANGD=<path to clangd>'
   },
   typescript: { pkg: 'typescript-language-server', bin: 'typescript-language-server', install: 'bundled with the plugin; if missing run `npm install` in the plugin dir' },
   python: { pkg: 'pyright', bin: 'pyright-langserver', install: 'bundled with the plugin; if missing run `npm install` in the plugin dir' },
@@ -65,12 +65,16 @@ function reportCpp(projectRoot, write) {
   // 1. clangd resolution + version.
   const { command, source } = resolveClangd();
   const version = clangdVersion(command);
-  const clangdReady = version !== null;
+  const tooOld = clangdTooOld(version);
+  const clangdReady = version !== null && tooOld === null;
 
   write('cpp:\n');
   if (clangdReady) {
     write(`  clangd: OK — ${command} (source: ${source})\n`);
     write(`    version: ${version}\n`);
+  } else if (tooOld) {
+    write(`  clangd: TOO OLD — ${command} (source: ${source}): ${tooOld}\n`);
+    write(`    fix: ${LANGUAGES.cpp.install}\n`);
   } else {
     write(`  clangd: NOT FOUND — tried '${command}' (source: ${source})\n`);
     write(`    fix: ${LANGUAGES.cpp.install}\n`);

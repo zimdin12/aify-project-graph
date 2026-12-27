@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
-import { resolveClangd, buildClangdSpawn } from '../../../mcp/stdio/code-intel/resolve-clangd.js';
+import { LspClient } from '../../../mcp/stdio/code-intel/lsp-client.js';
+import { resolveClangd, buildClangdSpawn, clangdTooOld } from '../../../mcp/stdio/code-intel/resolve-clangd.js';
 
 describe('resolveClangd precedence', () => {
   const origEnv = process.env.APG_CLANGD;
@@ -64,4 +65,18 @@ describe('buildClangdSpawn', () => {
     expect(args.some(a => a.startsWith('--compile-commands-dir'))).toBe(false);
   });
 
+});
+
+describe('a clangd that is too old', () => {
+  it.each([
+    ['Debian clangd version 14.0.6', 14], ['clangd version 9.0.1-16.1ubuntu1 (tags/RELEASE_901/final)', 9],
+    ['Debian clangd version 15.0.6', null], ['clangd version 23.1.4 (https://github.com/llvm/llvm-project abc)', null], ['WSL version: 2.6.1.0', null], [null, null],
+  ])('%s', (line, old) => {
+    expect(clangdTooOld(line)).toBe(old && `clangd ${old} is too old: version 15 or newer is needed`);
+  });
+
+  it('★★★ is named when the server does not start', async () => {
+    const stops = { command: process.execPath, args: ['-e', 'process.exit(1)'], whyNotStarted: () => clangdTooOld('Debian clangd version 14.0.6') };
+    await expect(new LspClient(stops).start()).rejects.toThrow('clangd 14 is too old: version 15 or newer is needed (LSP server exited');
+  });
 });
