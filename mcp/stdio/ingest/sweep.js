@@ -4,7 +4,7 @@ import { basename, dirname, extname, relative } from 'node:path';
 import { stableId } from './identity/stable-id.js';
 import { dependencyFingerprint, structuralFingerprint } from './fingerprint.js';
 
-import { IGNORED_DIRS, isIgnoredDirName, pathContainsIgnoredDir, loadEffectiveIgnoredDirs } from './ignored-dirs.js';
+import { isIgnoredDirName, pathContainsIgnoredDir, loadEffectiveIgnoredDirs } from './ignored-dirs.js';
 import { getGitCandidateFiles, isGitCandidate } from './git-candidates.js';
 const DOCUMENT_EXTENSIONS = new Set(['.md', '.rst', '.txt']);
 const CONFIG_EXTENSIONS = new Set(['.json', '.yaml', '.yml', '.toml']);
@@ -281,7 +281,7 @@ function extractConfigKeys(content, relPath) {
     .sort();
 }
 
-export async function sweepFilesystem({ repoRoot, ignoredDirs = IGNORED_DIRS, gitCandidates: providedCandidates }) {
+export async function sweepFilesystem({ repoRoot, ignoredDirs = loadEffectiveIgnoredDirs(repoRoot), gitCandidates: providedCandidates }) {
   // Plan #17 F: when this is a git checkout, prefer git's gitignore-aware
   // candidate set. Falls back to the full filesystem walk when not a git
   // repo OR when git isn't available — preserves legacy behavior on those
@@ -333,39 +333,6 @@ export async function sweepFilesystem({ repoRoot, ignoredDirs = IGNORED_DIRS, gi
     ? providedCandidates
     : getGitCandidateFiles(repoRoot);
 
-  // Review-fix (dev P1#1): when gitCandidates is the authoritative source
-  // of truth, we must NOT also apply the manually-parsed .gitignore
-  // pre-filter (in `ignoredDirs`) — the manual parser drops `!pattern`
-  // re-includes, so a file git would explicitly include via `!keep.log`
-  // gets pruned by `*.log` in the parser's set before isGitCandidate()
-  // can rescue it. Re-resolve the ignored set WITHOUT gitignore parsing
-  // when we have git's answer. .aifyignore/.aifyinclude still apply.
-  if (gitCandidates && repoRoot) {
-    ignoredDirs = loadEffectiveIgnoredDirs(repoRoot, { skipGitignore: true });
-  } else if (repoRoot) {
-    // ⛔ WITHOUT GIT'S ANSWER, NOTHING ELSE WAS CONSULTING .gitignore AT ALL.
-    //
-    // The branch above skips the manual .gitignore parser deliberately and correctly — git's own
-    // candidate list is stricter and handles `!pattern` re-includes the parser drops. But when
-    // there are NO candidates (a non-git checkout, or git unavailable), `ignoredDirs` kept its
-    // default of the bare `IGNORED_DIRS` constant, so `.gitignore` was consulted by NOBODY on that
-    // path.
-    //
-    // Measured on this repo with candidates suppressed: 742 Document nodes, 580 of them under
-    // `reference/`, which `.gitignore:12` excludes — while `declined.ignore_rule` reported 1.
-    //
-    // ⚠ THE TWELVE-WORD DOC ALLOWLIST WAS MASKING IT. Almost every one of those 580 failed the
-    // name test, so they never became nodes and the leak never showed. Deleting the allowlist in
-    // this same commit is what made it visible — a latent defect surfaced by removing the thing
-    // that was accidentally suppressing it, which is the honest order to find it in and the worst
-    // order to ship it in.
-    //
-    // ★ IDENTICAL DEFAULT, IDENTICAL DEFECT, SECOND FILE TONIGHT. `walkFiles` in
-    // `frameworks/_plugin_utils.js` defaulted to the same bare constant and leaked 1,046 files
-    // past the same `.gitignore`. Two walkers, one fail-open default, and in both cases the strict
-    // resolver was already written and simply not the default.
-    ignoredDirs = loadEffectiveIgnoredDirs(repoRoot);
-  }
   const nodes = [];
   const edges = [];
   const prunedDirs = [];
@@ -425,7 +392,8 @@ export async function sweepFilesystem({ repoRoot, ignoredDirs = IGNORED_DIRS, gi
       if (pathContainsIgnoredDir(entryRelPath, ignoredDirs)) {
         // Only FILES are counted — a skipped directory is not a candidate, it is a whole subtree
         // that was never enumerated, and folding it in would make `seen` mean two things.
-        if (!entry.isDirectory()) { counts.seen++; counts.declined.ignore_rule++; }
+        if (entry.isDirectory()) prunedDirs.push(entryRelPath);
+        else { counts.seen++; counts.declined.ignore_rule++; }
         continue;
       }
 
@@ -433,11 +401,9 @@ export async function sweepFilesystem({ repoRoot, ignoredDirs = IGNORED_DIRS, gi
         // ⛔ A DIRECTORY IS A NODE BECAUSE IT CONTAINS SOMETHING, NOT BECAUSE IT EXISTS ON DISK.
         //
         // This used to call `ensureDirectory(entryRelPath)` here — eagerly, before knowing whether
-        // anything inside would be admitted. On the normal path `ignoredDirs` is resolved with
-        // `skipGitignore: true` (correct: git's candidate list is authoritative for FILES and
-        // handles `!pattern` re-includes the manual parser drops), so a `.gitignore`d directory is
-        // NOT pruned from the walk. The walk descended, minted a node per directory, and then
-        // declined every file inside as `git_excluded`.
+        // anything inside would be admitted. A `.gitignore`d directory was not pruned from the walk
+        // then: it descended, minted a node per directory, and declined every file inside as
+        // `git_excluded`. The files of a submodule still end that way.
         //
         // MEASURED on this repo: 568 Directory nodes of which 343 are under `reference/` — 60% of
         // the graph's directory structure describing a tree it extracts NOTHING from. Zero Files,

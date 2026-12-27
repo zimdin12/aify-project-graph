@@ -5,7 +5,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { dependencyFingerprint, structuralFingerprint } from '../fingerprint.js';
-import { isIgnoredDirName, loadEffectiveIgnoredDirs } from '../ignored-dirs.js';
+import { isIgnoredDirName, loadEffectiveIgnoredDirs, pathContainsIgnoredDir } from '../ignored-dirs.js';
 
 import { stableId } from '../identity/stable-id.js';
 export { stableId };
@@ -77,14 +77,13 @@ export async function walkFiles(root, exts, {
     let entries;
     try { entries = await readdir(dir, { withFileTypes: true }); } catch { continue; }
     for (const entry of entries) {
+      const abs = join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (isIgnoredDirName(entry.name, effective)) continue;
-        stack.push(join(dir, entry.name));
+        if (!isIgnoredDirName(entry.name, effective) && !pathContainsIgnoredDir(relPath(root, abs), effective)) stack.push(abs);
         continue;
       }
       if (!entry.isFile()) continue;
-      if (!exts.includes(extname(entry.name))) continue;
-      const abs = join(dir, entry.name);
+      if (!exts.includes(extname(entry.name)) || pathContainsIgnoredDir(relPath(root, abs), effective)) continue;
       try {
         const s = await stat(abs);
         if (s.size > maxBytesPerFile) continue;

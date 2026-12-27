@@ -329,9 +329,10 @@ export async function collectViaLsp({ req, language, providerName, providerVersi
   // site-packages and its own typeshed stubs. Refusing them here is deliberate, and it is a SCOPE
   // decision — never a coherence refusal.
   // A server reads the files the repository ignores too. The graph leaves them out, so a use in one is no edge of it.
-  // Git says which files those are, as for the index: our own reading of .gitignore loses its "!" lines and its "/".
+  // What git lists is asked as well: the files of a submodule are neither listed nor ignored here, and only the submodule
+  // knows which of them it ignores, so a use in one is left out.
   const candidates = getGitCandidateFiles(projectRoot);
-  const ignoredDirs = loadEffectiveIgnoredDirs(projectRoot, { skipGitignore: Boolean(candidates) });
+  const ignoredDirs = loadEffectiveIgnoredDirs(projectRoot);
   const scope = (uri) => {
     const file = relativizeUri(uri, realRoot);
     if (!file) return 'out_of_repo';

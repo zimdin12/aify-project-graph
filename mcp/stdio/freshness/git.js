@@ -8,14 +8,6 @@ import {
   pathContainsIgnoredDir,
 } from '../ingest/ignored-dirs.js';
 
-function normalizeLines(stdout) {
-  return stdout
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => line.replace(/\\/g, '/'));
-}
-
 // ⛔ A SYNCHRONOUS READER EXISTS BECAUSE ONE CALLER CANNOT AWAIT. The structural digest is captured
 // inside the rebuild transaction, and it must re-read HEAD there to prove the commit it is about to
 // publish under has not moved since the run began. Same shape as getDirtyFileEntries below: the
@@ -38,27 +30,17 @@ export async function getDirtyFiles(repoRoot) {
 }
 
 export function getDirtyFileEntriesSync(repoRoot) {
-  const stdout = execGit(repoRoot, ['status', '--porcelain']);
-  // TWO IGNORE SETS, BECAUSE THERE ARE TWO IGNORE SYSTEMS AND ONLY ONE OF THEM GIT KNOWS ABOUT.
-  //
-  // `.aifyignore` and the built-in directory list (`.codex_tmp`, `worktrees`, `node_modules`, …) are
-  // OURS. Git has never heard of them, so git's output must still be filtered through them — that is
-  // what the four `getDirtyFiles` cases in git.test.js pin, and they are right.
-  //
-  // ⛔ THE PATTERNS PARSED OUT OF .gitignore ARE A DIFFERENT MATTER, AND RE-APPLYING THEM IS THE BUG.
-  // Git already applied them, correctly, including negations. Our parser cannot express negation
-  // precedence — `loadEffectiveIgnoredDirs`'s own comment says so, ten lines up from here — so
-  // running it over git's answer can only prune files git deliberately re-included.
-  //
-  // ⚠ AND THAT REMEDY ALREADY EXISTED. `skipGitignore: true` was added for sweep.js, whose hazard is
-  // identical: git's answer is authoritative and the parser was pre-filtering it. It was applied to
-  // the caller where it was found and not to this one. One fix is not a sweep.
+  // -z: without it git puts quotes around a name with a space and writes "ü" as "\303\274", so the file is never found.
+  // --no-renames: a moved file is its old and its new name, each an entry of its own.
+  const stdout = execGit(repoRoot, ['status', '--porcelain', '--no-renames', '-z']);
+  // Git has applied its own rules to what it names here, and names a tracked file whatever they say. So only our own names
+  // are left to apply. A folder git names as a whole is walked, and that walk needs the full rule; it is read only then.
   const ownIgnores = loadEffectiveIgnoredDirs(repoRoot, { skipGitignore: true });
-  // The walk below never passes through git at all, so it needs the full set, .gitignore included.
-  const ignoredDirs = loadEffectiveIgnoredDirs(repoRoot);
+  let fullIgnores;
+  const ignoredDirs = () => (fullIgnores ??= loadEffectiveIgnoredDirs(repoRoot));
 
   return stdout
-    .split(/\r?\n/u)
+    .split('\0')
     .map(parseStatusLine)
     .filter(Boolean)
     .flatMap((entry) => expandEntry(repoRoot, entry, ignoredDirs))
@@ -75,7 +57,7 @@ export function getDirtyFileEntriesSync(repoRoot) {
     // project uses as its own push evidence was invisible to the freshness machinery and
     // `graph_packet` rendered `dirty=0` on a dirty tree. A dirty count that reads LOW is the
     // fail-open direction: it tells an agent the snapshot agrees with the source when it does not.
-    .filter((entry) => !pathContainsIgnoredDir(entry.path, entry.fromExpansion ? ignoredDirs : ownIgnores))
+    .filter((entry) => !pathContainsIgnoredDir(entry.path, entry.fromExpansion ? ignoredDirs() : ownIgnores))
     // `fromExpansion` is internal routing, not part of this function's contract.
     .map(({ fromExpansion, ...entry }) => entry);
 }
@@ -105,8 +87,8 @@ export async function getChangedFiles(repoRoot, fromRef, toRef = 'HEAD') {
 }
 
 // Shared sync git-diff name-only helper. Used by verify mode (which stays
-// sync) and the async getChangedFiles wrapper so both get identical line
-// normalization (trim, drop blanks, backslash→slash).
+// sync) and the async getChangedFiles wrapper. Names come with -z, as in
+// getDirtyFileEntriesSync.
 //
 // ⛔ RETURNS null WHEN THE DIFF COULD NOT BE COMPUTED — never [].
 //
@@ -156,8 +138,8 @@ export function getChangedFilesSync(repoRoot, fromRef, toRef = 'HEAD') {
     // The incremental graph and a clean rebuild simply disagreed, and nothing had ever
     // compared them. A plain delete was handled correctly — only a RENAME hid, because
     // only a rename is something git helpfully collapses for you.
-    const stdout = execGit(repoRoot, ['diff', '--no-renames', '--name-only', `${fromRef}..${toRef}`]);
-    return normalizeLines(stdout);
+    const stdout = execGit(repoRoot, ['diff', '--no-renames', '--name-only', '-z', `${fromRef}..${toRef}`]);
+    return stdout.split('\0').filter(Boolean);
   } catch {
     return null;
   }
@@ -253,14 +235,9 @@ export function resolveGraphRoot(repoRoot, { env = process.env, fsExists = exist
 }
 
 function parseStatusLine(line) {
-  const trimmed = String(line || '').trimEnd();
-  if (!trimmed) return null;
-  const status = trimmed.slice(0, 2);
-  let filePath = trimmed.slice(3).trim();
+  const status = line.slice(0, 2);
+  const filePath = line.slice(3);
   if (!filePath) return null;
-  if (filePath.includes(' -> ')) {
-    filePath = filePath.split(' -> ').at(-1) ?? filePath;
-  }
   return {
     status,
     path: filePath,
@@ -284,7 +261,7 @@ function expandEntry(repoRoot, entry, ignoredDirs) {
   if (!entry.untracked || !normalized.endsWith('/')) {
     return [{ ...entry, path: normalized, fromExpansion: false }];
   }
-  return expandUntrackedDirectory(repoRoot, normalized, ignoredDirs)
+  return expandUntrackedDirectory(repoRoot, normalized, ignoredDirs())
     .map((path) => ({ ...entry, path, fromExpansion: true }));
 }
 
@@ -298,7 +275,7 @@ function expandUntrackedDirectory(repoRoot, relDir, ignoredDirs) {
       const nextAbs = join(absPath, entry.name);
       const nextRel = normalizeRepoRelativePath(join(relPath, entry.name));
       if (entry.isDirectory()) {
-        if (isIgnoredDirName(entry.name, ignoredDirs)) continue;
+        if (isIgnoredDirName(entry.name, ignoredDirs) || pathContainsIgnoredDir(nextRel, ignoredDirs)) continue;
         walk(nextAbs, nextRel);
       } else {
         out.push(nextRel);

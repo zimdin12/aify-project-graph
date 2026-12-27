@@ -31,7 +31,7 @@
 // they ADD to the derived set and can never replace it.
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadEffectiveIgnoredDirs, isIgnoredDirName } from '../ingest/ignored-dirs.js';
+import { loadEffectiveIgnoredDirs, isIgnoredDirName, pathContainsIgnoredDir } from '../ingest/ignored-dirs.js';
 
 /**
  * Walk `projectRoot` for first-party source files of the given extensions.
@@ -67,12 +67,13 @@ export function enumerateFirstPartyFiles(projectRoot, {
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
     for (const ent of entries) {
       if (files.length >= maxFiles) { truncated = true; return; }
+      const rel = path.relative(projectRoot, path.join(dir, ent.name)).replace(/\\/g, '/');
       if (ent.isDirectory()) {
         // ⚠ Recorded, not merely skipped. A collection that silently walks past a third of the
         // repo reports the same shape as one that had nothing to walk past, and this project has
         // already shipped that confusion at the sweep layer.
-        if (isIgnoredDirName(ent.name, ignoredDirs) || ent.name.startsWith('.')) {
-          excludedDirs.add(path.relative(projectRoot, path.join(dir, ent.name)).replace(/\\/g, '/'));
+        if (isIgnoredDirName(ent.name, ignoredDirs) || pathContainsIgnoredDir(rel, ignoredDirs)) {
+          excludedDirs.add(rel);
           continue;
         }
         walk(path.join(dir, ent.name));
@@ -80,8 +81,9 @@ export function enumerateFirstPartyFiles(projectRoot, {
         const ext = path.extname(ent.name).toLowerCase();
         if (!exts.has(ext)) continue;
         if (skipFile && skipFile(ent.name)) continue;
+        if (pathContainsIgnoredDir(rel, ignoredDirs)) continue;
         scanned += 1;
-        files.push(path.relative(projectRoot, path.join(dir, ent.name)).replace(/\\/g, '/'));
+        files.push(rel);
       }
     }
   };
