@@ -135,9 +135,8 @@ export function createCppClangdProvider({ spawn } = {}) {
       const collectionId = newCollectionId();
       const collectedAt = new Date().toISOString();
       const projectRoot = req.projectRoot;
-      // Record HEAD at collect time so graph_health can detect commit-drift
-      // staleness (lsp-evidence's STALE check keys on indexedCommit; previously
-      // always null → staleness was undetectable). Best-effort.
+      // Record HEAD at collect time so that a reader can tell a stale
+      // collection. Best-effort.
       const indexedCommit = await getHeadCommit(projectRoot).catch(() => null);
 
       // P0-1: start the total budget clock. `remainingBudget()` is consulted to

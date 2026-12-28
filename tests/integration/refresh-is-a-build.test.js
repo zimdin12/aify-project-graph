@@ -37,12 +37,10 @@ function rowsOf(dir) {
   try {
     const sorted = (rows) => rows.map((row) => JSON.stringify(row)).sort();
     return {
-      // A community's number is an arbitrary label for a group.
-      nodes: sorted(db.all('SELECT * FROM nodes').map(({ extra, ...node }) => ({ ...node, extra: { ...JSON.parse(extra), community_id: undefined } }))),
+      nodes: sorted(db.all('SELECT * FROM nodes')),
       edges: sorted(db.all('SELECT * FROM edges')),
       unresolved: sorted(db.all('SELECT * FROM unresolved_refs').map((row) => ({ ...row, id: undefined }))),
       stored: db.all('SELECT file_path FROM file_extractions ORDER BY file_path').map((row) => row.file_path),
-      searched: db.all('SELECT id, label FROM nodes_fts ORDER BY id').map((row) => `${row.id} ${row.label}`),
     };
   } finally { db.close(); }
 }

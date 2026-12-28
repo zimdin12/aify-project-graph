@@ -81,7 +81,7 @@ of scope; unmotivated expansion is.
    tasks, real consumers, known-positive cases included so an omission can show up.
 4. **Refactor the ownership seams those tasks expose** — not arbitrary equal chunks. Acquisition
    produces explicit inputs, calculation is pure, a build operation owns its transaction and staged
-   state, publication has one owner. `mcp/stdio/freshness/worktree-state.js` and
+   state, publication has one owner. the worktree state (removed since) and
    `mcp/stdio/storage/rebuild-transaction.js` already show the shape; use them rather than inventing
    a framework.
 5. **Only then, consider a funded paired case series.**

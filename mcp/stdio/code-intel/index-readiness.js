@@ -1,9 +1,7 @@
 // WAS THE INDEX OBSERVED READY, OR MERELY NOT HEARD FROM? THOSE ARE DIFFERENT ANSWERS.
 //
-// ⛔ `index_ready` IS THE BASIS FOR AN ATTESTATION THAT LICENSES DELETION. It is persisted onto the
-// collection (`importer.js`) and gates the banner in `lsp-evidence.js`
-// (`collection.indexReady === true && allVerified`), which the server-instructions describe as
-// granting an exhaustive caller set. `cpp-clangd.js` says it in its own words: *"only
+// ⛔ `index_ready` SAYS HOW FAR A COLLECTED CALLER SET CAN BE TRUSTED. It is persisted onto the
+// collection (`importer.js`). `cpp-clangd.js` says it in its own words: *"only
 // trustworthy-as-exhaustive when indexReady===true"*.
 //
 // ⛔ AND IT WAS BEING SET FROM AN INFERENCE. Both consumers wrote `indexReady = !!r.ready`, which

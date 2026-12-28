@@ -31,10 +31,6 @@ _rebuild.mjs
 # raw per-arm output from scripts/self-review.mjs — evidence carrier, regenerated per run
 .self-review-raw/
 .refactor-guard-baseline.json
-tests/fixtures/packet-routes/.git/
-tests/fixtures/packet-routes/.aify-graph/graph.sqlite*
-!tests/fixtures/packet-routes/.aify-graph/
-!tests/fixtures/packet-routes/.aify-graph/*.json
 .candidate-attempts/
 
 # disposable per-arm worktrees and their custody manifests. Runtime state, never content —

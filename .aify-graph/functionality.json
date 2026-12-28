@@ -23,17 +23,17 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T20:53:03.884Z",
+        "at": "2026-12-28T23:55:43.116Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "scripts/lib/apg-index.mjs#runIndexCmd": "4475563f7feef162",
           "scripts/lib/refresh-graph.mjs#refreshGraph": "fd8906287fe90b4b",
-          "mcp/stdio/freshness/orchestrator.js#ensureFresh": "22cf8e27ee703bb8"
+          "mcp/stdio/freshness/orchestrator.js#ensureFresh": "fa4b14b46903a4ad"
         },
         "files": {
           "scripts/lib/apg-index.mjs": "1d2655e1de4ae167",
           "scripts/lib/refresh-graph.mjs": "a5ab74179b5a5b49",
-          "mcp/stdio/freshness/orchestrator.js": "3fb1cba5fba36374"
+          "mcp/stdio/freshness/orchestrator.js": "190377ac62916045"
         }
       }
     },
@@ -62,7 +62,7 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T20:53:03.884Z",
+        "at": "2026-12-28T23:55:43.116Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "scripts/lib/provider-worker.mjs#runProvide": "889ebe069d363bd1",
@@ -100,7 +100,7 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T20:53:03.884Z",
+        "at": "2026-12-28T23:55:43.116Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "scripts/lib/provider-lookups.mjs#parseLookupArgs": "6d38100fc51606a2",
@@ -137,7 +137,7 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T20:53:03.884Z",
+        "at": "2026-12-28T23:55:43.116Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "scripts/lib/provider-callers.mjs#readCallers": "29e0bde5fa16a7cf",
@@ -152,7 +152,7 @@
     {
       "id": "text-search",
       "label": "Uses of a file and words in documents",
-      "description": "`uses` lists the lines of the commit that name a file, a use and not a proven call. `documents` lists the documents of the commit that hold every given word, without a rank. Neither reads the index.",
+      "description": "`uses` lists the lines of the commit that name a file, a use and not a proven call. `documents` lists the documents of the commit that hold every given word, in the text or the path, with the place where the words stand closest together and without a rank. Neither reads the index.",
       "anchors": {
         "symbols": [
           "readUses",
@@ -171,15 +171,15 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T20:53:03.884Z",
+        "at": "2026-12-28T23:55:43.116Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "scripts/lib/provider-uses.mjs#readUses": "b9ee31a06b44463b",
-          "scripts/lib/provider-documents.mjs#readDocuments": "6af77fc98e427407"
+          "scripts/lib/provider-documents.mjs#readDocuments": "54cb62f966a4e810"
         },
         "files": {
           "scripts/lib/provider-uses.mjs": "01970c65e7df94e8",
-          "scripts/lib/provider-documents.mjs": "0f897598fe302726",
+          "scripts/lib/provider-documents.mjs": "07fc072c2d290b87",
           "mcp/stdio/query/file-uses.js": "7de82de51091a88a",
           "mcp/stdio/query/commit-text.js": "87ea2b99d71dfde0"
         }
@@ -211,7 +211,7 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T21:23:57.880Z",
+        "at": "2026-12-28T23:55:43.116Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "mcp/stdio/analysis/doc-links.js#detectDocLinks": "4629f73cfdffba35",
@@ -250,7 +250,7 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T21:23:57.880Z",
+        "at": "2026-12-28T23:55:43.116Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "scripts/lib/provider-live.mjs#readLive": "da2f30cfce953419",
@@ -290,7 +290,7 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T21:23:57.880Z",
+        "at": "2026-12-28T23:55:43.116Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "mcp/stdio/ingest/code-intel/importer.js#importV02Collection": "35181ff0165bf83d"
@@ -330,7 +330,7 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T20:53:03.884Z",
+        "at": "2026-12-28T23:55:43.116Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "mcp/stdio/overlay/loader.js#loadFunctionality": "136d19fb3f961a17",
@@ -374,7 +374,7 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T21:23:57.880Z",
+        "at": "2026-12-28T23:55:43.116Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "mcp/stdio/brief/generator.js#generateBrief": "fba44b3a1cadad3d",
@@ -384,41 +384,6 @@
         "files": {
           "mcp/stdio/brief/generator.js": "5e231363668ae742",
           "mcp/stdio/brief/render.js": "e864efd944febe5e"
-        }
-      }
-    },
-    {
-      "id": "dashboard",
-      "label": "Graph viewer",
-      "description": "launch-dash.mjs shows a graph in a browser: one local HTTP server on 127.0.0.1 that answers only requests addressed to itself. Its JSON endpoints include /api/graph, /api/graph-multilayer, /api/overlay, /api/impact/ and /api/search.",
-      "anchors": {
-        "symbols": [
-          "startDashboard",
-          "hostIsOwn"
-        ],
-        "files": [
-          "launch-dash.mjs",
-          "mcp/stdio/dashboard/server.js"
-        ]
-      },
-      "tests": [
-        "tests/unit/dashboard/repo-root-wiring.test.js",
-        "tests/unit/dashboard/cross-layer-edges.test.js"
-      ],
-      "depends_on": [
-        "indexing-and-freshness"
-      ],
-      "source": "llm",
-      "confirmed": {
-        "at": "2026-12-28T20:53:03.884Z",
-        "by": "maintainer, read against the code",
-        "symbols": {
-          "mcp/stdio/dashboard/server.js#startDashboard": "f08d9405b7427d60",
-          "mcp/stdio/dashboard/server.js#hostIsOwn": "187c1a428568893d"
-        },
-        "files": {
-          "launch-dash.mjs": "80ca5c6269b9e94c",
-          "mcp/stdio/dashboard/server.js": "7ec373d3261ac7e3"
         }
       }
     }

@@ -45,8 +45,3 @@ worktree has its own, and needs its own `apg index` and refresh hooks.
 The hooks refresh the graph when a commit, merge, checkout or rebase moves HEAD, not when a file is saved. The answer
 names the commit the index was built for. Lists that come from the text of the commit do not show unsaved or
 uncommitted lines.
-
-## The viewer does not compare two commits
-
-It used to, and refuses now. A stored summary of a commit's structure could hold declarations from files that were
-edited but not committed when it was made, so the difference it showed could be one that no commit made.
