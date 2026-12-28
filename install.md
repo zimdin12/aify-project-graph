@@ -66,18 +66,20 @@ instead. Nothing removes them by itself, and a session that finds the old server
 1. **Make a copy** of each file below before you change it.
 2. **The server's entry**, named `aify-project-graph`:
 
-   | Where | How |
-   |---|---|
-   | Claude Code, user settings | `claude mcp remove --scope user aify-project-graph` |
-   | Claude Code, per project | the entry in the project's `.mcp.json`. The file goes when it holds nothing else |
-   | Claude Code, per project | in `.claude/settings.json`, the hooks that run `session-start-hint.mjs` or `post-edit-deletion-guard.mjs` |
-   | Codex | `codex mcp remove aify-project-graph` |
-   | Hermes | the entry under `mcp_servers` in `$HERMES_HOME/config.yaml` and in `~/.hermes/config.yaml`, and `mcp-aify-project-graph` under `platform_toolsets` |
-   | OpenCode | `mcp.aify-project-graph` in `~/.config/opencode/opencode.json` |
-   | Cursor | the entry in `~/.cursor/mcp.json`, and `.cursor/rules/aify-graph.mdc` |
+   | Agent | Where | What to take out |
+   |---|---|---|
+   | Claude Code | user settings (`~/.claude.json`) | `claude mcp remove --scope user aify-project-graph` |
+   | Claude Code | `.mcp.json` of each project | the entry; the file goes when it holds nothing else |
+   | Claude Code | `~/.claude/settings.json`, and `.claude/settings.json` of each project | the hooks that run `session-start-hint.mjs` or `post-edit-deletion-guard.mjs` |
+   | Codex | `config.toml` in `$CODEX_HOME`, or `~/.codex` | `codex mcp remove aify-project-graph` |
+   | Hermes | `config.yaml` in `$HERMES_HOME`, and in `~/.hermes` | the entry under `mcp_servers`, and `mcp-aify-project-graph` in every toolset list |
+   | OpenCode, Pi | `opencode/opencode.json` in `$XDG_CONFIG_HOME`, or `~/.config` | the entry under `mcp` |
+   | Cursor | `~/.cursor/mcp.json`, and `.cursor/mcp.json` of each project | the entry under `mcpServers` |
+   | Cursor | `.cursor/rules/aify-graph.mdc` of each project | the file |
 
-3. **The skills.** The first command lists the copies in the folders of Claude Code, Codex, Hermes and Cursor; the second
-   removes those that equal a version this project shipped. A copy that somebody changed, or a link, is named and left.
+3. **The skills.** The first command lists the copies in the folders of Claude Code, Codex, Hermes and Cursor, also where
+   `CODEX_HOME`, `HERMES_HOME` or `CURSOR_SKILLS_DIR` point; the second removes those that equal a version this project
+   shipped. A copy that somebody changed, or one behind a link, is named and left.
 
    ```bash
    node scripts/remove-old-skills.mjs
@@ -85,3 +87,6 @@ instead. Nothing removes them by itself, and a session that finds the old server
    ```
 
 4. **Start the agents again.** An open session keeps the server it started with.
+
+The old guides cloned this project into `plugins/aify-project-graph` in the agent's own folder. Once no settings name such
+a clone, and aify-env uses another one, it can go.
