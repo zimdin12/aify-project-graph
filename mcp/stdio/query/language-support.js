@@ -97,12 +97,13 @@ function endingsOf(path) {
 
 const NAME_OF = new Map([...LANGUAGE_NAMES].flatMap(([name, extensions]) => extensions.map((ext) => [ext, name])));
 const ROW_OF = new Map(EXTENSION_ROWS.map((row) => [row.ext, row]));
-const EXTRACTS_CALLS = new Set(LANGUAGE_CONFIGS.filter(({ refs }) => refs?.calls?.length > 0).flatMap(({ extensions }) => extensions));
+/** Calls found by their name: links in the index, or lines of the text where the index reads no calls. */
+const NAMES_CALLS = new Set(LANGUAGE_CONFIGS.filter(({ refs, callsInText }) => refs?.calls?.length > 0 || callsInText).flatMap(({ extensions }) => extensions));
 
 /** What works for one extension when its language server, if it has one, is there. */
 function readsOf(ext) {
   const { treeSitter = null, lsp = null } = ROW_OF.get(ext) ?? {};
-  const callers = treeSitter === null ? 'none' : lsp !== null ? 'checked' : EXTRACTS_CALLS.has(ext) ? 'by_name' : 'none';
+  const callers = treeSitter === null ? 'none' : lsp !== null ? 'checked' : NAMES_CALLS.has(ext) ? 'by_name' : 'none';
   return { uses: ruleFor(ext) !== null, find: treeSitter !== null, callers };
 }
 

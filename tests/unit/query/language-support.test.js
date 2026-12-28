@@ -143,7 +143,7 @@ describe('the names', () => {
   });
 
   it('a partly read language is told what works and what does not', () => {
-    expect(supportLine(supportOf('a.gd'))).toBe('GDScript: partly read. Works: using files, declarations. Missing: callers; search the text for those. Better support for GDScript could be added.');
+    expect(supportLine(supportOf('a.sh'))).toBe('Shell: partly read. Works: using files, declarations. Missing: callers; search the text for those. Better support for Shell could be added.');
     expect(supportLine(supportOf('a.php'))).toBe('PHP: partly read. Works: using files, declarations, callers. Callers are found by name only, not checked. Better support for PHP could be added.');
   });
 });
