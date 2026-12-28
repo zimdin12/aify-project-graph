@@ -78,4 +78,48 @@ describe('the untracked deferral is scoped to files the graph does NOT already h
     expect(await hasSymbol(repo, 'scopeScratch'),
       'a brand-new untracked file must NOT be dragged in by an incremental run').toBe(false);
   }, 120_000);
+
+  // The filesystem sweep and the framework plugins list files themselves. Whatever one of them takes from a new file also
+  // counts as "the graph holds it", so the refresh after that reads the whole file.
+  it.each([
+    ['a route', 'src/scratch.js', "const app = require('express')();\napp.get('/scratch', scratchHandler);\nfunction scratchHandler(){}\n"],
+    ['a build target', 'tools/CMakeLists.txt', 'add_executable(scratch_tool scratch.c)\n'],
+    ['a document', 'SCRATCH.md', '# Scratch\n'],
+    ['an entry point', 'main.js', 'export function scratchMain(){}\n'],
+  ])('leaves %s of a new untracked file out at the next commits, and reads it once it is committed', async (_what, path, text) => {
+    const { graphIndex } = await import('../../../mcp/stdio/query/verbs/index.js');
+    const { openExistingDb } = await import('../../../mcp/stdio/storage/db.js');
+    const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: 'pipe' });
+    const paths = () => {
+      const db = openExistingDb(join(repo, '.aify-graph', 'graph.sqlite'));
+      try { return new Set(db.all("SELECT DISTINCT file_path FROM nodes WHERE type != 'Directory'").map((row) => row.file_path)); }
+      finally { db.close?.(); }
+    };
+    const commitAndRefresh = async (name) => {
+      writeFileSync(join(repo, 'src', `${name}.js`), `const app = require('express')();\napp.get('/${name}', ${name});\nfunction ${name}(){}\n`);
+      git('add', `src/${name}.js`);
+      git('commit', '-qm', name);
+      await graphIndex({ repoRoot: repo, force: false });
+      return paths();
+    };
+
+    repo = makeRepo();
+    writeFileSync(join(repo, 'package.json'), '{ "dependencies": { "express": "4" } }\n');
+    git('add', '-A');
+    git('commit', '-qm', 'express');
+    await graphIndex({ repoRoot: repo, force: false });
+
+    mkdirSync(join(repo, path, '..'), { recursive: true });
+    writeFileSync(join(repo, path), text);
+    for (const name of ['first', 'second']) {
+      const held = await commitAndRefresh(name);
+      expect(held, 'control: the refresh read what was committed').toContain(`src/${name}.js`);
+      expect(held).not.toContain(path);
+    }
+
+    git('add', '-A');
+    git('commit', '-qm', 'no longer scratch');
+    await graphIndex({ repoRoot: repo, force: false });
+    expect(paths()).toContain(path);
+  }, 120_000);
 });
