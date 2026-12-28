@@ -16,7 +16,7 @@
 //
 // ⭐ THE INVARIANT HAS BEEN OBSERVED HOLDING, not merely argued: on 2026-09-25 a disposable worktree
 // full-indexed to `generation: 1` while this repo's own graph sat at `generation: 548` at the SAME
-// commit, and nothing compared them, because `generation` appears in no comparison anywhere.
+// commit, and nothing compared them. `generation` is compared only with the manifest beside the same database, for equality.
 //
 // `tests/unit/freshness/freshness-comparisons-are-equality.test.js` fails if an ordering comparison
 // against a stored freshness field appears in this file. It guards the place the decision is made; it
@@ -36,7 +36,7 @@ import { getHeadCommit, getDirtyFileEntries, getChangedFiles } from './git.js';
 import { appendAll } from '../util/append-all.js';
 import { loadManifest, writeManifest } from './manifest.js';
 import { replaceUnresolvedRefs } from '../storage/unresolved-refs.js';
-import { bumpGraphGeneration } from '../storage/publication-schema.js';
+import { ATTESTATION, bumpGraphGeneration, classifyAttestation, readGraphPublication } from '../storage/publication-schema.js';
 import { countTrustRelevantDirtyEdges } from './unresolved-metrics.js';
 import { withWriteLock } from './lock.js';
 import { hasLanguageConfig } from '../ingest/languages/index.js';
@@ -169,6 +169,13 @@ export function indexVersionDrift(manifest) {
   if ((manifest.extractorVersion ?? '0.0.0') !== EXTRACTOR_VERSION) reasons.push('extractor_version');
   if ((manifest.parserBundleVersion ?? '0.0.0') !== PARSER_BUNDLE_VERSION) reasons.push('parser_bundle_version');
   return { schemaMismatch: (manifest.schemaVersion ?? 1) !== SCHEMA_VERSION, reasons };
+}
+
+/** Whether the database holds the graph that the manifest describes. Not when somebody deleted it or put an older one back. */
+function holdsGraphOf(db, manifest) {
+  return classifyAttestation({
+    dbGeneration: readGraphPublication(db)?.generation, manifestGeneration: manifest.generation,
+  }) === ATTESTATION.ATTESTED;
 }
 
 export async function ensureFresh({
@@ -307,6 +314,7 @@ export async function ensureFresh({
         // An indexed commit git cannot resolve is no more usable than an absent one, directly above.
         || deltaUnavailable
         || manifest.status === 'indexing'
+        || !holdsGraphOf(db, manifest)
         || schemaMismatch
         || toolingMismatch);
 
