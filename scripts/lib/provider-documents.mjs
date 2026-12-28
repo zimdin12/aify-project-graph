@@ -1,6 +1,7 @@
 // Answer the dashboard's `documents` call: which documents of the commit hold some words.
 //
-//   args    { words }   1..12 literal texts, each matched without regard to case and also inside a longer word
+//   args    { words }   1..12 literal texts, each matched without regard to case and also inside a longer word, but a
+//                       number only as a whole: 30 is not in 300
 //   answer  { commit, branch, searched, leftOut: [{ path, documents }], matched, truncated,
 //             files: [{ path, heading, counts, together, line, text }] }
 //
@@ -9,16 +10,18 @@
 import { extractHeadings } from '../../mcp/stdio/ingest/sweep.js';
 import { openCommit } from '../../mcp/stdio/query/commit-text.js';
 
-export const DOCUMENTS_HOW = 'apg text search of the documents in the commit, no index; without regard to case, also inside longer words, no rank';
+export const DOCUMENTS_HOW = 'apg text search of the documents in the commit, no index; without regard to case, also inside longer words but not a number inside a longer one, no rank';
 export const DOCUMENTS_LIMITS = Object.freeze({ words: 12, wordLength: 200, text: 200, bytes: 800_000 });
 const BEFORE_MATCH = 60;
+/** What an excerpt can show of a match, beside an ellipsis at either end. */
+const SHOWN = DOCUMENTS_LIMITS.text - 2;
 
-const TOP_LEVEL = /^(?:readme|agents|claude|changelog|contributing|design|architecture)[^/]*\.md$/iu;
+const TOP_LEVEL = /^[^/]+\.md$/iu;
 const UNDER_DOCS = /^docs\/.*\.(?:md|tsv)$/iu;
 /** Dependencies, build output, and whatever is hidden. */
 const NO_DOCUMENTS = /(?:^|\/)(?:\.|(?:node_modules|dist|build|target|vendor)\/)/u;
-/** Dated proof and retired designs: documents, but not what is current. */
-const LEFT_OUT = ['docs/archive', 'docs/evidence'];
+/** Dated proof, retired designs and the list of past changes: documents, but not what is current. The part of a path that leftOut names. */
+const LEFT_OUT = /^(?:docs\/(?:archive|evidence)(?=\/)|changelog[^/]*\.md$)/iu;
 
 const refuse = (problem) => ({ ok: false, problem, reasonCode: 'invalid_request' });
 
@@ -36,21 +39,23 @@ export function parseDocumentsArgs(args) {
 export function readDocuments({ repoRoot, request: { words }, head }) {
   const commit = openCommit(repoRoot, head);
   const documents = [...commit.regularFiles()].filter(([path]) => (TOP_LEVEL.test(path) || UNDER_DOCS.test(path)) && !NO_DOCUMENTS.test(path));
-  const folderOf = ([path]) => LEFT_OUT.find((folder) => path.startsWith(`${folder}/`));
-  const searched = documents.filter((document) => !folderOf(document));
+  const searched = documents.filter(([path]) => !LEFT_OUT.test(path));
   const search = searchFor(words);
   const found = [...commit.readFiles(searched)].map(([path, text]) => search(path, text)).filter(Boolean).sort((a, b) => (a.path < b.path ? -1 : 1));
   const files = thatFit(found, DOCUMENTS_LIMITS.bytes);
   return { ok: true, value: {
     commit: head, branch: commit.branch(), searched: searched.length,
-    leftOut: LEFT_OUT.map((path) => ({ path, documents: documents.filter((document) => folderOf(document) === path).length })).filter(({ documents: n }) => n > 0),
+    leftOut: countEach(documents.map(([path]) => LEFT_OUT.exec(path)?.[0]).filter(Boolean)),
     matched: found.length, truncated: files.length < found.length, files,
   } };
 }
 
+/** `[{ path, documents }]`, in the order they first come: how often each path is in the list. */
+const countEach = (paths) => [...new Set(paths)].map((path) => ({ path, documents: paths.filter((other) => other === path).length }));
+
 /** `(path, text)` to the document's entry, or null where a word is missing. */
 function searchFor(words) {
-  const literals = words.map((word) => word.replace(/[\\^$.*+?()[\]{}|]/gu, '\\$&'));
+  const literals = words.map((word) => (/^\p{Nd}+$/u.test(word) ? `(?<!\\p{Nd})${word}(?!\\p{Nd})` : word.replace(/[\\^$.*+?()[\]{}|]/gu, '\\$&')));
   const each = literals.map((literal) => new RegExp(literal, 'giu'));
   // At least one character that is no letter or digit, and at most one line break.
   const gap = '(?=[^\\p{L}\\p{N}])[^\\p{L}\\p{N}\\n]*(?:\\n[^\\p{L}\\p{N}\\n]*)?';
@@ -67,16 +72,37 @@ function searchFor(words) {
       counts.push(count);
     }
     const together = inOrder.exec(text);
-    const { index: at, 0: match } = together ?? new RegExp(literals[0], 'iu').exec(text);
+    const { at, size } = together ? { at: together.index, size: together[0].length } : closest(each, text);
     const heading = /\.md$/iu.test(path) ? extractHeadings(text).headings[0] : undefined;
-    return { path, heading: heading === undefined ? null : cut(heading, DOCUMENTS_LIMITS.text), counts, together: together !== null, line: text.slice(0, at).split('\n').length, text: excerpt(text, at, match.length) };
+    return { path, heading: heading === undefined ? null : cut(heading, DOCUMENTS_LIMITS.text), counts, together: together !== null, line: text.slice(0, at).split('\n').length, text: excerpt(text, at, size) };
   };
+}
+
+/** The first and shortest stretch, of those one excerpt can show, that holds the most different words. */
+function closest(each, text) {
+  // Each word's next match, null after its last. A stretch starts at the first of them, and holds those that end soon enough.
+  // The word it starts with is always in it, also one that is longer than an excerpt.
+  const next = each.map((word) => { word.lastIndex = 0; return word.exec(text); });
+  let best = { words: 0 };
+  for (;;) {
+    let at = Infinity;
+    for (const match of next) at = Math.min(at, match?.index ?? Infinity);
+    if (at === Infinity) return best;
+    let [words, size] = [0, 0];
+    for (let i = 0; i < next.length; i += 1) {
+      if (next[i] === null) continue;
+      const upTo = next[i].index + next[i][0].length - at;
+      if (upTo <= SHOWN || next[i].index === at) [words, size] = [words + 1, Math.max(size, upTo)];
+      if (next[i].index === at) next[i] = each[i].exec(text);
+    }
+    if (words > best.words || (words === best.words && size < best.size)) best = { words, at, size };
+  }
 }
 
 /** What stands around a match of `size` characters at `at`, on one line, with an ellipsis where it was cut. */
 function excerpt(text, at, size) {
   const { text: length } = DOCUMENTS_LIMITS;
-  const start = Math.max(0, at - Math.max(0, Math.min(BEFORE_MATCH, length - size - 2)));
+  const start = Math.max(0, at - Math.max(0, Math.min(BEFORE_MATCH, SHOWN - size)));
   const end = start + 4 * length;
   // Without half a character at either end.
   const shown = oneLine(text.slice(start, end).replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/gu, '')).trim();

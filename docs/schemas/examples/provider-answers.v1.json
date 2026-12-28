@@ -1,6 +1,6 @@
 {
   "generator": "node scripts/provider-examples.mjs",
-  "head": "22bcc44757c84389d07bd462d96177f9825de558",
+  "head": "6a93edd5943c7e9686ede375fba828e62ccc5314",
   "answers": {
     "stamp": {
       "ok": true,
@@ -16,7 +16,7 @@
             "stamp": {
               "hash": "ee4d13a4ff79f1d7cc27fa9cbe316b44e016e55d30feb8baae2c8bbcd0184d53",
               "stampVersion": "apg-symbol-shape-1",
-              "commit": "22bcc44757c84389d07bd462d96177f9825de558"
+              "commit": "6a93edd5943c7e9686ede375fba828e62ccc5314"
             }
           },
           {
@@ -27,7 +27,7 @@
             "stamp": {
               "hash": "9ba4d60b484f32795b364467632d0558e54d8ad8cac742a8b8aa0d71655b6cf3",
               "stampVersion": "apg-file-structural-1",
-              "commit": "22bcc44757c84389d07bd462d96177f9825de558"
+              "commit": "6a93edd5943c7e9686ede375fba828e62ccc5314"
             }
           },
           {
@@ -36,12 +36,12 @@
               "kind": "file"
             },
             "refused": "gone",
-            "reason": "scripts/no-such-file.mjs is not present in commit 22bcc44757c8, spelled exactly"
+            "reason": "scripts/no-such-file.mjs is not present in commit 6a93edd5943c, spelled exactly"
           }
         ]
       },
       "provenance": {
-        "providerCommit": "22bcc44757c84389d07bd462d96177f9825de558",
+        "providerCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "exhaustive": false,
         "provenance": "apg tree-sitter extraction of the commit (git show), not a full build"
       }
@@ -76,7 +76,7 @@
         ]
       },
       "provenance": {
-        "providerCommit": "22bcc44757c84389d07bd462d96177f9825de558",
+        "providerCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "exhaustive": false,
         "provenance": "apg tree-sitter extraction of the commit (git show), not a full build"
       }
@@ -86,7 +86,7 @@
       "value": {
         "formatVersion": 1,
         "file": "scripts/lib/anchor-resolver.mjs",
-        "commit": "22bcc44757c84389d07bd462d96177f9825de558",
+        "commit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "language": "javascript",
         "users": [
           {
@@ -133,7 +133,7 @@
         ]
       },
       "provenance": {
-        "providerCommit": "22bcc44757c84389d07bd462d96177f9825de558",
+        "providerCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "exhaustive": false,
         "provenance": "apg text search of the commit, no index: lines that name the file; a use, not a proven call, and not every use"
       }
@@ -142,10 +142,14 @@
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "commit": "22bcc44757c84389d07bd462d96177f9825de558",
-        "branch": "add/documents",
-        "searched": 131,
+        "commit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
+        "branch": "improve/documents",
+        "searched": 130,
         "leftOut": [
+          {
+            "path": "CHANGELOG.md",
+            "documents": 1
+          },
           {
             "path": "docs/archive",
             "documents": 8
@@ -162,23 +166,12 @@
             "path": "AGENTS.md",
             "heading": "Working on aify-project-graph",
             "counts": [
-              2,
+              3,
               1
             ],
             "together": false,
-            "line": 16,
-            "text": "…aph current, the database | | `mcp/stdio/code-intel/` | the language servers and what they confirm | | `mcp/stdio/language-registry.js` | the one table of file extensions and what reads them | | `mc…"
-          },
-          {
-            "path": "CHANGELOG.md",
-            "heading": "Changelog",
-            "counts": [
-              6,
-              34
-            ],
-            "together": false,
-            "line": 25,
-            "text": "…for a C++ constructor or destructor names its calls.** The language server was asked at the class name that stands before it, and the declarations of the class were listed as calls. - **A callers qu…"
+            "line": 23,
+            "text": "…files>` runs tests, `npm test` all of them. Tests that need clangd are skipped without it. - An answer must never say more than it knows: \"not found\" says what was searched, and a language server th…"
           },
           {
             "path": "README.md",
@@ -188,7 +181,7 @@
               2
             ],
             "together": true,
-            "line": 17,
+            "line": 16,
             "text": "…h, and for C++, TypeScript, JavaScript and Python it asks a language server (clangd, typescript-language-server, pyright). The calls and their answers are described by [the answer schema](docs/schem…"
           },
           {
@@ -199,8 +192,8 @@
               1
             ],
             "together": false,
-            "line": 22,
-            "text": "…four independent 2026 measurements agree. - **Xu, \"Does a Language Server Save Tokens for Coding Agents?\"** ([arXiv:2608.13568], 2026-06-29) — MEASURED. Tokens-to-success on symbol localization: Opu…"
+            "line": 154,
+            "text": "…no results\" with 21,341 files discovered and 1,031 parsed; `clangd#2046` returning references only from opened files; Serena's `find_referencing_symbols` returning `{}` with `isError: false` after t…"
           },
           {
             "path": "docs/2026-08-19-roadmap.md",
@@ -210,8 +203,8 @@
               3
             ],
             "together": false,
-            "line": 451,
-            "text": "…takes a **position** rather than a symbol, and queries the language server **live** - it never reads `code_intel_records`. AND MY REPLACEMENT LIST WAS ALSO WRONG, THIS TIME TOO SMALL. `graph_pull`, …"
+            "line": 243,
+            "text": "…Ten topic words this repo genuinely discusses: | overlay | clangd | sqlite | precision | staleness | worktree | mutation | compaction | tokenizer | heartbeat | |---|---|---|---|---|---|---|---|---|-…"
           },
           {
             "path": "docs/2026-08-19-selection-receipt-spec.md",
@@ -221,8 +214,8 @@
               9
             ],
             "together": false,
-            "line": 26,
-            "text": "…ich locations it exposed**. We cannot prove **which TUs the language server indexed**. A receipt that blurs those is the same defect as the flag it replaces. ⛔ **A compact digest-only head is NOT au…"
+            "line": 73,
+            "text": "…erated headers live under build roots, response files and `.clangd` alter commands, and external headers/toolchains affect parse identity. **A guessed repo file set is remedy 3 repeated at the byte-…"
           },
           {
             "path": "docs/2026-08-25-graph-quality-audit.md",
@@ -232,8 +225,8 @@
               1
             ],
             "together": false,
-            "line": 65,
-            "text": "…nently second-class PHP has a tree-sitter extractor and no language server. It can never earn `[lsp✓]`, never return `exhaustive: true`, and never license an absence claim. Named as a priority langu…"
+            "line": 60,
+            "text": "…onfigure and build the project first**. That is inherent to clangd rather than a defect in this tool — but it is currently discovered at *collect* time, deep in a workflow, rather than at *install* …"
           },
           {
             "path": "docs/2026-08-30-f4-php-is-gated-on-a-runtime-not-a-licence.md",
@@ -243,8 +236,8 @@
               1
             ],
             "together": false,
-            "line": 5,
-            "text": "…nce 2026-08-30. The corpus summary records: > - **F4 (PHP language server)** is blocked on a licence, not engineering — the owner's call. That sentence is doing two things wrong at once. It states o…"
+            "line": 47,
+            "text": "…r the same detect-or-guide model this repo already uses for clangd — and **F4 stops involving a licence question entirely.** It becomes ordinary engineering that can be tested end to end, which is w…"
           },
           {
             "path": "docs/2026-08-30-reviewing-my-own-session.md",
@@ -276,8 +269,8 @@
               5
             ],
             "together": false,
-            "line": 162,
-            "text": "…his code do\", which needs a parser, the graph database or a language server on a checkout. aify-dashboard owns \"what do we intend, and is it still true\", which outlives a checkout. Where they meet, …"
+            "line": 40,
+            "text": "…--|---|---|---| | P0 | Protect current users. Interim trust/clangd wording, foreign-link guard, HTTP hardening, unsupported PHP/Rust routing; prepare #10's test tiers. | The exact unsafe trust permi…"
           },
           {
             "path": "docs/ROADMAP-2026-09-03.md",
@@ -287,8 +280,8 @@
               1
             ],
             "together": false,
-            "line": 206,
-            "text": "…n this architecture. The compile DB selects which files the language server MAY index and never reports which it DID. **The flagship claim is unsupportable by construction, and our own code has said…"
+            "line": 203,
+            "text": "…**EVERY > call** — the compile DB never reports which TUs clangd actually indexed.\" ⇒ `exhaustive` can never become true on this architecture. The compile DB selects which files the language server …"
           },
           {
             "path": "docs/a-stand-in-where-the-real-thing-was-available.md",
@@ -298,30 +291,30 @@
               1
             ],
             "together": false,
-            "line": 292,
-            "text": "…our *handling* of that value — it cannot > test whether the language server's silence on that symbol genuinely means > definition-only. That is a claim about the world, and only a real run settles i…"
+            "line": 83,
+            "text": "…CALLS` edge, including 1458 GLSL and 1242 Python edges that clangd cannot verify in principle. 17% of the denominator was unverifiable by construction, so the number could never reach 100 and its mo…"
           },
           {
             "path": "docs/integrations/code-intel-provider-contract.md",
             "heading": "Code-intel provider contract (v0.2)",
             "counts": [
+              1,
+              4
+            ],
+            "together": false,
+            "line": 8,
+            "text": "…velope from a structured collection request. APG ships `cpp-clangd` (Plan #2) and a `fixture` provider for tests. The contract is provider-neutral; SCIP/LSIF importers and analyzer-based providers m…"
+          },
+          {
+            "path": "docs/known-limitations.md",
+            "heading": "Known limitations",
+            "counts": [
               3,
               5
             ],
             "together": false,
-            "line": 51,
-            "text": "…ailed` rather than silently downgrading when the underlying language server is missing; - support a `doctor` subcommand reporting tool versions and prerequisite state; - batch-warm same-language fil…"
-          },
-          {
-            "path": "docs/server-instructions-long-form.md",
-            "heading": "Server instructions before the 2026-12-19 cut",
-            "counts": [
-              1,
-              15
-            ],
-            "together": false,
-            "line": 49,
-            "text": "…ed (the compile DB / project config selects which files the language server MAY index; it does not report which it actually DID. A file present in the DB can still fail to compile — a missing includ…"
+            "line": 18,
+            "text": "…The language server reads the files as they are on disk now. The index holds the last commit it was built for. ## C++ needs a compile database, and on Windows the headers of Visual Studio clangd kno…"
           },
           {
             "path": "docs/superpowers/plans/2026-05-09-code-intel-cpp-clangd-provider.md",
@@ -331,8 +324,8 @@
               77
             ],
             "together": false,
-            "line": 275,
-            "text": "…octor <language>` for details', language_server_missing: 'language server binary missing on PATH; doctor reports the resolution chain', language_server_timeout: 'language server did not respond with…"
+            "line": 1,
+            "text": "# Plan #2: C++ clangd provider + wrapper command (M2 + M2.5) > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement thi…"
           },
           {
             "path": "docs/superpowers/plans/2026-05-09-code-intel-foundation.md",
@@ -342,8 +335,8 @@
               13
             ],
             "together": false,
-            "line": 1096,
-            "text": "…code-intel doctor for details', language_server_missing: 'language server binary missing; doctor reports the resolution chain', language_server_timeout: 'language server did not respond within start…"
+            "line": 5,
+            "text": "…contract behind validators so future provider work (M2 C++ clangd) can plug in cleanly. **Architecture:** - Two JSON Schemas: `code-intel-record.v0.2.schema.json` (single record) and `code-intel-col…"
           },
           {
             "path": "docs/superpowers/specs/2026-05-09-next-gen-code-intel-bridge-superplan.md",
@@ -353,8 +346,8 @@
               15
             ],
             "together": false,
-            "line": 228,
-            "text": "…th explicit error rather than silently downgrading when the language server is missing. - Wrapper supports a `doctor` subcommand reporting tool versions and prerequisite state. - Wrapper batch-warms…"
+            "line": 48,
+            "text": "…ce. 3. **Pi/baseline keeps working without a provider.** No clangd, no LSP, no compile DB required for tree-sitter graph + briefs + packets. Unavailability is reported explicitly, never silently. 4.…"
           },
           {
             "path": "docs/superpowers/specs/2026-05-09-review-merge-plan-draft.md",
@@ -364,8 +357,8 @@
               13
             ],
             "together": false,
-            "line": 52,
-            "text": "…st runtime -> stable wrapper command -> language adapter -> language server/analyzer ``` For Claude, `.lsp.json` now points at: ```json {\"command\": \"agent-code-intel\", \"args\": [\"serve-lsp\", \"php\"]} …"
+            "line": 397,
+            "text": "…heavy or brittle. Position: Pi/base APG must never require clangd, compile DB, language servers, PHPStan, Pyright, or TypeScript language server. It should install and serve packets/briefs using tre…"
           },
           {
             "path": "docs/superpowers/specs/2026-08-07-graph-freshness-design.md",
@@ -377,20 +370,31 @@
             "together": false,
             "line": 40,
             "text": "…There is no thundering herd and no duplicated work. 3. **Language servers are per-process** — measured: two APG processes asking one code-intel question about one repo spawned **two** clangds. But `…"
+          },
+          {
+            "path": "install.md",
+            "heading": "Install",
+            "counts": [
+              2,
+              7
+            ],
+            "together": false,
+            "line": 55,
+            "text": "…TypeScript, JavaScript and Python need nothing more; their language servers come with `npm ci`. clangd does not. - Install LLVM, version 15 or newer. Debian 12's `clangd` is 14, which does not start…"
           }
         ]
       },
       "provenance": {
-        "providerCommit": "22bcc44757c84389d07bd462d96177f9825de558",
+        "providerCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "exhaustive": false,
-        "provenance": "apg text search of the documents in the commit, no index; without regard to case, also inside longer words, no rank"
+        "provenance": "apg text search of the documents in the commit, no index; without regard to case, also inside longer words but not a number inside a longer one, no rank"
       }
     },
     "languages": {
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "commit": "22bcc44757c84389d07bd462d96177f9825de558",
+        "commit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "languages": [
           {
             "name": "JavaScript",
@@ -398,7 +402,7 @@
               ".js",
               ".mjs"
             ],
-            "files": 1056,
+            "files": 557,
             "level": "full",
             "reads": {
               "uses": true,
@@ -414,7 +418,7 @@
               ".cpp",
               ".h"
             ],
-            "files": 32,
+            "files": 27,
             "level": "full",
             "reads": {
               "uses": true,
@@ -544,21 +548,21 @@
           }
         ],
         "notCode": {
-          "files": 418
+          "files": 364
         },
         "notJudged": {
-          "files": 6,
+          "files": 5,
           "types": [
             {
               "extension": "",
-              "files": 6
+              "files": 5
             }
           ]
         },
         "frameworks": []
       },
       "provenance": {
-        "providerCommit": "22bcc44757c84389d07bd462d96177f9825de558",
+        "providerCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "exhaustive": false,
         "provenance": "apg file list of the commit, by file extension; frameworks by the files on disk"
       }
@@ -567,13 +571,13 @@
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "22bcc44757c84389d07bd462d96177f9825de558",
-        "head": "22bcc44757c84389d07bd462d96177f9825de558",
+        "indexCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
+        "head": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "stale": false,
         "staleBecause": [],
         "matched": {
-          "nodes": 43,
-          "edges": 104,
+          "nodes": 42,
+          "edges": 99,
           "dropped": {
             "external": 13
           }
@@ -699,7 +703,7 @@
         ]
       },
       "provenance": {
-        "providerCommit": "22bcc44757c84389d07bd462d96177f9825de558",
+        "providerCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "exhaustive": false,
         "provenance": "apg graph index, read-only (tree-sitter extraction; an edge is compiler-resolved only where its resolution says compiler)"
       }
@@ -708,8 +712,8 @@
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "22bcc44757c84389d07bd462d96177f9825de558",
-        "head": "22bcc44757c84389d07bd462d96177f9825de558",
+        "indexCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
+        "head": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "stale": false,
         "staleBecause": [],
         "definitions": [
@@ -748,7 +752,7 @@
         ]
       },
       "provenance": {
-        "providerCommit": "22bcc44757c84389d07bd462d96177f9825de558",
+        "providerCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "exhaustive": false,
         "provenance": "apg graph index, read-only (tree-sitter extraction; an edge is compiler-resolved only where its resolution says compiler); exact indexed declarations, not repository absence"
       }
@@ -757,8 +761,8 @@
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "22bcc44757c84389d07bd462d96177f9825de558",
-        "head": "22bcc44757c84389d07bd462d96177f9825de558",
+        "indexCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
+        "head": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "stale": false,
         "staleBecause": [],
         "target": {
@@ -1001,45 +1005,10 @@
         "truncated": true,
         "otherUses": 15,
         "sameName": {
-          "matched": 19,
-          "files": 3,
-          "links": [
-            {
-              "path": "scripts/lib/anchor.mjs",
-              "line": 123,
-              "text": "const resolved = resolveAnchor(source, anchor);",
-              "anchor": {
-                "kind": "symbol",
-                "path": "scripts/lib/anchor.mjs",
-                "name": "applyAnchor"
-              }
-            },
-            {
-              "path": "tests/unit/scripts/anchor-addressability.test.js",
-              "line": 96,
-              "text": "const r = resolveAnchor(readFileSync(join(REPO, s.file), 'utf8'), s.from);",
-              "anchor": null
-            },
-            {
-              "path": "tests/unit/scripts/anchor-addressability.test.js",
-              "line": 110,
-              "text": "tally[resolveAnchor(readFileSync(join(REPO, s.file), 'utf8'), s.from).state]++;",
-              "anchor": null
-            },
-            {
-              "path": "tests/unit/scripts/anchor-addressability.test.js",
-              "line": 124,
-              "text": "const r = resolveAnchor(SRC, 'const target = TWICE;');",
-              "anchor": null
-            },
-            {
-              "path": "tests/unit/scripts/anchor-addressability.test.js",
-              "line": 134,
-              "text": "const r = resolveAnchor(SRC, 'const nothing = HERE;');",
-              "anchor": null
-            }
-          ],
-          "note": "These lines call something of this name. Nothing checked that it is this one."
+          "matched": 0,
+          "files": 0,
+          "links": [],
+          "note": "No other call of this name was found."
         },
         "checkedBy": {
           "languageServer": true,
@@ -1047,7 +1016,7 @@
         }
       },
       "provenance": {
-        "providerCommit": "22bcc44757c84389d07bd462d96177f9825de558",
+        "providerCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "exhaustive": false,
         "provenance": "apg live language server over the working tree, for the declaration the index holds at the commit; calls tied to it by name alone are listed apart, unchecked; not repository absence"
       }
@@ -1103,7 +1072,7 @@
         }
       },
       "provenance": {
-        "providerCommit": "22bcc44757c84389d07bd462d96177f9825de558",
+        "providerCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "exhaustive": false,
         "provenance": "apg live language server over the working tree, not the commit (locations are compiler-resolved; the set is a floor, never complete)"
       }
@@ -1153,7 +1122,7 @@
         }
       },
       "provenance": {
-        "providerCommit": "22bcc44757c84389d07bd462d96177f9825de558",
+        "providerCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "exhaustive": false,
         "provenance": "apg live language server over the working tree, not the commit (locations are compiler-resolved; the set is a floor, never complete)"
       }
@@ -1162,7 +1131,7 @@
       "ok": false,
       "problem": "\"signals\" is not a call this provider answers (it answers: stamp, resolve, uses, documents, languages, subgraph, find, callers, references, definitions)",
       "provenance": {
-        "providerCommit": "22bcc44757c84389d07bd462d96177f9825de558",
+        "providerCommit": "6a93edd5943c7e9686ede375fba828e62ccc5314",
         "exhaustive": false,
         "provenance": "apg tree-sitter extraction of the commit (git show), not a full build"
       }
