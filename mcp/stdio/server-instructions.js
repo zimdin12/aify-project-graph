@@ -24,7 +24,6 @@ PICK THE VERB BY THE QUESTION:
 - what breaks if I change X → graph_consequences / graph_impact
 - everything about X across code, features, tasks and docs → graph_pull
 - find a symbol → graph_search / graph_whereis
-Skills hold parameter detail: aify-project-graph (orientation, rules), cpp-inner-loop (the code_intel_* loop).
 
 TRUST:
 - Edges marked [lsp✓] (provenance LSP_VERIFIED) are compiler-resolved; do not re-grep those locations.

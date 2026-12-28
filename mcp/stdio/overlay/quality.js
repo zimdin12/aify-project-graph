@@ -222,7 +222,7 @@ export function assessOverlayBuild(repoRoot, { features, tasks, db = null } = {}
 // message never drifts between them.
 export function overlayNotBuiltHint(reason) {
   return [
-    `OVERLAY NOT BUILT: no usable feature/task anchors in .aify-graph${reason ? ` (${reason})` : ''} — build the feature map and sync tasks to populate it (aify-project-graph skill, references/feature-map.md and references/tasks.md).`,
+    `OVERLAY NOT BUILT: no usable feature/task anchors in .aify-graph${reason ? ` (${reason})` : ''} — write functionality.json and tasks.json to populate it (docs/schemas/functionality.schema.json and docs/schemas/tasks.schema.json).`,
     'Raw-symbol queries (graph_search, code_intel_references) work without the overlay.',
   ].join('\n');
 }

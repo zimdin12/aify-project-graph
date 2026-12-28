@@ -53,6 +53,13 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ### Removed
 
+- **The graph's own tools and skills for agents.** Agents ask through aify-dashboard (`dashboard_context`,
+  `dashboard_code`). Gone are the four skill trees, the plugin manifests, the project's server entry, the install guides
+  per agent, the scripts that registered the server and copied the skills, the hook that warned about deleted functions,
+  and the first C++ collector. One `install.md` sets up the graph for the dashboard and says how to remove the old tools
+  from a computer; `scripts/remove-old-skills.mjs` finds the copied skills. The server's code stays until no computer
+  starts it. What nothing replaces: search by meaning, import cycles, the most connected symbols, C++ errors in one file
+  without a build, a whole call path in one answer, and the safe / review / confirm verdict.
 - **The 12 separate `graph-*` skills** (`/graph-build-all`, `/graph-guide`, `/graph-dashboard` and the rest). Nobody
   uses them any more. Their steps moved into the `aify-project-graph` skill, one file per job under `references/`. Ask in plain
   words ("generate project graphs"). `scripts/deploy-skills.mjs` now installs whole skill folders, and removes an

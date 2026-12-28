@@ -62,7 +62,7 @@ describe('health next-action routing', () => {
     const overlay = actions.find(a => a.why.includes('overlay'));
     expect(overlay).toBeTruthy();
     expect(overlay.why).toMatch(/96d old/);
-    expect(overlay.do).toMatch(/regenerate/i);
+    expect(overlay.do).toMatch(/repair its anchors/i);
     // The contradiction is the thing being prevented: do not tell someone to
     // consume an artifact you have just told them not to trust.
     expect(overlay.do).not.toMatch(/graph_packet/);

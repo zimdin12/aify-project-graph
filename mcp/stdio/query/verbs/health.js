@@ -433,7 +433,7 @@ export function buildNextActions(s) {
   if (out.length < 3 && s.overlayQuality?.featureCount > 0 && overlayAge != null && overlayAge > 14) {
     out.push({
       why: `the feature overlay is ${overlayAge}d old, so feature/task claims describe a previous state of the repo`,
-      do: 'regenerate it (aify-project-graph skill, references/feature-map.md), or treat feature anchors as unverified until you do',
+      do: 'repair its anchors, or treat feature anchors as unverified until you do',
     });
   }
 
@@ -476,7 +476,7 @@ export async function graphHealth({ repoRoot }) {
     return {
       indexed: false,
       trust: 'missing',
-      summary: 'No graph at .aify-graph/graph.sqlite. Run graph_index(), or do the full build (aify-project-graph skill, references/build.md).',
+      summary: 'No graph at .aify-graph/graph.sqlite. Run graph_index().',
     };
   }
 
@@ -1394,7 +1394,7 @@ export async function graphHealth({ repoRoot }) {
   // where they must stay load-bearing. So ages are REPORTED structurally, and a
   // verdict fires only on a real, actionable signal — broken anchors (which
   // `overlay.broken` already measures) or, for tasks, links that resolve to
-  // nothing. Drift after renames is the anchor repair in the skill's references/feature-map.md.
+  // nothing.
   try {
     for (const [name, file] of [['functionality', 'functionality.json'], ['tasks', 'tasks.json']]) {
       const p = join(repoRoot, '.aify-graph', file);

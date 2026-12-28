@@ -1,9 +1,9 @@
-// deploy-skills removes an installed copy of a retired skill only when it is provably one APG shipped.
+// remove-old-skills deletes an installed copy of a retired skill only when it is provably one APG shipped.
 //
 // The skills folders are shared: other products install there and people edit what they find. So the rule is the file
 // set and bytes of a version in git history, never the name. Each refusal below is a copy a name check would delete.
 //
-// Run as the real script against a scratch home; see deploy-skills-refuses-foreign-links.test.js for that guard.
+// Run as the real script against a scratch home.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { RETIRED_SKILLS, shippedVersions } from '../../../scripts/lib/retired-skills.mjs';
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
-const SCRIPT = join(REPO, 'scripts', 'deploy-skills.mjs');
+const SCRIPT = join(REPO, 'scripts', 'remove-old-skills.mjs');
 const LINK = process.platform === 'win32' ? 'junction' : 'dir';
 const NAME = 'graph-guide';
 let base; let home; let root;
@@ -29,12 +29,12 @@ afterEach(() => { try { rmSync(base, { recursive: true, force: true }); } catch 
 function gitEnv() { return Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))); }
 
 /** Install one shipped version of a retired skill: 0 is the last one shipped, -1 the first. */
-function install(name, version = 0, transform = (bytes) => bytes) {
-  const versions = shippedVersions(REPO, 'claude-code', name);
+function install(name, version = 0, transform = (bytes) => bytes, { runtime = 'claude-code', into = root } = {}) {
+  const versions = shippedVersions(REPO, runtime, name);
   for (const [rel, id] of Object.entries(versions.at(version))) {
     const { stdout, status } = spawnSync('git', ['cat-file', 'blob', id], { cwd: REPO, env: gitEnv() });
     if (status !== 0) throw new Error(`no blob ${id}`);
-    const dest = join(root, name, rel);
+    const dest = join(into, name, rel);
     mkdirSync(dirname(dest), { recursive: true });
     writeFileSync(dest, transform(stdout));
   }
@@ -45,35 +45,42 @@ function run(...flags) {
   const env = { ...process.env, HOME: home, USERPROFILE: home };
   delete env.CODEX_HOME; delete env.HERMES_HOME;
   const seen = spawnSync(process.execPath, ['-e', 'process.stdout.write(require("os").homedir())'], { env, encoding: 'utf8' }).stdout;
-  if (seen !== home) throw new Error(`refusing to run deploy-skills: the child's home is ${seen}, not the scratch ${home}`);
+  if (seen !== home) throw new Error(`refusing to run: the child's home is ${seen}, not the scratch ${home}`);
   const out = spawnSync(process.execPath, [SCRIPT, ...flags], { env, encoding: 'utf8' });
-  const report = JSON.parse(out.stdout.slice(out.stdout.indexOf('{')));
-  return { status: out.status, ...report.runtimes.find((r) => r.runtime === 'claude-code').roots[0] };
+  return { status: out.status, text: out.stdout };
 }
 const installed = (name) => existsSync(join(root, name));
+const refused = (name) => new RegExp(`not ours .*${name}: retired name, not ours, left: `, 'u');
 
-describe('deploy-skills and retired skills', () => {
-  it('★★★ every retired skill, as last shipped, is removed; other folders stay and the replacement is installed', () => {
+describe('remove-old-skills', () => {
+  it('★★★ every retired skill, as last shipped, is removed; other folders stay', () => {
     for (const name of RETIRED_SKILLS) install(name);
     mkdirSync(join(root, 'graph-something-else'));
     writeFileSync(join(root, 'graph-something-else', 'SKILL.md'), 'someone else\n');
-    const { retired, ok, status } = run();
-    expect(retired).toEqual({ removed: [...RETIRED_SKILLS], present: [] });
-    expect(readdirSync(root).filter((n) => RETIRED_SKILLS.includes(n))).toEqual([]);
-    expect(installed('graph-something-else'), 'a name off the list is never touched').toBe(true);
-    expect(existsSync(join(root, 'aify-project-graph', 'references', 'build.md')), 'the steps moved here').toBe(true);
-    expect([ok, status]).toEqual([true, 0]);
+    const { text, status } = run('--remove');
+    expect(readdirSync(root), 'a name off the list is never touched').toEqual(['graph-something-else']);
+    expect(text.match(/^removed /gmu)).toHaveLength(RETIRED_SKILLS.length);
+    expect(status).toBe(0);
+  });
+
+  it.each(['codex', 'hermes', 'cursor'])('★★ the folder of %s is looked at too', (runtime) => {
+    const into = join(home, `.${runtime}`, 'skills');
+    install('aify-project-graph', 0, undefined, { runtime, into });
+    expect(existsSync(join(into, 'aify-project-graph', 'SKILL.md')), 'precondition').toBe(true);
+    expect(run('--remove').status).toBe(0);
+    expect(readdirSync(into)).toEqual([]);
   });
 
   it('★★★ an older shipped version is removed too', () => {
     expect(install(NAME, -1), 'the first version must differ from the last for this to mean anything').toBeGreaterThan(1);
-    expect(run().retired.removed).toEqual([NAME]);
+    run('--remove');
     expect(installed(NAME)).toBe(false);
   });
 
   it('a shipped copy with CRLF line endings is still a shipped copy', () => {
     install(NAME, 0, (bytes) => Buffer.from(bytes.toString('utf8').replaceAll('\r\n', '\n').replaceAll('\n', '\r\n')));
-    expect(run().retired.removed).toEqual([NAME]);
+    run('--remove');
+    expect(installed(NAME)).toBe(false);
   });
 
   const EDITS = {
@@ -85,22 +92,20 @@ describe('deploy-skills and retired skills', () => {
     'an extra file': () => writeFileSync(join(root, NAME, 'my-notes.md'), 'mine\n'),
     'a file in an extra folder': () => { mkdirSync(join(root, NAME, 'notes')); writeFileSync(join(root, NAME, 'notes', 'a.md'), 'mine\n'); },
   };
-  it.each(Object.keys(EDITS))('★★★ a copy with %s is refused by name and kept, even with --force', (edit) => {
+  it.each(Object.keys(EDITS))('★★★ a copy with %s is refused by name and kept', (edit) => {
     install(NAME);
     EDITS[edit]();
-    const before = readdirSync(join(root, NAME)).map((f) => f);
-    const { retired, ok } = run('--force');
-    expect(retired.removed).toEqual([]);
-    expect(retired.present).toMatchObject([{ name: NAME, state: 'not_ours' }]);
-    expect(retired.present[0].detail).toMatch(/^retired name, not ours, left: it differs from all \d+ versions/);
+    const before = readdirSync(join(root, NAME));
+    const { text, status } = run('--remove');
+    expect(text).toMatch(refused(NAME));
     expect(readdirSync(join(root, NAME))).toEqual(before);
-    expect(ok, 'someone else\'s copy is not this deploy\'s failure').toBe(true);
+    expect(status, 'somebody else\'s copy is not unfinished work').toBe(0);
   });
 
   it('★★★ a copy with a missing file is refused and kept', () => {
     install('graph-build-intelligence');
     rmSync(join(root, 'graph-build-intelligence', 'prompts', 'file-summarizer.md'));
-    expect(run().retired.present).toMatchObject([{ name: 'graph-build-intelligence', state: 'not_ours' }]);
+    expect(run('--remove').text).toMatch(refused('graph-build-intelligence'));
     expect(installed('graph-build-intelligence')).toBe(true);
   });
 
@@ -110,53 +115,19 @@ describe('deploy-skills and retired skills', () => {
     cpSync(join(root, NAME), outside, { recursive: true });
     rmSync(join(root, NAME), { recursive: true });
     symlinkSync(outside, join(root, NAME), LINK);
-    expect(run('--force').retired.present).toMatchObject([{ name: NAME, state: 'not_ours' }]);
+    expect(run('--remove').text).toMatch(refused(NAME));
     expect(installed(NAME)).toBe(true);
     expect(existsSync(join(outside, 'SKILL.md'))).toBe(true);
   });
 
-  it('★★★ --check reports both kinds and removes neither', () => {
-    run(); // everything else in sync, so the verdict below is about the retired copies
+  it('★★★ without --remove it names both kinds, removes neither and says there is work left', () => {
     install(NAME);
     install('graph-dashboard');
     writeFileSync(join(root, 'graph-dashboard', 'my-notes.md'), 'mine\n');
-    const { retired, ok, status } = run('--check');
-    expect(retired.removed).toEqual([]);
-    expect(retired.present.map((r) => [r.name, r.state])).toEqual([['graph-dashboard', 'not_ours'], [NAME, 'ours']]);
+    const { text, status } = run();
+    expect(text).toMatch(refused('graph-dashboard'));
+    expect(text).toMatch(/^ours .*graph-guide: equals a version/mu);
+    expect(status).toBe(1);
     expect([installed(NAME), installed('graph-dashboard')]).toEqual([true, true]);
-    expect([ok, status], 'a shipped copy still installed is unfinished work').toEqual([false, 1]);
-  });
-
-  it('★★★ nothing is removed while the skill that replaces them is not in sync', () => {
-    install(NAME);
-    const core = join(root, 'aify-project-graph');
-    mkdirSync(core, { recursive: true });
-    writeFileSync(join(core, 'SKILL.md'), 'a local edit, newer than the source\n');
-    const { retired } = run();
-    expect(readFileSync(join(core, 'SKILL.md'), 'utf8'), 'precondition: the edit was refused').toMatch(/local edit/);
-    expect(retired.removed).toEqual([]);
-    expect(installed(NAME)).toBe(true);
-  });
-});
-
-describe('deploy-skills installs a skill\'s whole folder', () => {
-  it('★★★ a changed reference file is reported by --check and repaired by a deploy', () => {
-    run();
-    const file = join(root, 'aify-project-graph', 'references', 'tasks.md');
-    const shipped = readFileSync(file, 'utf8');
-    rmSync(file);
-    expect(run('--check').failures).toMatchObject([{ name: 'aify-project-graph/references/tasks.md', state: 'missing' }]);
-    run();
-    expect(readFileSync(file, 'utf8')).toBe(shipped);
-  });
-
-  it('★★★ a references folder that links outside the root is foreign, and nothing is written through it', () => {
-    const outside = join(base, 'elsewhere');
-    mkdirSync(outside);
-    mkdirSync(join(root, 'aify-project-graph'));
-    symlinkSync(outside, join(root, 'aify-project-graph', 'references'), LINK);
-    const { failures } = run('--force');
-    expect(failures.find((f) => f.name === 'aify-project-graph/references/tasks.md')?.state).toBe('foreign');
-    expect(readdirSync(outside)).toEqual([]);
   });
 });

@@ -149,7 +149,7 @@ describe('brief/generator', () => {
       generateBrief({ repoRoot });
       const agent = readFileSync(join(repoRoot, '.aify-graph', 'brief.agent.md'), 'utf8');
       expect(agent).toContain('⚠ OVERLAY DEGRADED');
-      expect(agent).toMatch(/migrate functionality\.json.*references\/feature-map\.md/);
+      expect(agent).toMatch(/repair the anchors in \.aify-graph\/functionality\.json/);
     });
 
     it('brief.plan.md renders per-feature open tasks inside FEATURES', async () => {

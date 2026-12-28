@@ -198,7 +198,7 @@ and whether the 3D and multilayer views are accepted as lost.
    registered in `mcp/stdio/tools/schema.js`, so they answer `tools/call` today: this is a surface change (schema
    entries, imports, two files, the hidden set), not a cleanup of dead code.
 6. **Doc fixes apg owns, independent of the split.** `mcp/stdio/tools/schema.js`'s header says 42 declarations (43);
-   `mcp/stdio/hidden-tools.js` says 14 full-only (16); `.claude-plugin/plugin.json` says 0.3.0 against package.json's 0.9.0;
+   `mcp/stdio/hidden-tools.js` says 14 full-only (16); the plugin manifest (removed on 2026-12-28) says 0.3.0 against package.json's 0.9.0;
    the Claude install doc and the marketplace entry claim Claude Code gets `full` when its manifest passes no
    toolset, so it gets the default 16 (which stays the right answer); `mcp/stdio/tools/schema.js`:315 says nothing reads
    diff-overlay.json, but `mcp/stdio/dashboard/server.js`:513 does.

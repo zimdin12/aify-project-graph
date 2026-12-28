@@ -117,7 +117,7 @@ describe('graph_consequences distinguishes an unmapped target from an unaffected
     // The consequence must be stated, not left for the reader to derive — that
     // derivation is exactly what the field report had to do by hand.
     expect(cov.consequence).toMatch(/UNMAPPED, not that it is unaffected/);
-    expect(cov.remedy, 'names the way out').toMatch(/references\/feature-map\.md/);
+    expect(cov.remedy, 'names the way out').toMatch(/functionality\.json/);
     // And it must report the map's size, so "0 of 8 features" is legible as a
     // coverage gap rather than a broken tool.
     expect(cov.overlay_features_total).toBeGreaterThan(0);

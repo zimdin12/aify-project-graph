@@ -5,12 +5,12 @@
 // ownership. A copy is APG's only when its whole file set equals a version APG's git history shows under that
 // runtime's tree. Any shipped version counts, because hosts carry older vintages than the last one.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { foreignTarget } from './skill-deployment.mjs';
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 
-// Retired 2026-12-21. Their steps live in the aify-project-graph skill, under references/.
+// The first five went on 2026-12-28 with APG's own tools for agents, the others on 2026-12-21.
 export const RETIRED_SKILLS = Object.freeze([
+  'aify-project-graph', 'blast-radius', 'cpp-inner-loop', 'find-the-doc', 'safe-to-delete',
   'graph-anchor-drift', 'graph-build-all', 'graph-build-briefs', 'graph-build-functionality',
   'graph-build-intelligence', 'graph-build-tasks', 'graph-dashboard', 'graph-feature-edit',
   'graph-guide', 'graph-pull-context', 'graph-task-edit', 'graph-walk-bugs',
@@ -29,7 +29,7 @@ function git(repo, args) {
 
 /** Every distinct file set APG shipped for one skill in one runtime tree, as [{ relativePath: blobId }]. */
 export function shippedVersions(repo, runtime, name) {
-  const dir = `integrations/${runtime}/skills/${name}`;
+  const dir = name === 'aify-project-graph' ? `integrations/${runtime}/skill` : `integrations/${runtime}/skills/${name}`;
   const commits = git(repo, ['log', '--format=%H', '--', dir]).toString().split('\n').filter(Boolean);
   const versions = new Map();
   for (const commit of commits) {
@@ -91,3 +91,21 @@ export function classifyRetired({ repo, runtime, root, name }) {
 }
 
 export const isOurs = (row) => row?.state === OURS;
+
+/**
+ * Where `<root>/<name>` or the file `rel` in it really is, when that is outside `root` (#21); null when inside or
+ * absent. Every folder on the way is checked, since a link part-way leads out just the same.
+ * A link that resolves nowhere (dangling) is foreign too: its target is named by the link, not by this root.
+ */
+function foreignTarget(root, name, rel = 'SKILL.md') {
+  const realRoot = realpathSync(root);
+  const parts = rel.split('/');
+  for (const path of [join(root, name), ...parts.map((_, i) => join(root, name, ...parts.slice(0, i + 1)))]) {
+    try { lstatSync(path); } catch { continue; } // absent: nothing here to lead anywhere
+    let real;
+    try { real = realpathSync(path); } catch { return resolve(root, readlinkSync(path)); }
+    const rel = relative(realRoot, real);
+    if (rel.startsWith('..') || isAbsolute(rel)) return real;
+  }
+  return null;
+}
