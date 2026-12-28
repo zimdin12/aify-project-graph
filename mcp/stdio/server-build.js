@@ -28,7 +28,7 @@ const SERVER_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 function gitAt(root, args) {
   try {
-    return execFileSync('git', ['-C', root, ...args],
+    return execFileSync('git', ['--no-optional-locks', '-C', root, ...args],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim();
   } catch { return null; }
 }

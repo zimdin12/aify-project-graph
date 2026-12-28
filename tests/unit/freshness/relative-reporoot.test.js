@@ -11,7 +11,7 @@
 // worst shape a freshness bug can have — an agent then queries an empty graph
 // and reads "no callers" as fact.
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
-import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, mkdir, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -42,6 +42,15 @@ describe('ensureFresh normalizes repoRoot', () => {
   afterEach(async () => {
     process.chdir(cwd);
     try { await rm(repoRoot, { recursive: true, force: true }); } catch {}
+  });
+
+  it('★★★ a link to nothing does not stop the refresh', async () => {
+    const target = join(repoRoot, 'gone');
+    await mkdir(target);
+    await symlink(target, join(repoRoot, 'src', 'link'), 'junction');
+    await rm(target, { recursive: true });
+    const { processedFiles } = await ensureFresh({ repoRoot, force: true });
+    expect(processedFiles.filter((path) => path.startsWith('src/')).sort()).toEqual(['src/alpha.js', 'src/beta.js']);
   });
 
   it('indexes the same files whether repoRoot is absolute or relative', async () => {

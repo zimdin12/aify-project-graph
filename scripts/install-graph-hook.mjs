@@ -5,10 +5,11 @@
 // (no per-read latency).
 // Idempotent: replaces only the aify-delimited block, preserving any other hook
 // content. Run: node <thisRepo>/scripts/install-graph-hook.mjs [targetRepoRoot]
+// With --remove it takes the block out again and leaves every other line.
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
 
 export const AIFY_HOOK_MARKER = 'aify-project-graph post-commit reindex';
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -116,18 +117,32 @@ export function installGraphHook(targetRepoRoot = process.cwd(), reindexPath = R
   return written;
 }
 
+/** Takes our block out of every hook git runs here. A hook that held nothing else goes; the others keep their lines. */
+export function removeGraphHook(targetRepoRoot = process.cwd()) {
+  const where = hooksLocation(targetRepoRoot);
+  if (where === null) throw new HookInstallRefused(`${targetRepoRoot} is not a git repository git can read, so there is no hook to remove`);
+  const ours = AIFY_HOOKS.map((hook) => join(where.dir, hook)).filter((path) => existsSync(path) && readFileSync(path, 'utf8').includes(AIFY_HOOK_MARKER));
+  for (const path of ours) {
+    const rest = stripAifyBlock(readFileSync(path, 'utf8')).replace(/\n+$/, '\n');
+    if (rest.trim() === '#!/bin/sh') rmSync(path);
+    else writeFileSync(path, rest, 'utf8');
+  }
+  return ours;
+}
+
 // CLI entry
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const args = process.argv.slice(2);
   const intoHooksPath = args.includes('--into-hooks-path');
   const target = args.find((a) => !a.startsWith('--')) || process.cwd();
+  const remove = args.includes('--remove');
   try {
-    const paths = installGraphHook(target, REINDEX, { intoHooksPath });
-    console.log(`Installed ${paths.length} aify reindex hooks:`);
+    const paths = remove ? removeGraphHook(target) : installGraphHook(target, REINDEX, { intoHooksPath });
+    console.log(`${remove ? 'Removed' : 'Installed'} ${paths.length} aify reindex hooks:`);
     for (const p of paths) console.log(`  ${p}`);
   } catch (error) {
     if (!(error instanceof HookInstallRefused)) throw error;
-    console.error(`NOT INSTALLED: ${error.message}`);
+    console.error(`${remove ? 'NOT REMOVED' : 'NOT INSTALLED'}: ${error.message}`);
     process.exitCode = 1;
   }
 }

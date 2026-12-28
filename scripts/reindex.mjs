@@ -9,7 +9,7 @@
 //
 // Best-effort: always exits 0. A reindex failure must never fail a git operation.
 import { join, resolve } from 'node:path';
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { constants, setPriority } from 'node:os';
 import { refreshGraph } from './lib/refresh-graph.mjs';
@@ -18,8 +18,14 @@ import { writeRefreshBreadcrumb, readRefreshBreadcrumb } from '../mcp/stdio/fres
 const repoRoot = resolve(process.argv[2] || process.cwd());
 const trigger = process.argv[3] || 'manual';
 
-// Nobody waits for a refresh a git hook started, so it gives way to whatever else runs. The programs it starts do too.
-if (trigger !== 'manual') { try { setPriority(constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* it then runs at normal priority */ } }
+if (trigger !== 'manual') keepOutOfTheWay();
+
+/** Nobody waits for a refresh a git hook started, so it gives way to whatever else runs. The programs it starts do too. */
+function keepOutOfTheWay() {
+  // It refreshes a graph and never starts one: a hook also runs in every new worktree, which would get a graph of its own.
+  if (!existsSync(join(repoRoot, '.aify-graph', 'graph.sqlite'))) process.exit(0);
+  try { setPriority(constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* it then runs at normal priority */ }
+}
 
 // Appended history, complementary to the breadcrumb Task 2 adds: the breadcrumb
 // answers "what happened last time", the log answers "has this been failing for

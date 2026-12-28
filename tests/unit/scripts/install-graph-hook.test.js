@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { installGraphHook, hooksLocation, HookInstallRefused, AIFY_HOOK_MARKER, AIFY_HOOKS } from '../../../scripts/install-graph-hook.mjs';
+import { installGraphHook, removeGraphHook, hooksLocation, HookInstallRefused, AIFY_HOOK_MARKER, AIFY_HOOKS } from '../../../scripts/install-graph-hook.mjs';
 
 const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
 
@@ -42,6 +42,20 @@ describe('installGraphHook', () => {
     const body = readFileSync(hookPath, 'utf8');
     expect(body).toContain('echo custom-thing');
     expect(body).toContain(AIFY_HOOK_MARKER);
+  });
+
+  it('★★★ removing takes out only what was put in: a hook that was there is as before, ours alone is gone', () => {
+    const [commit, merge, checkout] = ['post-commit', 'post-merge', 'post-checkout'].map((hook) => join(repo, '.git', 'hooks', hook));
+    const own = '#!/bin/sh\necho custom-thing\n';
+    writeFileSync(commit, own);
+    installGraphHook(repo);
+    writeFileSync(merge, `${readFileSync(merge, 'utf8')}echo added later\n`);
+    expect(removeGraphHook(repo)).toHaveLength(4);
+    expect(readFileSync(commit, 'utf8')).toBe(own);
+    expect(readFileSync(merge, 'utf8')).toContain('echo added later');
+    expect(existsSync(checkout)).toBe(false);
+    expect(removeGraphHook(repo)).toEqual([]);
+    expect(readFileSync(commit, 'utf8')).toBe(own);
   });
 
   it('installs all four HEAD-moving hooks', () => {

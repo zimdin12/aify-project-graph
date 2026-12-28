@@ -28,8 +28,9 @@ In `~/.aify/config.json`, set the absolute path of the clone, and check that you
 { "plugins": { "aify-dashboard": { "providerCheckout": "/absolute/path/to/aify-project-graph" } } }
 ```
 
-aify-env starts the worker (`apg provide`) when the dashboard first asks. After an update of the clone, restart aify-env:
-a running worker keeps the code it started with.
+aify-env starts the worker (`apg provide`) when the dashboard first asks, and ends it when no question waits. So an update
+of the clone is used from the next question on. An aify-env from before 22 December 2026 keeps its worker, and that one keeps
+the code it started with: restart it after an update.
 
 ## 3. Give each project a graph
 
@@ -40,7 +41,11 @@ node <clone>/scripts/install-graph-hook.mjs <project>
 
 The first command builds `.aify-graph/` and makes git ignore it. The second installs 4 refresh hooks: after a commit,
 merge, checkout or rebase the graph is refreshed in the background. Hooks are per clone: they are not carried by git
-clone, so repeat it on every computer.
+clone, so repeat it on every computer. A worktree shares the hooks of its main checkout, but the hooks only refresh a graph
+that is there, so a worktree has none unless you run the first command in it.
+
+To take the hooks out again: `node <clone>/scripts/install-graph-hook.mjs <project> --remove`. Other lines in those hooks
+stay as they are.
 
 Files that git ignores are not read. [The README](README.md#which-files-are-read) says how to leave out more.
 
