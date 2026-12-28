@@ -32,7 +32,10 @@ const FILES = {
   'src/goal.php': '<?php\nfunction goal() {}\nfunction play() { goal(); }\ngoal();\n',
   'game/law.gd': 'class_name Law\nstatic func law_of(loadout: Dictionary) -> String:\n\treturn "law_of(none)"\n\nfunc _on_pressed() -> void:\n\tpass\n',
   'game/session.gd': 'const Law = preload("res://law.gd")\nvar first := Law.law_of({})\n\nfunc fly(loadout) -> void:\n\tvar law := Law.law_of(loadout) # law_of(again)\n\tif law == "law_of(text)": return\n\tprint(a_law_of(loadout), law_of_all(loadout), Law.law_of)\n\tnext.connect(Law.law_of)\n\t# Law.law_of(loadout) comes later\n',
+  'game/ui.gd': 'signal law_of(which: String)\n',
   'game/menu.tscn': '[gd_scene format=3]\n\n[connection signal="pressed" from="Go" to="." method="_on_pressed"]\n',
+  'game/pair.gd': '# größer €\nclass Upper:\n\tfunc go(law):\n\t\tlaw._on_pressed()\nclass Lower:\n\tfunc go(law):\n\t\tpass\n',
+  'game/zoom.gd': 'func zoom(law):\n\tlaw._on_pressed()\n',
   'tools/run.sh': 'build() {\n  echo hi\n}\nbuild\n',
   'src/twins.js': 'export class Left { run() {} }\nexport class Right { run() {} }\n',
 };
@@ -120,7 +123,7 @@ describe('callers holds what a language server confirmed, and nothing else', () 
   });
 
   it('★★★ Godot: calls the index does not read are taken from the text, each with the function it stands in', async () => {
-    const { value } = await ask({ symbol: 'law_of' });
+    const { value } = await ask({ symbol: 'law_of', file: 'game/law.gd' });
     expect([value.callers, value.checkedBy.languageServer]).toEqual([[], false]);
     expect(value.sameName).toMatchObject({ matched: 2, files: 1, links: [
       { path: 'game/session.gd', line: 2, text: 'var first := Law.law_of({})', anchor: null },
@@ -131,7 +134,14 @@ describe('callers holds what a language server confirmed, and nothing else', () 
 
   it('★★★ Godot: a scene that connects a signal to a function calls it', async () => {
     const { value } = await ask({ symbol: '_on_pressed' });
-    expect(value.sameName.links.map(({ path, line }) => [path, line])).toEqual([['game/menu.tscn', 3]]);
+    expect(value.sameName.links.map(({ path, line }) => [path, line])).toContainEqual(['game/menu.tscn', 3]);
+  });
+
+  it('Godot: the innermost function is named, in full where the file has two of its name, and can be asked next', async () => {
+    const { value } = await ask({ symbol: '_on_pressed' });
+    const anchors = value.sameName.links.filter(({ path }) => path.endsWith('.gd')).map(({ anchor }) => anchor);
+    expect(anchors).toEqual([{ kind: 'symbol', path: 'game/pair.gd', name: 'game.pair.Upper.go' }, { kind: 'symbol', path: 'game/zoom.gd', name: 'zoom' }]);
+    expect((await ask({ anchor: anchors[0] })).value.target.lineRange).toEqual([3, 4]);
   });
 
   it('★★★ a language whose calls nobody reads says that its 0 means nothing', async () => {
@@ -258,5 +268,21 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     expect(cut.value.candidates).toHaveLength(1);
     expect((await ask({ anchor: value.candidates[0].anchor }, serverSays([]))).answer.ok).toBe(true);
     expect((await ask({ symbol: 'absent' }, serverSays([]))).value.reasonCode).toBe('not_in_index');
+  });
+});
+
+// Last: the rebuild drops the links that were put into the index by hand above.
+describe('an index of other text than the commit', () => {
+  it('★★★ Godot: the function is the one in the commit, also when the index is of other text', async () => {
+    const file = join(repoRoot, 'game/session.gd');
+    try {
+      writeFileSync(file, FILES['game/session.gd'].replace('func fly', `func other() -> void:\n${'\tpass\n'.repeat(9)}\nfunc fly`));
+      await ensureFresh({ repoRoot, force: true });
+      const { value } = await ask({ symbol: 'law_of', file: 'game/law.gd' });
+      expect(value.sameName.links.map(({ line, anchor }) => [line, anchor?.name ?? null])).toEqual([[2, null], [5, 'fly']]);
+    } finally {
+      writeFileSync(file, FILES['game/session.gd']);
+      await ensureFresh({ repoRoot, force: true });
+    }
   });
 });

@@ -12,9 +12,25 @@ export function openCommit(repoRoot, commit) {
     if (failed) throw new Error(`git ${args[0]} failed: ${failed.message ?? failed}`);
     return stdout;
   };
+  const blobs = (names) => {
+    const { status, stdout, stderr, error } = spawnSync('git', ['-C', repoRoot, 'cat-file', '--batch'], { ...OPTIONS, encoding: 'buffer', stdio: 'pipe', input: Buffer.from(`${names.join('\n')}\n`) });
+    if (error || status !== 0) throw new Error(`git cat-file failed: ${error?.message ?? stderr}`);
+    let at = 0;
+    return names.map((name) => {
+      // `oid blob size LF`, the bytes, LF
+      const head = stdout.toString('utf8', at, stdout.indexOf(10, at));
+      const size = Number(/ blob (\d+)$/u.exec(head)?.[1] ?? NaN);
+      if (Number.isNaN(size)) throw new Error(`git cat-file failed: ${name}: ${head}`);
+      const start = at + Buffer.byteLength(head) + 1;
+      at = start + size + 1;
+      return stdout.toString('utf8', start, start + size);
+    });
+  };
   return {
     paths: () => new Set(git('ls-tree', '-r', '-z', '--name-only', commit).split('\0').filter(Boolean)),
     read: (path) => git('show', `${commit}:${path}`),
+    /** The text of many files, read by one git: a Map from path to text. */
+    readAll: (paths) => new Map(paths.length === 0 ? [] : blobs(paths.map((path) => `${commit}:${path}`)).map((text, i) => [paths[i], text])),
     /** The lines holding any of `literals`, in files matching `globs`: `[{ path, line, text, indented }]`, text trimmed. */
     grep: (literals, globs, ...flags) => {
       const out = git('grep', '-I', '-n', '-z', '-F', ...flags, ...literals.flatMap((literal) => ['-e', literal]), commit, '--', ...globs);
