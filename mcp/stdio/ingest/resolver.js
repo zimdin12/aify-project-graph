@@ -673,7 +673,10 @@ function phpClassDeclaredBy(match, ref, resolvers) {
 /** Both spellings, `"x.h"` and `<x.h>`: the extractor does not keep which one it was, and a compiler searches in another order for each. */
 const isInclude = (ref) => ref.relation === 'IMPORTS' && refLanguageFamily(ref) === 'c_cpp';
 
-/** The file that an include written with `./` or `../` names: the path starts at the folder of the including file. */
+/**
+ * The file that an include written with `./` or `../` names from the folder of the including file. Only for an include that
+ * nothing else fits: for `<../x.h>` a compiler starts at the include folders.
+ */
 function includedByRelativePath(ref, resolvers) {
   const written = normalizeExternalTarget(ref.target);
   return isInclude(ref) && /^\.\.?\//u.test(written) ? resolvers.findFile(posix.join(posix.dirname(ref.source_file), written)) : null;
@@ -703,9 +706,6 @@ function resolveTarget(ref, resolvers, importContext = null) {
     if (filePathMatch) return { node: filePathMatch, provenance: pickProvenance(filePathMatches, 'INFERRED') };
     return null;
   }
-
-  const included = includedByRelativePath(ref, resolvers);
-  if (included) return { node: included, provenance: 'EXTRACTED' };
 
   const memberTarget = splitMemberTarget(ref.target);
   const targetCandidates = lookupCandidates(ref.target, {
@@ -798,7 +798,8 @@ function resolveTarget(ref, resolvers, importContext = null) {
   const labelMatch = preferProximate(labelMatches, ref.source_file);
   if (labelMatch) return { node: labelMatch, provenance: pickProvenance(labelMatches, 'EXTRACTED') };
 
-  return resolveViaInheritance(ref, resolvers);
+  const included = includedByRelativePath(ref, resolvers);
+  return included ? { node: included, provenance: 'EXTRACTED' } : resolveViaInheritance(ref, resolvers);
 }
 
 // ⛔ A C++ METHOD DECLARED IN ITS CLASS AND DEFINED OUT OF IT IS ONE SYMBOL, NOT TWO CANDIDATES (#26).

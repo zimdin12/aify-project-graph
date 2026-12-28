@@ -151,9 +151,11 @@ describe('the file a C++ include leads to', () => {
     'cfg.h': '#define MODE 1\n',
     'c/cfg.h': '#define MODE 2\n',
     'c/config.cpp': '#include <cfg.h>\nint mode() { return MODE; }\n',
+    'c/dotted.cpp': '#include <./cfg.h>\nint dotted() { return MODE; }\n',
+    'c/deep/up.cpp': '#include <../cfg.h>\nint up() { return MODE; }\n',
   };
 
-  it('is never the including file, follows ../ from its folder, and is not taken from beside it for <...>', async () => {
+  it('is never the including file, is not taken from beside it for <...>, and is found by ../ when nothing else fits', async () => {
     const root = mkdtempSync(join(tmpdir(), 'apg-include-'));
     const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: 'pipe' });
     try {
@@ -171,6 +173,7 @@ describe('the file a C++ include leads to', () => {
       db.close();
       expect(links).toEqual({
         'a/same.cpp': 'a/same.h', 'b/same.cpp': 'b/same.h', 'b/deep/up.cpp': 'b/same.h', 'app/main.cpp': 'src/lib/only.h', 'c/config.cpp': 'cfg.h',
+        'c/dotted.cpp': 'cfg.h', 'c/deep/up.cpp': 'cfg.h',
       });
     } finally { rmSync(root, { recursive: true, force: true }); }
   }, 60_000);
