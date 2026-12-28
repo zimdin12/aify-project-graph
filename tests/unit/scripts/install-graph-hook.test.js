@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { installGraphHook, hooksLocation, HookInstallRefused, AIFY_HOOK_MARKER, AIFY_HOOKS } from '../../../scripts/install-graph-hook.mjs';
+import { installGraphHook, removeGraphHook, hooksLocation, HookInstallRefused, AIFY_HOOK_MARKER, AIFY_HOOKS } from '../../../scripts/install-graph-hook.mjs';
 
+const OPENS = `# >>> ${AIFY_HOOK_MARKER} >>>`;
+const CLOSES = `# <<< ${AIFY_HOOK_MARKER} <<<`;
 const git = (repo, ...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'ignore' });
 
 describe('installGraphHook', () => {
@@ -42,6 +44,56 @@ describe('installGraphHook', () => {
     const body = readFileSync(hookPath, 'utf8');
     expect(body).toContain('echo custom-thing');
     expect(body).toContain(AIFY_HOOK_MARKER);
+  });
+
+  it('★★★ removing takes out only what was put in: a hook that was there is as before, ours alone is gone', () => {
+    const [commit, merge, checkout] = ['post-commit', 'post-merge', 'post-checkout'].map((hook) => join(repo, '.git', 'hooks', hook));
+    const own = '#!/bin/sh\necho custom-thing\n';
+    writeFileSync(commit, own);
+    installGraphHook(repo);
+    writeFileSync(merge, `${readFileSync(merge, 'utf8')}echo added later\n`);
+    expect(removeGraphHook(repo)).toHaveLength(4);
+    expect(readFileSync(commit, 'utf8')).toBe(own);
+    expect(readFileSync(merge, 'utf8')).toContain('echo added later');
+    expect(existsSync(checkout)).toBe(false);
+    expect(removeGraphHook(repo)).toEqual([]);
+    expect(readFileSync(commit, 'utf8')).toBe(own);
+  });
+
+  const hookFiles = () => Object.fromEntries(readdirSync(hooksLocation(repo).dir).map((name) => [name, readFileSync(join(hooksLocation(repo).dir, name), 'utf8')]));
+
+  it.each([
+    ['its closing line is gone', (body) => body.replace(CLOSES, 'echo after')],
+    ['its opening line is gone', (body) => body.replace(OPENS, 'echo before')],
+    ['it opens twice', (body) => body.replace(OPENS, `${OPENS}\n${OPENS}`)],
+  ])('★★★ a block of which %s: neither removed nor replaced, and no hook changes', (_, damage) => {
+    installGraphHook(repo);
+    // The last hook in the order they are written, so a refusal that came too late would have changed the others.
+    const last = join(repo, '.git', 'hooks', AIFY_HOOKS.at(-1));
+    writeFileSync(last, damage(readFileSync(last, 'utf8')));
+    const before = hookFiles();
+    expect(() => removeGraphHook(repo)).toThrow(/post-rewrite has only one of the two marker lines/u);
+    expect(() => installGraphHook(repo, '/another/reindex.mjs')).toThrow(HookInstallRefused);
+    expect(hookFiles()).toEqual(before);
+  });
+
+  it('★★★ a line that only mentions a marker is somebody else\'s, and stays with what follows it', () => {
+    const own = `#!/bin/sh\necho "${OPENS}"\necho after\n`;
+    writeFileSync(join(repo, '.git', 'hooks', 'post-commit'), own);
+    expect(removeGraphHook(repo)).toEqual([]);
+    installGraphHook(repo);
+    removeGraphHook(repo);
+    expect(readFileSync(join(repo, '.git', 'hooks', 'post-commit'), 'utf8')).toBe(own);
+  });
+
+  it('★★★ hooks in a configured directory, which others may share, are removed only when asked for', () => {
+    git(repo, 'config', 'core.hooksPath', '.githooks');
+    installGraphHook(repo, undefined, { intoHooksPath: true });
+    const before = hookFiles();
+    expect(() => removeGraphHook(repo)).toThrow(/core\.hooksPath/u);
+    expect(hookFiles()).toEqual(before);
+    expect(removeGraphHook(repo, { intoHooksPath: true })).toHaveLength(4);
+    expect(hookFiles()).toEqual({});
   });
 
   it('installs all four HEAD-moving hooks', () => {

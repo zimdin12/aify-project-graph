@@ -96,7 +96,7 @@ describe('the hook payload refreshes everything a reader depends on', () => {
     let code = null;
     let stderr = '';
     try {
-      const res = await run(process.execPath, [join(REPO, 'scripts', 'reindex.mjs'), notADirectory, 'test']);
+      const res = await run(process.execPath, [join(REPO, 'scripts', 'reindex.mjs'), notADirectory]);
       code = 0;
       stderr = res.stderr ?? '';
     } catch (err) {
@@ -143,17 +143,19 @@ describe('the hook log survives an early failure', () => {
     // Kept for the PROPERTY it does guard, which is real and worth holding: a
     // refresh that fails must leave a diagnostic behind. If ensureFresh's ordering
     // ever changes so `.aify-graph/` is created later, this catches it.
-    const { mkdtempSync, existsSync, readFileSync, rmSync } = await import('node:fs');
+    const { mkdirSync, mkdtempSync, existsSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
     const { execFileSync } = await import('node:child_process');
     const { tmpdir } = await import('node:os');
 
-    // A directory with no .aify-graph/ and no git repo, so ensureFresh fails early.
+    // A graph nobody can read and no git repo, so ensureFresh fails early.
     const bare = mkdtempSync(join(tmpdir(), 'apg-earlyfail-'));
+    mkdirSync(join(bare, '.aify-graph'));
+    writeFileSync(join(bare, '.aify-graph', 'graph.sqlite'), 'not a database');
     try {
       execFileSync('node', [join(REPO, 'scripts', 'reindex.mjs'), bare, 'post-commit'],
         { encoding: 'utf8', timeout: 120000, stdio: ['ignore', 'pipe', 'pipe'] });
       const logPath = join(bare, '.aify-graph', 'hook.log');
-      expect(existsSync(logPath), 'hook.log written even though .aify-graph did not exist').toBe(true);
+      expect(existsSync(logPath), 'hook.log written although nothing could be refreshed').toBe(true);
       expect(readFileSync(logPath, 'utf8')).toMatch(/post-commit/);
     } finally {
       try { rmSync(bare, { recursive: true, force: true }); } catch { /* windows lock */ }

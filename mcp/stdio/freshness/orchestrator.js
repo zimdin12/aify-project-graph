@@ -772,12 +772,17 @@ async function listRepoFiles(repoRoot, currentDir = repoRoot, ignoredDirs = IGNO
     const absPath = join(currentDir, entry.name);
     const relPath = normalizeRelativePath(repoRoot, absPath);
     if (pathContainsIgnoredDir(relPath, ignoredDirs)) continue;
-    const fileStat = await stat(absPath);
-    if (!fileStat.isFile()) continue;
+    if (!(await stat(absPath).catch(nothingThere))?.isFile()) continue;
     files.push(relPath);
   }
 
   return files;
+}
+
+/** A link to nothing, or a temporary file that went after it was listed: there is no file to read. Anything else is an error. */
+function nothingThere(error) {
+  if (error?.code !== 'ENOENT') throw error;
+  return null;
 }
 
 function normalizeRelativePath(repoRoot, absPath) {

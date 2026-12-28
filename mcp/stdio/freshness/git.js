@@ -159,8 +159,10 @@ export function getUncommittedPathsSync(repoRoot) {
   }
 }
 
+// `git status` and `git diff` write the index back when they can, and for that moment another git command, a commit or a
+// merge somebody is waiting for, finds it locked. Reading never needs that.
 function execGit(repoRoot, args) {
-  return execFileSync('git', args, {
+  return execFileSync('git', ['--no-optional-locks', ...args], {
     cwd: repoRoot,
     encoding: 'utf8',
     windowsHide: true,

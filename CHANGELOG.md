@@ -23,7 +23,11 @@ Dates are ISO 8601 (YYYY-MM-DD).
   the answer said that no line calls the name. On one game that was wrong for 18 of 20 functions. Now each line is given
   with the function it stands in, scenes that connect a signal included, and the answer says that nothing checked them. For
   a shell function it says that a 0 means nothing.
-
+- **The refresh hooks keep out of git's way.** Reading the state of a checkout no longer locks its index: before, a commit
+  or merge made while the graph was refreshed could fail with "index.lock: File exists". A hook refreshes a graph that is
+  there and never starts one, so a new worktree does not get a graph of its own. `install-graph-hook.mjs <project> --remove`
+  takes the hooks out and leaves other lines in them. A link to nothing, or a temporary file that goes while the files are
+  listed, no longer stops the refresh.
 - **`callers` names only calls a language server confirmed.** The index ties a call on an object it cannot type to any
   project function of the same name, and served that as a caller at confidence 0.9: a function called `split` had 360
   callers in 301 files, and has one. Calls that only share the name are now in `sameName`, marked as not checked, and
