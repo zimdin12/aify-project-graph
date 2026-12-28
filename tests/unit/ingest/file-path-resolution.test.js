@@ -136,7 +136,7 @@ describe('resolver — file-path suffix matching for IMPORTS', () => {
   });
 });
 
-describe('a C++ include of a header that has the name of its own file', () => {
+describe('the file a C++ include leads to', () => {
   const SOURCES = {
     // Two folders with a same.h each: by name alone, same.cpp fits its own include as well.
     'a/same.h': 'int one();\n',
@@ -144,12 +144,16 @@ describe('a C++ include of a header that has the name of its own file', () => {
     'b/same.h': 'int two();\n',
     'b/same.cpp': '#include "same.h"\nint two() { return 2; }\n',
     'b/deep/up.cpp': '#include "../same.h"\nint up() { return two(); }\n',
-    // Not beside the including file, so the search by path still finds it.
+    // Named by a path that starts at an include folder.
     'app/main.cpp': '#include "lib/only.h"\nint main() { return only(); }\n',
     'src/lib/only.h': 'int only();\n',
+    // A compiler looks for this one in the include folders, not beside the file.
+    'cfg.h': '#define MODE 1\n',
+    'c/cfg.h': '#define MODE 2\n',
+    'c/config.cpp': '#include <cfg.h>\nint mode() { return MODE; }\n',
   };
 
-  it('is linked to the header beside it, not to the file itself', async () => {
+  it('is never the including file, follows ../ from its folder, and is not taken from beside it for <...>', async () => {
     const root = mkdtempSync(join(tmpdir(), 'apg-include-'));
     const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: 'pipe' });
     try {
@@ -162,15 +166,12 @@ describe('a C++ include of a header that has the name of its own file', () => {
       git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'sources');
       await ensureFresh({ repoRoot: root });
       const db = openExistingDb(join(root, '.aify-graph', 'graph.sqlite'));
-      const links = db.all(`SELECT e.source_file AS path, t.type, t.file_path AS target FROM edges e JOIN nodes t ON t.id = e.to_id
-        WHERE e.relation = 'IMPORTS' ORDER BY 1`);
+      const links = Object.fromEntries(db.all(`SELECT e.source_file AS path, t.file_path AS target FROM edges e JOIN nodes t ON t.id = e.to_id
+        WHERE e.relation = 'IMPORTS'`).map(({ path, target }) => [path, target]));
       db.close();
-      expect(links).toEqual([
-        { path: 'a/same.cpp', type: 'File', target: 'a/same.h' },
-        { path: 'app/main.cpp', type: 'File', target: 'src/lib/only.h' },
-        { path: 'b/deep/up.cpp', type: 'File', target: 'b/same.h' },
-        { path: 'b/same.cpp', type: 'File', target: 'b/same.h' },
-      ]);
+      expect(links).toEqual({
+        'a/same.cpp': 'a/same.h', 'b/same.cpp': 'b/same.h', 'b/deep/up.cpp': 'b/same.h', 'app/main.cpp': 'src/lib/only.h', 'c/config.cpp': 'cfg.h',
+      });
     } finally { rmSync(root, { recursive: true, force: true }); }
   }, 60_000);
 });

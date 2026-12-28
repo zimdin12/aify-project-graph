@@ -670,14 +670,22 @@ function phpClassDeclaredBy(match, ref, resolvers) {
   return declared.length === 1 ? declared[0] : null;
 }
 
+/** Both spellings, `"x.h"` and `<x.h>`: the extractor does not keep which one it was, and a compiler searches in another order for each. */
+const isInclude = (ref) => ref.relation === 'IMPORTS' && refLanguageFamily(ref) === 'c_cpp';
+
+/** The file that an include written with `./` or `../` names: the path starts at the folder of the including file. */
+function includedByRelativePath(ref, resolvers) {
+  const written = normalizeExternalTarget(ref.target);
+  return isInclude(ref) && /^\.\.?\//u.test(written) ? resolvers.findFile(posix.join(posix.dirname(ref.source_file), written)) : null;
+}
+
 /**
- * The file a C or C++ include names from the folder of the including file, where a compiler looks first. By name alone
- * `#include "gate.h"` in gate.cpp also fits gate.cpp itself, because the two files have the same module name.
+ * What of `matches` the reference can mean: its own language, and for an include never the including file. gate.cpp and
+ * gate.h have the same module name, so by name alone `#include "gate.h"` in gate.cpp also fits gate.cpp.
  */
-function includedFromItsOwnFolder(ref, resolvers) {
-  if (ref.relation !== 'IMPORTS' || refLanguageFamily(ref) !== 'c_cpp') return null;
-  const path = posix.join(posix.dirname(ref.source_file), normalizeExternalTarget(ref.target));
-  return resolvers.findFile(path);
+function possibleTargets(matches, ref) {
+  const ofLanguage = filterByLanguageFamily(matches, ref);
+  return isInclude(ref) ? ofLanguage.filter((node) => node.file_path !== ref.source_file) : ofLanguage;
 }
 
 function resolveTarget(ref, resolvers, importContext = null) {
@@ -696,8 +704,8 @@ function resolveTarget(ref, resolvers, importContext = null) {
     return null;
   }
 
-  const beside = includedFromItsOwnFolder(ref, resolvers);
-  if (beside) return { node: beside, provenance: 'EXTRACTED' };
+  const included = includedByRelativePath(ref, resolvers);
+  if (included) return { node: included, provenance: 'EXTRACTED' };
 
   const memberTarget = splitMemberTarget(ref.target);
   const targetCandidates = lookupCandidates(ref.target, {
@@ -706,7 +714,7 @@ function resolveTarget(ref, resolvers, importContext = null) {
 
   for (const candidate of targetCandidates) {
     const exactRaw = resolvers.findByExactQname(candidate);
-    const exactMatches = filterByLanguageFamily(exactRaw, ref);
+    const exactMatches = possibleTargets(exactRaw, ref);
     const exactMatch = preferProximate(exactMatches, ref.source_file);
     if (exactMatch) {
       return { node: phpClassDeclaredBy(exactMatch, ref, resolvers) ?? exactMatch, provenance: pickProvenance(exactMatches, 'EXTRACTED') };
@@ -716,7 +724,7 @@ function resolveTarget(ref, resolvers, importContext = null) {
   if (/[.\\/]/u.test(ref.target)) {
     for (const candidate of targetCandidates) {
       const suffixRaw = resolvers.findByQnameSuffix(candidate);
-      const suffixMatches = filterByLanguageFamily(suffixRaw, ref);
+      const suffixMatches = possibleTargets(suffixRaw, ref);
       const suffixMatch = preferProximate(suffixMatches, ref.source_file);
       if (suffixMatch) {
         return { node: phpClassDeclaredBy(suffixMatch, ref, resolvers) ?? suffixMatch, provenance: pickProvenance(suffixMatches, 'INFERRED') };
@@ -766,7 +774,7 @@ function resolveTarget(ref, resolvers, importContext = null) {
   }
 
   const labelRaw = resolvers.findByLabel(ref.target);
-  const labelMatches = cppTypePosition(filterByLanguageFamily(labelRaw, ref), ref);
+  const labelMatches = cppTypePosition(possibleTargets(labelRaw, ref), ref);
   if (COMMON_NAMES.has(ref.target)) {
     const sameFile = labelMatches.filter((m) => m.file_path === ref.source_file);
     if (sameFile.length === 1) return { node: sameFile[0], provenance: 'INFERRED' };
