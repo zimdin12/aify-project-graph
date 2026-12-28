@@ -8,7 +8,6 @@
 // answer is nothing" must be told apart from "could not ask", and the service refuses an ok answer that does not
 // say who computed it and how much they saw.
 
-import { parseImpactArgs, IMPACT_HOW } from './provider-impact.mjs';
 import { parseSubgraphArgs, SUBGRAPH_HOW } from './provider-subgraph.mjs';
 import { LOOKUP_CALLS, parseLookupArgs, LOOKUP_HOW } from './provider-lookups.mjs';
 import { parseUsesArgs, USES_HOW } from './provider-uses.mjs';
@@ -35,7 +34,6 @@ const CALLS = Object.freeze({
     { stamps: anchors.map((anchor, i) => stampEntry(anchor, outcomes[i], head)) })),
   resolve: ({ args, deps }) => byAnchor(args, deps, (anchors, outcomes) => (
     { results: anchors.map((anchor, i) => resolveEntry(anchor, outcomes[i])) })),
-  impact: ({ args, deps }) => byRead(parseImpactArgs(args), deps.readImpact, IMPACT_HOW),
   uses: ({ args, deps }) => byRead(parseUsesArgs(args), deps.readUses, USES_HOW),
   languages: ({ args, deps }) => byRead(parseLanguagesArgs(args), deps.readLanguages, LANGUAGES_HOW),
   subgraph: ({ args, deps }) => byRead(parseSubgraphArgs(args), deps.readSubgraph, SUBGRAPH_HOW),
@@ -78,7 +76,7 @@ function readerAnswer(read, how) {
  * @param head         repository HEAD; graph and live answers disclose their distinct observation basis
  * @returns An answer envelope, or a promise of one for a live reader. Existing synchronous calls stay synchronous.
  */
-export function answerRequest({ request, resolveItem, readImpact, readSubgraph, readUses, readLanguages, readLookup, readLive, head }) {
+export function answerRequest({ request, resolveItem, readSubgraph, readUses, readLanguages, readLookup, readLive, head }) {
   const call = request?.call;
   if (!Object.hasOwn(CALLS, call)) {
     return {
@@ -87,7 +85,7 @@ export function answerRequest({ request, resolveItem, readImpact, readSubgraph, 
       provenance: provenanceOf(HOW, head),
     };
   }
-  const answer = CALLS[call]({ args: request?.args, deps: { resolveItem, readImpact, readSubgraph, readUses, readLanguages, readLookup, readLive }, head });
+  const answer = CALLS[call]({ args: request?.args, deps: { resolveItem, readSubgraph, readUses, readLanguages, readLookup, readLive }, head });
   const finish = ({ how, ...result }) => {
     const versioned = result.value === undefined ? result : { ...result, value: { formatVersion: PROVIDER_FORMAT_VERSION, ...result.value } };
     return { ...versioned, provenance: provenanceOf(how, head) };

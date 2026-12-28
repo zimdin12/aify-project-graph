@@ -1,6 +1,5 @@
 // Regenerate every provider-call example through the real dispatcher/readers, including the live backend.
 // Usage: node scripts/provider-examples.mjs, from an indexed checkout. Never builds or refreshes that index.
-import { basename } from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { answerRequest, PROVIDER_CALLS } from './lib/provider-requests.mjs';
 import { providerReaders } from './lib/provider-readers.mjs';
@@ -22,11 +21,6 @@ const args = {
   find: { symbol: symbol.name, file: symbol.path, limit: 5 }, callers: { anchor: symbol, limit: 5 },
   uses: { file: symbol.path, limit: 5 }, languages: {},
   references: position, definitions: position,
-  impact: {
-    expectedHead: head, watchRevision: 'example',
-    changes: [{ changeId: 'resolver', operation: 'modified', anchor: { ...symbol, project: basename(repoRoot) } }],
-    watches: [{ watchId: 'resolver-file', anchor: { project: basename(repoRoot), kind: 'file', path: symbol.path, name: basename(symbol.path) } }],
-  },
 };
 const answers = {};
 try {
@@ -34,7 +28,6 @@ try {
     answers[call] = await answerRequest({ request: { call, args: args[call] }, ...readers, head });
     if (!answers[call].ok) throw new Error(`${call} example refused: ${answers[call].problem}`);
   }
-  if (!answers.impact.value.reached.length) throw new Error('impact example requires a fresh index with parse coverage');
   answers.refusal = await answerRequest({ request: { call: 'signals', args: {} }, ...readers, head });
 } finally {
   await shutdownAllSessions();
