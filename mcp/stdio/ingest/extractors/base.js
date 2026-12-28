@@ -7,7 +7,8 @@ export function createFrameworkPlugin(plugin) {
   return plugin;
 }
 
-export async function applyFrameworkPlugins({ repoRoot, result, plugins = [] }) {
+/** `waiting` holds the files that are left out until they are committed. A plugin lists the project's files itself, so it must leave them out there. */
+export async function applyFrameworkPlugins({ repoRoot, result, plugins = [], waiting = new Set() }) {
   let current = {
     nodes: [...(result?.nodes ?? [])],
     edges: [...(result?.edges ?? [])],
@@ -16,7 +17,7 @@ export async function applyFrameworkPlugins({ repoRoot, result, plugins = [] }) 
 
   for (const plugin of plugins) {
     if (await plugin.detect({ repoRoot, result: current })) {
-      const next = await plugin.enrich({ repoRoot, result: current });
+      const next = await plugin.enrich({ repoRoot, result: current, waiting });
       current = {
         nodes: [...(next?.nodes ?? current.nodes)],
         edges: [...(next?.edges ?? current.edges)],

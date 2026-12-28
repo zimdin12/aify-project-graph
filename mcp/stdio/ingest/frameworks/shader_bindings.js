@@ -139,13 +139,13 @@ export const shaderBindingsPlugin = createFrameworkPlugin({
     return shaders.length > 0;
   },
 
-  async enrich({ repoRoot, result }) {
+  async enrich({ repoRoot, result, waiting }) {
     const nodes = [...result.nodes];
     const edges = [...result.edges];
     const refs = [...result.refs];
 
     // ── Pass 1: GLSL bindings + includes ──────────────────────────────
-    const shaderFiles = await walkFiles(repoRoot, GLSL_WALK_EXTS);
+    const shaderFiles = await walkFiles(repoRoot, GLSL_WALK_EXTS, { waiting });
     const shaderBasenames = new Set();
     for (const abs of shaderFiles) {
       const content = await tryReadFile(abs);
@@ -208,7 +208,7 @@ export const shaderBindingsPlugin = createFrameworkPlugin({
     }
 
     // ── Pass 2: C++ -> shader loads + descriptor writes ───────────────
-    const cppFiles = await walkFiles(repoRoot, CPP_WALK_EXTS);
+    const cppFiles = await walkFiles(repoRoot, CPP_WALK_EXTS, { waiting });
     for (const abs of cppFiles) {
       const content = await tryReadFile(abs);
       if (!content) continue;

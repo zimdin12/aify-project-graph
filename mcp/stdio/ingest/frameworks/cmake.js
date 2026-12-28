@@ -33,7 +33,7 @@ const SOURCE_EXTS = new Set(languageExtensions('c', 'cpp'));
 export const isCmakeFile = (path) => basename(path) === 'CMakeLists.txt' || extname(path) === '.cmake';
 
 // Collect CMakeLists.txt + *.cmake files under the repo (skips ignored dirs).
-async function collectCmakeFiles(root, { maxFiles = 2000, maxBytes = 1_000_000 } = {}) {
+async function collectCmakeFiles(root, { maxFiles = 2000, maxBytes = 1_000_000, waiting = new Set() } = {}) {
   const out = [];
   const stack = [root];
   while (stack.length > 0 && out.length < maxFiles) {
@@ -48,6 +48,7 @@ async function collectCmakeFiles(root, { maxFiles = 2000, maxBytes = 1_000_000 }
       if (!entry.isFile()) continue;
       if (!isCmakeFile(entry.name)) continue;
       const abs = join(dir, entry.name);
+      if (waiting.has(relPath(root, abs))) continue;
       try { if ((await stat(abs)).size <= maxBytes) out.push(abs); } catch { /* skip */ }
     }
   }
@@ -124,11 +125,11 @@ export const cmakePlugin = createFrameworkPlugin({
     return (await collectCmakeFiles(repoRoot, { maxFiles: 1 })).length > 0;
   },
 
-  async enrich({ repoRoot, result }) {
+  async enrich({ repoRoot, result, waiting }) {
     const nodes = [...result.nodes];
     const edges = [...result.edges];
 
-    const files = await collectCmakeFiles(repoRoot);
+    const files = await collectCmakeFiles(repoRoot, { waiting });
     if (files.length === 0) return result;
 
     // Pass 1: collect every declared target + test (so edges in pass 2 can

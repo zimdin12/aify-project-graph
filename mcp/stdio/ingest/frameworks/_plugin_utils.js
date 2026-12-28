@@ -68,6 +68,7 @@ export async function walkFiles(root, exts, {
   ignored = null,
   maxFiles = 5000,
   maxBytesPerFile = 1_000_000,
+  waiting = new Set(),
 } = {}) {
   const effective = ignored ?? loadEffectiveIgnoredDirs(root);
   const out = [];
@@ -83,7 +84,7 @@ export async function walkFiles(root, exts, {
         continue;
       }
       if (!entry.isFile()) continue;
-      if (!exts.includes(extname(entry.name)) || pathContainsIgnoredDir(relPath(root, abs), effective)) continue;
+      if (!exts.includes(extname(entry.name)) || pathContainsIgnoredDir(relPath(root, abs), effective) || waiting.has(relPath(root, abs))) continue;
       try {
         const s = await stat(abs);
         if (s.size > maxBytesPerFile) continue;

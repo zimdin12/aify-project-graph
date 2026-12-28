@@ -99,10 +99,10 @@ export const nodeWebPlugin = createFrameworkPlugin({
     } catch { return false; }
   },
 
-  async enrich({ repoRoot, result }) {
+  async enrich({ repoRoot, result, waiting }) {
     const nodes = [...result.nodes];
     const refs = [...result.refs];
-    const files = await walkFiles(repoRoot, languageExtensions('javascript', 'typescript'));
+    const files = await walkFiles(repoRoot, languageExtensions('javascript', 'typescript'), { waiting });
 
     for (const abs of files) {
       const content = await tryReadFile(abs);

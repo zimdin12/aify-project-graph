@@ -382,11 +382,12 @@ export async function ensureFresh({
       // One answer from git for the whole run: the sweep and the import resolver must see the same files.
       const gitCandidates = without(getGitCandidateFiles(repoRoot), waitsForCommit);
       const special = await sweepFilesystem({ repoRoot, ignoredDirs: effectiveIgnoredDirs, gitCandidates });
-      const specialPlugins = withoutFiles(await applyFrameworkPlugins({
+      const specialPlugins = await applyFrameworkPlugins({
         repoRoot,
         result: { nodes: [], edges: [], refs: [] },
         plugins: FRAMEWORK_PLUGINS,
-      }), waitsForCommit);
+        waiting: waitsForCommit,
+      });
 
       // Batch all inserts in a transaction for performance
       const batchInsert = db.transaction(() => {
@@ -725,19 +726,6 @@ function shouldDeferUntrackedFreshness(db, filePath, entry) {
 
 /** Git's files without those that wait for a commit; null stays null where git does not answer. */
 const without = (files, waiting) => (files && waiting.size > 0 ? new Set([...files].filter((path) => !waiting.has(path))) : files);
-
-/**
- * What the plugins found, without the files that wait for a commit. Each plugin lists the project's files itself. One node
- * of such a file would count as the graph holding it, and the next refresh would read all of it.
- */
-function withoutFiles({ nodes, edges, refs }, waiting) {
-  const left = new Set(nodes.filter((node) => waiting.has(node.file_path)).map((node) => node.id));
-  return {
-    nodes: nodes.filter((node) => !left.has(node.id)),
-    edges: edges.filter((edge) => !left.has(edge.from_id) && !left.has(edge.to_id)),
-    refs: refs.filter((ref) => !waiting.has(ref.source_file)),
-  };
-}
 
 /** What decides which files a build reads, besides the files themselves. The manifest keeps it for the next refresh. */
 const whatThisBuildReads = (ignoredDirs) => ({ extractedExtensions: EXTRACTED_EXTENSIONS, ignoreRules: ignoreRulesHash(ignoredDirs, hasLanguageConfig) });

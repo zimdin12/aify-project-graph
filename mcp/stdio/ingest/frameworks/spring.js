@@ -115,10 +115,10 @@ export const springPlugin = createFrameworkPlugin({
     return false;
   },
 
-  async enrich({ repoRoot, result }) {
+  async enrich({ repoRoot, result, waiting }) {
     const nodes = [...result.nodes];
     const refs = [...result.refs];
-    const files = await walkFiles(repoRoot, languageExtensions('java', 'kotlin'));
+    const files = await walkFiles(repoRoot, languageExtensions('java', 'kotlin'), { waiting });
 
     for (const abs of files) {
       const content = await tryReadFile(abs);
