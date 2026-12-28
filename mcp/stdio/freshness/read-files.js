@@ -9,7 +9,8 @@ import { upsertNode } from '../storage/nodes.js';
 import { appendAll } from '../util/append-all.js';
 
 const EXTRACTION_CHUNK_SIZE = 500;
-const MAX_FILE_BYTES = 1_000_000;
+/** A larger file is not read into the graph: it is generated or a whole library, and would cost seconds. */
+export const MAX_FILE_BYTES = 1_000_000;
 
 /**
  * Reads `files` into an empty graph. A file whose text `store` knows is not parsed again.

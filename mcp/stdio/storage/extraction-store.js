@@ -23,13 +23,23 @@ export class ExtractionStore {
 
   #write;
 
-  /** `version` names the extractor and its parsers; what another version read is not used. */
+  /** `version` names the extractor and its parsers; what another version read is not used. The database must have the table. */
   constructor(db, version) {
-    db.exec(FILE_EXTRACTIONS_TABLE_SQL);
     this.#db = db;
     this.#version = version;
     this.#read = db.raw.prepare('SELECT extraction FROM file_extractions WHERE file_path = ? AND key = ?');
     this.#write = db.raw.prepare('INSERT OR REPLACE INTO file_extractions (file_path, key, extraction) VALUES (?, ?, ?)');
+  }
+
+  /** The store of a database that is only read, or null when its last build kept none. */
+  static existing(db, version) {
+    return db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'file_extractions'") ? new ExtractionStore(db, version) : null;
+  }
+
+  /** The store of a database that may not have one yet. */
+  static create(db, version) {
+    db.exec(FILE_EXTRACTIONS_TABLE_SQL);
+    return new ExtractionStore(db, version);
   }
 
   /** What was read from this text of this file, or null. */
