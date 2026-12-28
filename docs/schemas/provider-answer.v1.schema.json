@@ -470,7 +470,7 @@
       }
     },
     "callers": {
-      "description": "Who calls one declaration. callers holds only calls a language server tied to it, one entry per calling function with its first line; matched counts them. sameName holds calls the index ties to it by its name alone: nothing checked them, some are real and most calls to a common name are not, so a reader never presents them as callers. checkedBy says whether a language server answered and what stopped it; with languageServer false, an empty callers list means nobody looked.",
+      "description": "Who calls one declaration. callers holds only calls a language server tied to it, one entry per calling function with its first line; matched counts them. sameName holds calls tied to it by its name alone, from the index or, where the index reads no calls in the language, from the text of the commit (its note says which): nothing checked them, some are real and most calls to a common name are not, so a reader never presents them as callers. checkedBy says whether a language server answered and what stopped it; with languageServer false, an empty callers list means nobody looked.",
       "allOf": [{ "$ref": "#/$defs/snapshot" }],
       "type": "object", "required": ["target", "callers", "matched", "withheld", "truncated", "locationKind", "searchedRelations", "unsearchedRelations", "otherUses", "sameName", "checkedBy"],
       "properties": {

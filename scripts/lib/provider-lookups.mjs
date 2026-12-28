@@ -83,7 +83,7 @@ function firstPerCaller(edges) {
 }
 
 /** The anchor when `callers` takes it as a question. A call outside every function has only its file, and ends the walk. */
-const askable = (anchor) => (parseLookupArgs('callers', { anchor }).ok ? anchor : null);
+export const askable = (anchor) => (parseLookupArgs('callers', { anchor }).ok ? anchor : null);
 
 function findIndexedCallers(db, request) {
   // The window count establishes ambiguity even when the requested candidate page has only one row.

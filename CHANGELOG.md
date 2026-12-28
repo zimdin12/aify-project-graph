@@ -19,6 +19,11 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ### Changed
 
+- **A callers question about a Godot function lists the calls the text shows.** The index reads no calls in Godot files, and
+  the answer said that no line calls the name. On one game that was wrong for 18 of 20 functions. Now each line is given
+  with the function it stands in, scenes that connect a signal included, and the answer says that nothing checked them. For
+  a shell function it says that a 0 means nothing.
+
 - **`callers` names only calls a language server confirmed.** The index ties a call on an object it cannot type to any
   project function of the same name, and served that as a caller at confidence 0.9: a function called `split` had 360
   callers in 301 files, and has one. Calls that only share the name are now in `sameName`, marked as not checked, and

@@ -344,10 +344,10 @@
             "reads": {
               "uses": true,
               "find": true,
-              "callers": "none"
+              "callers": "by_name"
             },
             "server": "none",
-            "line": "GDScript: partly read. Works: using files, declarations. Missing: callers; search the text for those. Better support for GDScript could be added."
+            "line": "GDScript: partly read. Works: using files, declarations, callers. Callers are found by name only, not checked. Better support for GDScript could be added."
           }
         ],
         "notCode": {

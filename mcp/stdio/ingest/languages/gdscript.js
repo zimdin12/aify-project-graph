@@ -11,12 +11,20 @@ import GDScript from 'tree-sitter-gdscript';
 /** The script itself, or the body of an inner class: what a member is declared in. Inside a function it is local. */
 const isMember = (node) => ['source', 'class_body'].includes(node.parent?.type);
 
+// A call as a line of text shows it, for the list of possible callers. In a scene, a signal's connection calls its method.
+function isCall(line, name, path) {
+  if (path.endsWith('.tscn')) return line.includes(` method="${name}"`);
+  const code = line.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/gu, '""').replace(/#.*$/u, '').replace(/\b(?:func|signal)\s+\w+\s*\(/u, '');
+  return new RegExp(`(?<![\\w$])${name}\\s*\\(`, 'u').test(code);
+}
+
 export default {
   language: 'gdscript',
   parser: GDScript,
   extensions: treeSitterExtensions('gdscript'),
   // Calls are not read, so a whole-file watch must look at the text (scripts/lib/anchor-resolver.mjs).
   watchedAsText: true,
+  callsInText: { globs: ['*.gd', '*.tscn'], isCall },
   testDetector: ({ label, resolvedType }) => ['Function', 'Method'].includes(resolvedType) && label.startsWith('test_'),
   confidence: { node: 0.9 },
   symbols: [
