@@ -3,12 +3,10 @@
 //   "before changing a file you did not write"       — dashboard_context
 // No apg instruction may claim either, so an agent is never told two different first moves.
 //
-// Read the documents and the actual MCP initialization instructions and tools/list descriptions.
 // The matchers catch wordings APG has used, not arbitrary paraphrases of them.
 import { describe, expect, it } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { DOCUMENTS, ROOT, repoPath } from '../../helpers/instruction-surfaces.js';
+import { DOCUMENTS, repoPath } from '../../helpers/instruction-surfaces.js';
 
 const START_OF_WORK = /\bat the start of (any|every|a|each) (session|task)|\bfirst (action|call) (in|of) any session|\bbefore calling any other tool|\bat session start|\borient first\b/iu;
 const PRE_CHANGE = /\b(did not|didn['’]t) write\b|\bbefore planning a (?:non-trivial )?change\b/iu;
@@ -22,25 +20,6 @@ function claimsIn(text) {
       ...(change ? [`${i + 1}: pre-change: ${change}`] : []),
     ];
   });
-}
-
-function readMcpRouting(profile) {
-  const input = [
-    { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} },
-    { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
-  ].map((request) => JSON.stringify(request)).join('\n') + '\n';
-  const { status, stdout, stderr, error } = spawnSync(process.execPath,
-    ['mcp/stdio/server.js', `--toolset=${profile}`], {
-      cwd: ROOT, encoding: 'utf8', input, timeout: 10_000,
-      env: { ...process.env, APG_MCP_TOOLS: '' },
-    });
-  if (error) throw error;
-  expect(status, stderr).toBe(0);
-  const responses = stdout.trim().split('\n').map((line) => JSON.parse(line));
-  return {
-    instructions: responses.find(({ id }) => id === 1)?.result?.instructions,
-    tools: responses.find(({ id }) => id === 2)?.result?.tools,
-  };
 }
 
 describe('apg claims neither dashboard entry point (aify-dashboard#16 criterion 1)', () => {
@@ -58,21 +37,5 @@ describe('apg claims neither dashboard entry point (aify-dashboard#16 criterion 
   it('no document makes either claim', () => {
     const found = DOCUMENTS.flatMap((f) => claimsIn(readFileSync(f, 'utf8')).map((c) => `${repoPath(f)}:${c}`));
     expect(found, found.join('\n')).toEqual([]);
-  });
-
-  it.each(['default', 'lean', 'full', 'code-intel'])('MCP %s makes neither claim', (profile) => {
-    const { instructions, tools } = readMcpRouting(profile);
-    expect(instructions).toContain('aify-project-graph');
-    expect(tools?.length, 'tools/list must expose descriptions').toBeGreaterThan(0);
-    if (profile !== 'code-intel') {
-      expect(tools.map(({ name }) => name)).toEqual(expect.arrayContaining(['graph_health', 'graph_consequences']));
-    }
-    const descriptions = tools.map(({ name, description }) => {
-      expect(description?.trim(), `${name} must have a description`).toBeTruthy();
-      return [name, description];
-    });
-    const surfaces = [['initialize.instructions', instructions], ...descriptions];
-    const found = surfaces.flatMap(([name, text]) => claimsIn(text).map((claim) => `${name}:${claim}`));
-    expect(found, `${profile} (${tools.length} listed tools)\n${found.join('\n')}`).toEqual([]);
   });
 });

@@ -123,7 +123,7 @@ function main() {
 
 // ⛔ SELF-EXECUTE ONLY WHEN RUN AS A SCRIPT, NEVER ON IMPORT — AND NOT VIA AN ENV VAR.
 //
-// `linkage-scope-runner.mjs` guards this with `if (!process.env.APG_LINKAGE_RUNNER_NO_MAIN)`, and on
+// A script that is gone by now guarded this with `if (!process.env.APG_LINKAGE_RUNNER_NO_MAIN)`, and on
 // 2026-09-03 three test files I wrote imported it WITHOUT setting that var: every suite run then
 // executed the whole harness three times and wrote junk into the tracked tree. An env-var guard only
 // works if every future caller remembers it — which is the same "rule with no instrument" failure

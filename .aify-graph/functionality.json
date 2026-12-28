@@ -4,25 +4,19 @@
     {
       "id": "indexing-and-freshness",
       "label": "Indexing and graph freshness",
-      "description": "graph_index runs ensureFresh (incremental unless force), then regenerates briefs, writes unresolved categorization and reports functionality.json anchor validation. ensureFresh resolves a relative repoRoot and forces a full rebuild when the indexed commit cannot be diffed. graphCurrency returns current, stale or unknown; the server warns on read verbs when stale, or unknown with a manifest present, and fresh:true or APG_AUTO_REINDEX reindexes first only when stale.",
+      "description": "graph_index runs ensureFresh (incremental unless force), then regenerates briefs, writes unresolved categorization and reports functionality.json anchor validation. ensureFresh resolves a relative repoRoot and forces a full rebuild when the indexed commit cannot be diffed.",
       "anchors": {
         "symbols": [
           "graphIndex",
-          "ensureFresh",
-          "graphCurrency",
-          "autoReindexEnabled"
+          "ensureFresh"
         ],
         "files": [
           "mcp/stdio/query/verbs/index.js",
-          "mcp/stdio/freshness/orchestrator.js",
-          "mcp/stdio/freshness/graph-currency.js",
-          "mcp/stdio/freshness/auto-reindex.js"
+          "mcp/stdio/freshness/orchestrator.js"
         ]
       },
       "tests": [
-        "tests/unit/freshness/orchestrator.test.js",
-        "tests/unit/freshness/graph-currency.test.js",
-        "tests/unit/freshness/auto-reindex.test.js"
+        "tests/unit/freshness/orchestrator.test.js"
       ],
       "source": "llm",
       "confirmed": {
@@ -30,15 +24,11 @@
         "by": "graph-lead (claims checked by an independent reviewer at 8da4353e; two updated at 43ba2975)",
         "symbols": {
           "mcp/stdio/query/verbs/index.js#graphIndex": "4f8c367dbeea4f94",
-          "mcp/stdio/freshness/orchestrator.js#ensureFresh": "42e088d4ff6a61de",
-          "mcp/stdio/freshness/graph-currency.js#graphCurrency": "bf5a92cdc41aac3a",
-          "mcp/stdio/freshness/auto-reindex.js#autoReindexEnabled": "b9a635ca1c53d778"
+          "mcp/stdio/freshness/orchestrator.js#ensureFresh": "42e088d4ff6a61de"
         },
         "files": {
           "mcp/stdio/query/verbs/index.js": "a4d22d6c4e62f92f",
-          "mcp/stdio/freshness/orchestrator.js": "95bca9ce240eaac4",
-          "mcp/stdio/freshness/graph-currency.js": "7f8a9899be31b6e6",
-          "mcp/stdio/freshness/auto-reindex.js": "589953ca58834364"
+          "mcp/stdio/freshness/orchestrator.js": "95bca9ce240eaac4"
         }
       }
     },
@@ -243,8 +233,7 @@
         "tests/unit/query/health.test.js",
         "tests/unit/query/health-next-actions.test.js",
         "tests/unit/query/health-storage.test.js",
-        "tests/unit/query/server-build-identity.test.js",
-        "tests/integration/stale-process-reaches-every-verb.test.js"
+        "tests/unit/query/server-build-identity.test.js"
       ],
       "depends_on": [
         "indexing-and-freshness"
@@ -492,8 +481,7 @@
       },
       "tests": [
         "tests/unit/dashboard/repo-root-wiring.test.js",
-        "tests/unit/dashboard/cross-layer-edges.test.js",
-        "tests/unit/dashboard/process-exits-after-dashboard.test.js"
+        "tests/unit/dashboard/cross-layer-edges.test.js"
       ],
       "depends_on": [
         "indexing-and-freshness"

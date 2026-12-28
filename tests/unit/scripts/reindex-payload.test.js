@@ -121,12 +121,6 @@ describe('the hook payload refreshes everything a reader depends on', () => {
       expect(existsSync(join(REPO, dead)), `${dead} deleted`).toBe(false);
     }
   });
-
-  it('the unrelated SessionStart hook survives', () => {
-    // Same directory, completely different mechanism. Deleting it would remove
-    // the managed-session discoverability nudge.
-    expect(existsSync(join(REPO, 'scripts/hooks/session-start-hint.mjs'))).toBe(true);
-  });
 });
 
 describe('the hook log survives an early failure', () => {

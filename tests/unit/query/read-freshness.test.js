@@ -147,6 +147,5 @@ describe('read verbs use existing snapshots only', () => {
     expect(result).toMatch(/graph snapshot is stale/);
     expect(result).toMatch(/1 commit behind HEAD/);
     expect(result).toMatch(/graph_index\(\)/);
-    expect(result).toMatch(/APG_AUTO_REINDEX/);
   });
 });

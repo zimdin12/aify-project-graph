@@ -4,9 +4,8 @@
 // Drives code_intel_references / code_intel_definitions / code_intel_hover /
 // code_intel_diagnostics against a real Project S (or any cpp repo with
 // clangd + compile_commands.json) using locked ground truth from the task
-// spec at bench/cpp-microbench.tasks.json. NOT an agent-productivity test
-// — measures the TOOL surface, not what an LLM does with it. That's what
-// bench-ab.mjs (Plan #17 D) covers separately.
+// spec at bench/cpp-microbench.tasks.json. NOT an agent-productivity test:
+// it measures the TOOL surface, not what an LLM does with it.
 //
 // Per senior-dev's revised Plan #14 Step C: 6 tasks, scripted runner labeled
 // "tool capability microbench". Ground truth co-locked with dev against

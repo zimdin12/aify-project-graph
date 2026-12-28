@@ -97,48 +97,6 @@ describe('negotiated contract, driven through the real references verb', () => {
   });
 });
 
-// ⛔ A SCHEMA THAT DECLARES A FIELD THE VERB IGNORES IS WORSE THAN NOT DECLARING IT — the client
-// believes it opted in, and receives contract 1 while thinking it holds contract 2. That is the
-// fail-open direction, dressed as a feature.
-//
-// ⚠ This exists because the negotiation was UNREACHABLE when I first wired it: fully implemented
-// in both verbs, fully tested, and declared in no tool schema at all — so no MCP client could send
-// the field. Building the mechanism and never exposing it is the same zero-consumer defect this
-// whole step is fixing, one layer further out. Mechanical, not attentional: it enumerates the
-// schema rather than trusting anyone to remember.
-describe('⛔ the tool SURFACE and the verb agree — declared means honoured', () => {
-  it('every tool that declares acceptEvidenceContractVersion actually refuses a bad value', async () => {
-    const { TOOLS } = await import('../../../mcp/stdio/tools/schema.js');
-    const declaring = TOOLS.filter((t) => t?.schema?.properties?.acceptEvidenceContractVersion);
-
-    expect(declaring.length, 'positive control: the enumeration must find the tools that DO declare it')
-      .toBeGreaterThan(0);
-
-    const root = tmpRepo();
-    for (const tool of declaring) {
-      const args = tool.name === 'code_intel_hierarchy'
-        ? { repoRoot: root, language: 'cpp', kind: 'callers', file: 'src/clean.cpp', line: 1, col: 6 }
-        : { repoRoot: root, language: 'cpp', file: 'src/clean.cpp', line: 1, col: 6 };
-      const r = await tool.handler({ ...args, spawn: spawnCfg, acceptEvidenceContractVersion: 99 });
-      expect(r.status, `${tool.name} declares the field but did not refuse 99`).toBe('error');
-      expect(r.errors[0].code, tool.name).toBe('unsupported_evidence_contract_version');
-    }
-  });
-
-  it('⛔ and the enum it advertises matches what the verb will actually accept', async () => {
-    const { TOOLS } = await import('../../../mcp/stdio/tools/schema.js');
-    const { SUPPORTED_EVIDENCE_CONTRACT_VERSIONS } = await import('../../../mcp/stdio/query/evidence-contract-negotiation.js');
-    const declaring = TOOLS.filter((t) => t?.schema?.properties?.acceptEvidenceContractVersion);
-    expect(declaring.length).toBeGreaterThan(0);
-    for (const tool of declaring) {
-      // An enum wider than the implementation invites a refusal the schema said was fine; an enum
-      // narrower than it hides a working option. Either way the surface lies about the verb.
-      expect(tool.schema.properties.acceptEvidenceContractVersion.enum, tool.name)
-        .toEqual([...SUPPORTED_EVIDENCE_CONTRACT_VERSIONS]);
-    }
-  });
-});
-
 describe('⭐ CONTROL 5 — both verbs negotiate through the SAME owner and cannot drift', () => {
   it('the hierarchy verb refuses the identical set the references verb refuses', async () => {
     // Two verbs with two copies of "which contracts do I accept" is precisely how the two

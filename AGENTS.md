@@ -15,7 +15,8 @@ SQLite database and answers questions about them. What it does is in [README.md]
 | `mcp/stdio/ingest/`, `freshness/`, `storage/` | reading a repository, keeping the graph current, the database |
 | `mcp/stdio/code-intel/` | the language servers and what they confirm |
 | `mcp/stdio/language-registry.js` | the one table of file extensions and what reads them |
-| `mcp/stdio/server.js`, `tools/`, `query/verbs/` | the retired MCP server. The worker still uses some of the verbs; the server is deleted once no computer starts it |
+| `mcp/stdio/server.js` | what old settings still start: it says that the agent tools are gone, and fails |
+| `mcp/stdio/query/verbs/` | the questions of the old agent tools. The worker and the viewer use some; the rest is being removed |
 
 ## Changes
 

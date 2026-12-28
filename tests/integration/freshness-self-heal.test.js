@@ -5,7 +5,6 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ensureFresh } from '../../mcp/stdio/freshness/orchestrator.js';
 import { openExistingDb } from '../../mcp/stdio/storage/db.js';
-import { autoReindexEnabled } from '../../mcp/stdio/freshness/auto-reindex.js';
 
 function git(cwd, ...args) { execFileSync('git', ['-C', cwd, ...args], { stdio: 'ignore' }); }
 function hasSymbol(repo, label) {
@@ -15,11 +14,9 @@ function hasSymbol(repo, label) {
   } finally { db.close(); }
 }
 
-// Proves the engine underpinning the central-gate self-heal: once HEAD advances
-// with a new symbol, an ensureFresh (which the gate triggers when
-// APG_AUTO_REINDEX is set) picks the symbol up — so a behind-HEAD graph stops
-// returning false-empty results. (server.js wires this before the read handler.)
-describe('freshness self-heal engine', () => {
+// Once HEAD has moved to a commit with a new symbol, the next ensureFresh finds it, so a graph that was behind stops
+// answering with nothing.
+describe('a refresh after HEAD moved', () => {
   let repo;
   beforeEach(() => {
     repo = mkdtempSync(join(tmpdir(), 'apg-fresh-'));
@@ -36,14 +33,7 @@ describe('freshness self-heal engine', () => {
 
     writeFileSync(join(repo, 'b.js'), 'export function brandNewSym(){return 2;}\n');
     git(repo, 'add', '.'); git(repo, 'commit', '-m', 'second');
-    // graph is now stale (indexed at first commit, HEAD at second) — the
-    // self-heal path runs ensureFresh, which must surface the new symbol.
     await ensureFresh({ repoRoot: repo });
     expect(hasSymbol(repo, 'brandNewSym')).toBe(true);
-  });
-
-  it('the gate predicate decides whether the self-heal runs', () => {
-    expect(autoReindexEnabled('1')).toBe(true);   // gate engages
-    expect(autoReindexEnabled(undefined)).toBe(false); // warn-only default
   });
 });

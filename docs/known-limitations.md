@@ -98,18 +98,10 @@ stale index doesn't lie — every read verb prefixes a `graph snapshot is
 stale (N commits behind HEAD) — run graph_index()…` warning, and a stale
 `not found` is flagged as non-authoritative — but load-bearing questions
 (caller enumeration before a signature change, blast radius before an
-edit) want a fresh index. Three tiers, cheapest first:
+edit) want a fresh index. Two ways, cheapest first:
 
-1. **Auto-refresh on read (`APG_AUTO_REINDEX=1`).** Set this env var and
-   the MCP self-heals a behind-HEAD graph with an *incremental* refresh
-   before each read verb. Incremental is fast — a few seconds even for
-   a couple hundred changed files. Cost: that latency is paid on the
-   first read after commits land, and a full rebuild (schema/extractor
-   bump) still drops `[lsp✓]` edges (see below). Best default for
-   managed workers who can't call `graph_index` themselves.
-2. **Proactive git hooks (the supported installer).** For teams that would
-   rather pay refresh cost when HEAD moves than at read time, install the
-   backgrounded reindex hooks:
+1. **Git hooks (the supported installer).** Install the backgrounded
+   reindex hooks:
 
    ```sh
    node /abs/path/to/aify-project-graph/scripts/install-graph-hook.mjs /abs/path/to/target-repo
@@ -125,7 +117,7 @@ edit) want a fresh index. Three tiers, cheapest first:
    duplicating it. Hooks are per-clone: `git clone` does not carry them.
    Check `graph_health` → `refreshMechanism.state` to see whether the
    mechanism is actually running.
-3. **Manual.** `graph_index()` on demand — fine for low-velocity repos
+2. **Manual.** `graph_index()` on demand — fine for low-velocity repos
    or when you want explicit control.
 
 After any FULL rebuild (force, or a schema/extractor bump — not
@@ -166,45 +158,8 @@ directory — a second clone, or a `git worktree`. In that case each directory
 gets its own `.aify-graph/` and each needs its own `graph_index`.
 
 **Practical rule.** One team, one checkout → one index, built once, shared by
-everyone. If you are unsure which case you are in, compare the `repoRoot` each
-agent's MCP server was launched from; identical path ⇒ shared index.
-
-## Multi-repo live verbs require per-repo MCP registration
-
-The MCP server binds to ONE `repoRoot` — the directory where the
-runtime was launched. Live verbs (`graph_impact`, `graph_path`,
-`graph_consequences`, …) query that graph only. Calling them while
-working in a different repo returns `NO MATCH`.
-
-**Why.** Server process has a single graph.sqlite open at a time. A
-multi-repo design would need either a repo-switcher parameter or a
-multi-project graph index.
-
-**Impact.** Teams with multiple repos can't keep one MCP session for
-all of them.
-
-**Workaround.** Two paths that both work:
-1. **Static briefs.** Agents that read `.aify-graph/brief.*.md`
-   directly work for any repo that has a graph. The measured −36%
-   tool-call orient-time win comes from the briefs, not live verbs,
-   so this path covers most real use.
-2. **Per-repo launch.** Launch the runtime FROM each target repo;
-   the same MCP registration applies but verbs operate on the local
-   cwd.
-
-## Non-interactive `codex exec` cancels live MCP calls
-
-Interactive Codex sessions reach live MCP verbs normally. Non-interactive
-`codex exec` reproducibly cancels live MCP calls mid-flight.
-
-**Why.** Codex-side behavior, not server-side — the stdio pipe gets
-closed before the verb response lands.
-
-**Impact.** `codex exec` scripts can't rely on live graph verbs.
-
-**Workaround.** Pre-generate static briefs (`graph-brief.mjs`) and
-reference them from the exec prompt. Brief-first workflow is the
-documented safe path for Codex exec.
+everyone. If you are unsure which case you are in, compare the
+folder each agent works in; identical path ⇒ shared index.
 
 ## Compound `graph_find` queries are tokenized (post 2026-04-22)
 
@@ -249,7 +204,7 @@ controls in the same pass:
     INCLUDE=false  VCINSTALLDIR=false  LIB=false
 
 **Impact.** `clang-cl` locates the MSVC standard library through the `INCLUDE` environment
-variable. A clangd spawned by the MCP server inherits whatever the server was launched with — on
+variable. A clangd inherits whatever the process that starts it was launched with — on
 a normal shell, none of it. Any translation unit that includes a standard header then fails to
 compile, clangd builds no AST for it, and `code_intel_references` / `code_intel_hierarchy` return
 an **empty set with `status: ok`**. Nearly every real C++ file includes a standard header, so the
@@ -268,7 +223,7 @@ environment the *query-time* clangd needs.
 empty set is not evidence of absence. If you see that with standard headers named, this is the
 cause.
 
-**Fix.** Launch the MCP server from a Developer Command Prompt / `vcvars64` shell so `INCLUDE` is
+**Fix.** Launch the process that starts clangd from a Developer Command Prompt / `vcvars64` shell so `INCLUDE` is
 inherited by the clangd child.
 
 **Not established.** Whether this is the cause of any particular repo's empty caller sets. The

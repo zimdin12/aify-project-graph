@@ -24,11 +24,6 @@ describe('refresh hooks are documented as setup', () => {
     expect(text).toMatch(/not (carried|copied) by .?git clone|per-clone|per-machine/i);
   });
 
-  it('server-instructions names the refresh mechanism in its FRESHNESS section', () => {
-    const text = readFileSync(join(REPO, 'mcp', 'stdio', 'server-instructions.js'), 'utf8');
-    expect(text).toMatch(/refreshMechanism/);
-  });
-
   it('no doc claims a hook count that disagrees with AIFY_HOOKS', () => {
     for (const doc of DOCS) {
       const text = readFileSync(join(REPO, doc), 'utf8');

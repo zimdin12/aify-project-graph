@@ -20,7 +20,7 @@ function licensingSentences(text) {
 describe('no instruction surface licenses an absence claim', () => {
   it('★★★ the derived population is the real one (control)', () => {
     const names = SURFACES.map((f) => relative(ROOT, f).replaceAll('\\', '/'));
-    expect(names).toEqual(expect.arrayContaining(['README.md', 'AGENTS.md', 'install.md', 'mcp/stdio/server-instructions.js']));
+    expect(names).toEqual(expect.arrayContaining(['README.md', 'AGENTS.md', 'install.md']));
   });
 
   it('★★★ the detector finds the retired sentence and passes its withdrawn form (control)', () => {
