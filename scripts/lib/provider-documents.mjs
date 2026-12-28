@@ -3,14 +3,14 @@
 //   args    { words }   1..12 literal texts, each matched without regard to case and also inside a longer word, but a
 //                       number only as a whole: 30 is not in 300
 //   answer  { commit, branch, searched, leftOut: [{ path, documents }], matched, truncated,
-//             files: [{ path, heading, counts, together, line, text }] }
+//             files: [{ path, heading, counts, inPath, together, line, text }] }
 //
-// The dashboard ranks; this lists every document that holds them all, in order of path. The words are searched here and
+// The dashboard ranks; this lists every document that holds them all, each in its text or its path, in order of path. The words are searched here and
 // never handed to git, so none can be an option or a path. Nothing reads the index or the working tree.
 import { extractHeadings } from '../../mcp/stdio/ingest/sweep.js';
 import { openCommit } from '../../mcp/stdio/query/commit-text.js';
 
-export const DOCUMENTS_HOW = 'apg text search of the documents in the commit, no index; without regard to case, also inside longer words but not a number inside a longer one, no rank';
+export const DOCUMENTS_HOW = 'apg text search of the documents in the commit, no index; in their text or path, without regard to case, also inside longer words but not a number inside a longer one, no rank';
 export const DOCUMENTS_LIMITS = Object.freeze({ words: 12, wordLength: 200, text: 200, bytes: 800_000 });
 const BEFORE_MATCH = 60;
 /** What an excerpt can show of a match, beside an ellipsis at either end. */
@@ -53,7 +53,7 @@ export function readDocuments({ repoRoot, request: { words }, head }) {
 /** `[{ path, documents }]`, in the order they first come: how often each path is in the list. */
 const countEach = (paths) => [...new Set(paths)].map((path) => ({ path, documents: paths.filter((other) => other === path).length }));
 
-/** `(path, text)` to the document's entry, or null where a word is missing. */
+/** `(path, text)` to the document's entry, or null where a word stands neither in the text nor in the path. */
 function searchFor(words) {
   const literals = words.map((word) => (/^\d+$/u.test(word) ? `(?<!\\d)${word}(?!\\d)` : word.replace(/[\\^$.*+?()[\]{}|]/gu, '\\$&')));
   const each = literals.map((literal) => new RegExp(literal, 'giu'));
@@ -63,18 +63,25 @@ function searchFor(words) {
   // the search would then try every way to share them out, for minutes.
   const spoken = literals.filter((_, i) => /[\p{L}\p{N}]/u.test(words[i]));
   const inOrder = new RegExp((spoken.length > 0 ? spoken : literals.slice(0, 1)).join(gap), 'iu');
-  return (path, source) => {
-    const text = source.replace(/^\uFEFF/u, '');
-    const counts = [];
-    for (const word of each) {
-      const count = text.match(word)?.length ?? 0;
-      if (count === 0) return null;
-      counts.push(count);
-    }
+  /** Where to look in the text, null where none of the words stands in it. */
+  const place = (text, counts) => {
+    if (counts.every((count) => count === 0)) return { together: false, line: null, text: null };
     const together = inOrder.exec(text);
     const { at, size } = together ? { at: together.index, size: together[0].length } : closest(each, text);
+    return { together: together !== null, line: text.slice(0, at).split('\n').length, text: excerpt(text, at, size) };
+  };
+  return (path, source) => {
+    const text = source.replace(/^\uFEFF/u, '');
+    const [counts, inPath] = [[], []];
+    for (const word of each) {
+      const count = text.match(word)?.length ?? 0;
+      const named = path.match(word) !== null;
+      if (count === 0 && !named) return null;
+      counts.push(count);
+      inPath.push(named);
+    }
     const heading = /\.md$/iu.test(path) ? extractHeadings(text).headings[0] : undefined;
-    return { path, heading: heading === undefined ? null : cut(heading, DOCUMENTS_LIMITS.text), counts, together: together !== null, line: text.slice(0, at).split('\n').length, text: excerpt(text, at, size) };
+    return { path, heading: heading === undefined ? null : cut(heading, DOCUMENTS_LIMITS.text), counts, inPath, ...place(text, counts) };
   };
 }
 

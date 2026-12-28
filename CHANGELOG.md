@@ -47,7 +47,7 @@ Dates are ISO 8601 (YYYY-MM-DD).
   it knows no others. Between questions the provider keeps open only the files the last one named, so an edit is never answered
   from an old copy.
 - **The provider answers `documents`: which Markdown files at the top level and files in docs/ of the commit hold some words.**
-  It needs no index, does not rank, shows the place where the words stand closest together, and says how many documents it read
+  A word may also stand in the path. It needs no index, does not rank, shows the place where the words stand closest together, and says how many documents it read
   and what it left out.
 - **The provider no longer answers `impact`.** Nothing asked it. A question with it is refused by name, like any unknown call.
 - **A refresh costs about a third of what it did, and a commit that cannot change the graph is skipped.** On a repository

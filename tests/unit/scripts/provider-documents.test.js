@@ -19,6 +19,8 @@ const FILES = {
   'CHANGELOG.md': 'camera: what changed\n',
   '.hidden.md': 'camera\n',
   'docs/CHANGELOG.md': 'the sextant\n',
+  'docs/run-7.md': 'nothing\n',
+  'docs/run-77.md': 'nothing\n',
   'docs/numbers.md': 'At 300 and 230 there is no match.\n\nThe v30 build runs 30fps, 1.30 and 30.\n',
   'src/README.md': 'camera: not at the top level\n',
   'docs/design/camera.md': '---\ntitle: x\n---\n```\n# not a heading\n```\n## How the *camera* moves\n\nzoom, then the camera\nzoom again\n',
@@ -68,7 +70,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
 describe('which documents hold the words', () => {
   it('lists every current document in order of path, and says what was searched and what was left out', () => {
     expect(find('camera')).toMatchObject({
-      commit: head, branch: 'trunk', searched: 13, matched: 3, truncated: false,
+      commit: head, branch: 'trunk', searched: 15, matched: 3, truncated: false,
       leftOut: [{ path: 'CHANGELOG.md', documents: 1 }, { path: 'docs/archive', documents: 1 }, { path: 'docs/evidence', documents: 2 }],
     });
     expect(paths('camera')).toEqual(['README.md', 'docs/decisions.tsv', 'docs/design/camera.md']);
@@ -85,13 +87,23 @@ describe('which documents hold the words', () => {
     expect(find('build', '30').files[0], 'the same rule where the words stand together').toMatchObject({ counts: [1, 4], together: false });
     expect(paths('v3')).toEqual(['docs/numbers.md']);
     expect(paths('23'), 'only inside 230').toEqual([]);
+    expect(paths('7'), 'the same rule in a path').toEqual(['docs/run-7.md']);
   });
 
   it('wants every word, in any order, without regard to case and inside longer words', () => {
     expect(paths('ZOOM', 'camera')).toEqual(['README.md', 'docs/decisions.tsv', 'docs/design/camera.md']);
     expect(paths('zoom', 'gyroscope')).toEqual([]);
     expect(paths('kaamer', 'ÕHK', '🚀')).toEqual(['docs/letters.md']);
-    expect(find('nowhere-at-all')).toMatchObject({ searched: 13, matched: 0, truncated: false, files: [] });
+    expect(find('nowhere-at-all')).toMatchObject({ searched: 15, matched: 0, truncated: false, files: [] });
+  });
+
+  it('finds a document by its path, alone or together with its text, and says which word stood where', () => {
+    const entry = (...words) => find(...words).files.map(({ path, counts, inPath, together, line, text }) => ({ path, counts, inPath, together, line, text }));
+    expect(entry('picture'), 'no document by its name').toEqual([]);
+    expect(entry('decisions.tsv')).toEqual([{ path: 'docs/decisions.tsv', counts: [0], inPath: [true], together: false, line: null, text: null }]);
+    expect(entry('DESIGN', 'zoom')).toMatchObject([{ path: 'docs/design/camera.md', counts: [0, 2], inPath: [true, false], together: false, line: 9, text: expect.stringContaining('zoom, then the camera') }]);
+    expect(entry('camera', 'moves')).toMatchObject([{ path: 'docs/design/camera.md', counts: [2, 1], inPath: [true, false], together: true, line: 7 }]);
+    expect(entry('zoom', 'gyroscope', 'docs/')).toEqual([]);
   });
 
   it('counts each word, in the order asked', () => {
