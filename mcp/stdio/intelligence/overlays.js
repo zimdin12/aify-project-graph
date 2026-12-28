@@ -103,14 +103,3 @@ export function summarizeArchitectureLayers(architecture) {
     lowConfidenceCount: lowConfCounts.get(layer.id) || 0
   }));
 }
-
-/**
- * Look up a single file's semantic enrichment.
- * @param {object} semanticFiles - validated semantic.files.json
- * @param {string} filePath - repo-relative forward-slash path
- * @returns {object | null}
- */
-export function semanticForFile(semanticFiles, filePath) {
-  if (!semanticFiles?.files) return null;
-  return semanticFiles.files.find(f => f.path === filePath) || null;
-}

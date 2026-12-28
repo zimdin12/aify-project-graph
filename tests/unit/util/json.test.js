@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   readJsonCapped,
-  readJsonCappedSafe,
   JsonTooLargeError,
   DEFAULT_JSON_MAX_BYTES,
 } from '../../../mcp/stdio/util/json.js';
@@ -60,37 +59,5 @@ describe('readJsonCapped', () => {
 
   it('default cap is 64 MiB', () => {
     expect(DEFAULT_JSON_MAX_BYTES).toBe(64 * 1024 * 1024);
-  });
-});
-
-describe('readJsonCappedSafe', () => {
-  let dir;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'apg-json-safe-')); });
-  afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
-
-  it('returns null on over-cap instead of throwing', () => {
-    const p = join(dir, 'big.json');
-    writeFileSync(p, JSON.stringify({ blob: 'x'.repeat(2048) }));
-    expect(readJsonCappedSafe(p, { maxBytes: 100 })).toBeNull();
-  });
-
-  it('returns null on malformed JSON', () => {
-    const p = join(dir, 'bad.json');
-    writeFileSync(p, '{ not: valid');
-    expect(readJsonCappedSafe(p)).toBeNull();
-  });
-
-  it('returns the value on a good under-cap file', () => {
-    const p = join(dir, 'ok.json');
-    writeFileSync(p, JSON.stringify({ v: 1 }));
-    expect(readJsonCappedSafe(p)).toEqual({ v: 1 });
-  });
-
-  it('detailed mode surfaces the error object on over-cap', () => {
-    const p = join(dir, 'big.json');
-    writeFileSync(p, JSON.stringify({ blob: 'x'.repeat(2048) }));
-    const r = readJsonCappedSafe(p, { maxBytes: 100, detailed: true });
-    expect(r.ok).toBe(false);
-    expect(r.error).toBeInstanceOf(JsonTooLargeError);
   });
 });

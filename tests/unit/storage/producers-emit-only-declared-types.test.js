@@ -156,7 +156,8 @@ describe('producers emit only declared node types', () => {
     // would need the walk to decide what a node is — the judgement this gate exists to avoid
     // making. Raising the number and NAMING the additions keeps the population honest; renaming
     // the fields to duck the count would have been gaming it.
-    expect(computed.length, 'explicit property sites AND shorthand emissions').toBe(9);
+    // 9 -> 7: two were in the importer of the old JSONL records, which is gone.
+    expect(computed.length, 'explicit property sites AND shorthand emissions').toBe(7);
 
     const paths = computed.map((c) => String(c.file).replace(/\\/g, '/'));
     expect(paths.filter((p) => /ingest\/extractors\/generic\.js$/.test(p)).length,

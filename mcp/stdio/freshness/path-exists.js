@@ -48,7 +48,7 @@
 // takes ~40s — negligible, and a cache would add a staleness window inside a run plus a `clear()`
 // someone must remember to call. The cheap correct thing beats the fast stale thing here.
 import { existsSync, readdirSync } from 'node:fs';
-import { dirname, basename, join } from 'node:path';
+import { join } from 'node:path';
 
 /**
  * True only if `relPath` names a file or directory that exists AND whose final segment is spelled
@@ -77,7 +77,7 @@ export function existsWithExactCase(repoRoot, relPath) {
   // (returns true) and GREEN restored.
   //
   // ⚠ WHAT THE EARLIER NOTE HERE GOT WRONG, kept because the error is instructive. It read: "with this
-  // line disabled, all six arms of `scripts/audit-rename-handling.mjs` produced BYTE-IDENTICAL output
+  // line disabled, all six arms of a rename audit produced BYTE-IDENTICAL output
   // and the unit tests stayed green — an optimisation that changes no result is an optimisation." The
   // observation was true and the conclusion was not: NONE of those arms contains a file-as-parent
   // segment, so the run proved the branches it exercised and not the claim. A byte-identical

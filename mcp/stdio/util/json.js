@@ -67,21 +67,3 @@ export function readJsonCapped(path, { maxBytes, mustExist = false, env = proces
   if (size > cap) throw new JsonTooLargeError(path, size, cap);
   return JSON.parse(readFileSync(path, 'utf8'));
 }
-
-/**
- * Lenient variant: returns null on ANY failure (missing, over-cap, parse
- * error). For callers that already degrade gracefully on bad JSON and only
- * want the size guard added without changing control flow.
- *
- * @returns {{ ok: true, value: any } | { ok: false, error: Error }}
- *   when `detailed` is true; otherwise the parsed value or null.
- */
-export function readJsonCappedSafe(path, opts = {}) {
-  const { detailed = false, ...rest } = opts;
-  try {
-    const value = readJsonCapped(path, rest);
-    return detailed ? { ok: true, value } : value;
-  } catch (error) {
-    return detailed ? { ok: false, error } : null;
-  }
-}

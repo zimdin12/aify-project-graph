@@ -82,20 +82,6 @@ function extractFlaskRoutes(content, file) {
   return routes;
 }
 
-// FastAPI `def handler(db: Session = Depends(get_db))` — the dependency
-// target is a function whose handler passes through. Emit PASSES_THROUGH
-// so graph_path can trace request flow through DI.
-function extractDepends(content) {
-  const out = [];
-  // Matches `Depends(identifier)` — captures the identifier only.
-  const re = /Depends\(\s*([A-Za-z_][A-Za-z0-9_\.]*)\s*\)/g;
-  let m;
-  while ((m = re.exec(content)) !== null) {
-    out.push(m[1]);
-  }
-  return out;
-}
-
 // Locate the enclosing def for a byte offset — used to bind Depends()
 // calls to the handler they live inside.
 function enclosingDefName(content, offset) {

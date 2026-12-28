@@ -60,10 +60,6 @@ These requirements are validated in Plan #2 (C++ clangd provider).
 
 **v2 (deferred):** cross-provider deduplication (clangd + SCIP for the same fact), incremental collection deltas, multi-language session in one provider call, streaming partial results during long collections.
 
-## Backwards compatibility
-
-The v0.1 schema (`docs/schemas/code-intel-record.schema.json`) and the existing `d7bf17a` import path remain functional. The importer dispatches by detecting the v0.2 envelope shape (`schema_version: "0.2"` + `collectionId` + `records[]`). v0.1 callers are not affected by Plan #1.
-
 ## Wrapper CLI usage
 
 ```text
@@ -71,17 +67,6 @@ apg code-intel doctor [<language>]
 apg code-intel collect <language> [--scope changed|files|all] [--files ...] [--project-root <dir>] [--since <ref>] [--operations definitions,references,diagnostics] [--json]
 ```
 
-```text
-apg code-intel serve-lsp <language>
-```
-
-`aify-code-intel` is a thin PATH shim that forwards to `apg code-intel` for hosts that need a top-level executable (e.g. Claude `.lsp.json`, Pi `.pi-lsp.json`).
+`aify-code-intel` is a thin PATH shim that forwards to `apg code-intel` for hosts that need a top-level executable.
 
 `doctor` checks the per-language language-server binary and reports installed/missing with a fix hint. `collect` runs a provider and prints either a structured human-readable status (default) or the v0.2 collection JSON (`--json`).
-
-`serve-lsp <language>` is a thin LSP relay — spawns the underlying language server (e.g. clangd for `cpp`) and pipes stdio between the host and the language server. APG owns the resolution chain (project-local → bundled → global) and emits explicit error exits (`language_unsupported` = 2, `language_server_missing` = 3) instead of silent downgrades. Mirrors `agent-code-intel serve-lsp <lang>` so hosts can target one stable command name regardless of which wrapper is installed.
-
-**Downstream project templates** (drop in the root of a C++ project that uses APG):
-
-- `docs/integrations/lsp.json.example` → copy as `.lsp.json` for Claude Code native LSP routing through `aify-code-intel serve-lsp cpp`.
-- `docs/integrations/pi-lsp.json.example` → copy as `.pi-lsp.json` for Pi native LSP routing through the same wrapper.

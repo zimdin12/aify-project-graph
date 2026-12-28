@@ -30,25 +30,8 @@ export function upsertNode(db, node) {
   });
 }
 
-export function getNode(db, id) {
-  return db.get('SELECT * FROM nodes WHERE id = $id', { id });
-}
-
-export function deleteNode(db, id) {
-  db.run('DELETE FROM edges WHERE from_id = $id OR to_id = $id', { id });
-  db.run('DELETE FROM nodes WHERE id = $id', { id });
-}
-
 export function getNodesByFile(db, filePath) {
   return db.all('SELECT * FROM nodes WHERE file_path = $file_path', { file_path: filePath });
-}
-
-export function getNodesByType(db, type) {
-  return db.all('SELECT * FROM nodes WHERE type = $type', { type });
-}
-
-export function findNodesByLabel(db, label, limit = 10) {
-  return db.all('SELECT * FROM nodes WHERE label = $label LIMIT $limit', { label, limit });
 }
 
 // Plan #17 A: FTS5 full-text search over node labels. Replaces SQL LIKE

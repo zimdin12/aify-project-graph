@@ -39,7 +39,7 @@ right; the summaries built on top of them were not.
 |---|---|
 | "0 invocations from 1,059 subagent transcripts" as a graph-verb figure | SKILL invocations (`docs/2026-08-25-skill-reach-is-the-same-bottleneck.md`). The graph-verb figure in that same document is **7 of 1,049 sidechains, 0.7%** |
 | "80% adoption" | **8 of 10** installed parent sessions across three repos (`docs/THE-GOAL.md`), with install and task class confounded, and a call is not a benefit |
-| "recall is unmeasurable here" | The **doc-to-symbol reference layer** and its missing true-reference denominator (`scripts/doc-ref-recall-sample.mjs`) |
+| "recall is unmeasurable here" | The **doc-to-symbol reference layer** and its missing true-reference denominator (a sampling script, removed) |
 
 ⇒ **Reach is a demonstrated problem. "Adoption, not index quality, is the binding constraint" is
 not established.** We have evidence of both failed reach and false answers, and installing a
@@ -109,7 +109,7 @@ figure that outlives its build is a figure with no subject.
 ### Two runtimes, and they do not share a tool surface
 
 A **parent session** and a **subagent sidechain** are different populations with different tool
-surfaces, and `scripts/measure-verb-adoption.mjs` already reports them separately with the noun
+surfaces, and the adoption script (removed since) already reports them separately with the noun
 spelled out on the sidechain figure. Its discipline is the model; the summaries built on top of it
 are where the noun got lost.
 
@@ -201,7 +201,7 @@ quantity, and until it runs there is no subagent reach claim in either direction
 
 ⭐ **AND THE OBJECTION I ASSUMED WOULD BLOCK IT IS REFUTED.** I expected such a probe to accelerate
 the gated adoption cohort, since that cohort counts subagent sidechains and a probe would create
-some. It cannot: `scripts/lib/adoption-window.mjs` fixes `excludeProject:
+some. It cannot: the adoption window (removed since) fixes `excludeProject:
 'C--Docker-aify-project-graph'` in the **preregistered** window, so sidechains spawned from this repo
 are excluded mechanically — and `excludeInstructed` excludes a prompt that names the tool anyway,
 deliberately over-broad because over-exclusion can only lower a measured rate. The preregistration

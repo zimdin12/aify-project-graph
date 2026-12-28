@@ -4,7 +4,6 @@ import { captureExistingSnapshot } from '../storage/db.js';
 import { classifyAttestation, readGraphPublication } from '../storage/publication-schema.js';
 import { readUnresolvedRefs } from '../storage/unresolved-refs.js';
 import { loadManifest } from './manifest.js';
-import { readJsonCappedSafe } from '../util/json.js';
 import { COMMON_NAMES, JS_RUNTIME_GLOBALS } from '../ingest/denylist.js';
 
 // C++ standard-library headers spelled WITHOUT an extension (`#include <vector>`).
@@ -148,30 +147,6 @@ const CLASSIFIERS = [
   },
 ];
 
-function pct(n, total) {
-  return total === 0 ? '0%' : `${((n / total) * 100).toFixed(1)}%`;
-}
-
-// ⭐ THE FIELDS THE CLASSIFIERS ABOVE ACTUALLY READ, declared beside the registry that owns them.
-//
-// ⛔ THIS IS A DECLARATION, AND A DECLARATION CAN DRIFT — so it is not trusted. A test drives every
-// predicate over the frozen 35,906-row carrier and the adversarial shapes with a Proxy recording
-// each property touched, and fails if the true set and this list disagree. Adding a classifier that
-// reads a new field without adding it here fails there, rather than silently classifying against
-// `undefined`.
-//
-// ⚠ THESE ARE HYDRATED NAMES, NOT COLUMN NAMES. `refusedReason` is `refused_reason` in SQL, and a
-// projection that forgets to alias it hands every predicate `undefined` — which does not throw, does
-// not warn, and simply moves rows into a different bucket. That is the whole reason a narrow
-// projection needs a parity test against the full-row read rather than a code review.
-//
-// ⚠ It deliberately does NOT include source_file/source_line. Those are read by `categorizeRefs`
-// when it builds SAMPLES, which is a different job from classifying, and a first reading of this
-// file by grep attributed them to the classifier.
-export const CLASSIFIER_INPUT_FIELDS = Object.freeze([
-  'extractor', 'refusedReason', 'relation', 'target',
-]);
-
 export function classifyUnresolvedRef(ref) {
   for (const classifier of CLASSIFIERS) {
     if (classifier.test(ref)) return classifier.bucket;
@@ -294,44 +269,4 @@ export async function writeUnresolvedCategorization({ repoRoot }) {
     capped: output.capped,
     summary: output.summary,
   };
-}
-
-export function renderUnresolvedCategorizationReport(output) {
-  const lines = [];
-  lines.push(`Repo: ${output.repoRoot}`);
-  lines.push(`Total unresolved refs: ${output.total}`);
-  lines.push(`  source: ${output.source}${output.capped ? ` (sampled ${output.sample_size}/${output.total})` : ''}`);
-  lines.push(`  external-by-design: ${output.summary.external} (${pct(output.summary.external, output.sample_size || output.total)})`);
-  lines.push(`  denylisted-by-design: ${output.summary.denylisted ?? 0} (${pct(output.summary.denylisted ?? 0, output.sample_size || output.total)})`);
-  lines.push(`  fixable:            ${output.summary.fixable} (${pct(output.summary.fixable, output.sample_size || output.total)})`);
-  lines.push(`  shape-issue:        ${output.summary.shapeIssues} (${pct(output.summary.shapeIssues, output.sample_size || output.total)})`);
-  lines.push(`  unclassified:       ${output.summary.unclassified} (${pct(output.summary.unclassified, output.sample_size || output.total)})`);
-  // Turn the `fixable` NUMBER into an ACTION (Project S field report
-  // 2026-07-10, #4a): a count with no next step doesn't tell a reader what to
-  // do. `fixable:*` edges are plain-name CALLS/REFERENCES tree-sitter saw but
-  // couldn't bind to a definition — the LSP trust spine resolves most of them.
-  if ((output.summary.fixable ?? 0) > 0) {
-    lines.push('');
-    lines.push(
-      `  → fixable = tree-sitter saw a plain call/reference but couldn't bind it to a definition. ` +
-      `Run apg code-intel collect to let the LSP (clangd/tsserver/pyright) resolve them into real edges; ` +
-      `residue is genuinely cross-TU / dynamic and expected.`,
-    );
-  }
-  lines.push('');
-  lines.push('Per-bucket breakdown:');
-  for (const [bucket, count] of Object.entries(output.buckets)) {
-    lines.push(`  ${String(count).padStart(4)} ${bucket}`);
-    for (const sample of (output.samples[bucket] ?? []).slice(0, 3)) {
-      lines.push(`         · ${sample.relation} "${sample.target}" [${sample.extractor}] at ${sample.file}:${sample.line}`);
-    }
-  }
-  return lines.join('\n');
-}
-
-export function readArtifactIndexedAt(filePath) {
-  // P5-1: size-capped read. readJsonCappedSafe returns null on missing,
-  // over-cap, or parse failure — preserving the existing lenient contract.
-  const raw = readJsonCappedSafe(filePath);
-  return raw?.graph_indexed_at ?? null;
 }

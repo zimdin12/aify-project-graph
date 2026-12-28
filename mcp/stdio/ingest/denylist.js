@@ -33,9 +33,3 @@ export const JS_RUNTIME_GLOBALS = new Set([
   'clearTimeout', 'clearInterval', 'setImmediate', 'clearImmediate',
   'queueMicrotask', 'URL', 'URLSearchParams', 'TextEncoder', 'TextDecoder',
 ]);
-
-// True when `name` is a bare short name the resolver refuses by design (so an
-// unresolved CALLS/REFERENCES to it is NOT a fixable resolution gap).
-export function isDenylistedResolutionTarget(name) {
-  return COMMON_NAMES.has(name) || JS_RUNTIME_GLOBALS.has(name);
-}

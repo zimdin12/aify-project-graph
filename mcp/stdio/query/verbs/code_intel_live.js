@@ -927,7 +927,7 @@ export const codeIntelReferences = usingSessions(async function codeIntelReferen
   // ⛔ AN EMPTY CALLER SET FROM A TU THAT NEVER COMPILED IS BYTE-IDENTICAL TO A TU WITH NO
   // CALLERS. the field fleet's sentence, and it is the most expensive output this verb can produce.
   //
-  // Reproduced on 2026-08-25 (scripts/probe-clangd-stdlib-env.mjs), controls in the same pass:
+  // Reproduced on 2026-08-25, controls in the same pass:
   // a TU with `#include <cstddef>` returned 0 references with status "ok" while an identical TU
   // without it returned 2. clang-cl locates the MSVC STL through the INCLUDE environment, and a
   // clangd we spawn inherits whatever the MCP server was launched with — commonly nothing.

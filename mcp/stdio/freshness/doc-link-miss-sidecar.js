@@ -9,7 +9,7 @@
 // every call, and ~1,200 records would make each of them pay for a diagnostic almost none of them
 // want. Same reason `dirtyEdges` keeps a 500-row sample with an uncapped `dirtyEdgeCount` next to
 // it: the cap must never be able to make the loss look smaller than it is.
-import { writeFile, readFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const FILE = 'doc-link-misses.json';
@@ -34,13 +34,5 @@ export async function writeDocLinkMissSidecar(graphDir, misses) {
     return true;
   } catch {
     return false;
-  }
-}
-
-export async function readDocLinkMissSidecar(graphDir) {
-  try {
-    return JSON.parse(await readFile(docLinkMissSidecarPath(graphDir), 'utf8'));
-  } catch {
-    return null;
   }
 }

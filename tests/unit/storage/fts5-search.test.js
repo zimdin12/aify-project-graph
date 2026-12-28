@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
-import { upsertNode, deleteNode, searchNodesFts } from '../../../mcp/stdio/storage/nodes.js';
+import { upsertNode, searchNodesFts } from '../../../mcp/stdio/storage/nodes.js';
 import { ensureNodesFtsTable } from '../../../mcp/stdio/storage/schema.js';
 
 let dbPath;
@@ -89,7 +89,7 @@ describe('searchNodesFts (Plan #17 A)', () => {
   it('delete keeps FTS in sync (removed nodes are no longer searchable)', () => {
     seedNodes([{ id: 'sym:goner', label: 'goneSoon' }]);
     expect(searchNodesFts(db, 'goneSoon').map(n => n.id)).toContain('sym:goner');
-    deleteNode(db, 'sym:goner');
+    db.run("DELETE FROM nodes WHERE id = 'sym:goner'");
     expect(searchNodesFts(db, 'goneSoon').map(n => n.id)).not.toContain('sym:goner');
   });
 

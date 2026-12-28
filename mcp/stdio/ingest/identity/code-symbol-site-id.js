@@ -25,8 +25,6 @@ import { createHash } from 'node:crypto';
 // one attested generation.
 export const SITE_ID_SCHEMA_VERSION = 'site-v1';
 
-export const SITE_KINDS = Object.freeze(['declaration', 'definition', 'declaration_definition', 'unknown']);
-
 /**
  * Normalise a repo-relative path for identity purposes.
  *
