@@ -19,13 +19,12 @@ import { isLoading, readingDoubt, readLive, LIVE_BOUNDS, READY_WAIT_MS } from '.
 import { guardRepositoryFile } from './provider-paths.mjs';
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
 import { GraphView, nodeEntry } from './provider-subgraph.mjs';
-import { callsInCommit } from './provider-text-calls.mjs';
+import { callsInCommit, SAME_NAME_NOTE } from './provider-text-calls.mjs';
 
 const SAME_NAME_SHOWN = 5;
 const TEXT_SHOWN = 160;
 /** How many files with a possible call are opened for the server in one question. */
 const FILES_OPENED = 30;
-const SAME_NAME_NOTE = 'These lines call something of this name. Nothing checked that it is this one.';
 
 export async function readCallers({ repoRoot, request, head, invoke }) {
   const indexed = readIndexedCallers({ repoRoot, request, head });
@@ -34,10 +33,10 @@ export async function readCallers({ repoRoot, request, head, invoke }) {
   const linesOf = workingTreeLines(repoRoot);
   const asked = await askLanguageServer({ target: answer.target, links, repoRoot, linesOf, invoke });
   const confirmed = mergeCallers(answer.callers.map((caller) => collectedCaller(caller, linesOf)), callersAt(asked.calls, { target: answer.target, repoRoot, head, linesOf }));
-  // Beside callers from a server that read everything, the index's links are enough to show what it did not confirm. Otherwise,
-  // and where it found none, every call counts.
-  const settled = asked.answered && !asked.problem && confirmed.length > 0;
-  const inCommit = settled ? { links: [], note: null } : callsInCommit({ repoRoot, head, target: answer.target });
+  // Beside calls named by a server that read everything, the index's links are enough to show what it did not confirm. Otherwise,
+  // and where it named none, every call counts. What an earlier collection confirmed says nothing about the others.
+  const settled = asked.answered && !asked.problem && asked.calls.length > 0;
+  const inCommit = settled ? { links: [], note: SAME_NAME_NOTE } : callsInCommit({ repoRoot, head, target: answer.target });
   const unchecked = unsettled([...links, ...inCommit.links], { confirmed, references: asked.references });
   return { ok: true, value: {
     ...answer,
@@ -49,7 +48,7 @@ export async function readCallers({ repoRoot, request, head, invoke }) {
       matched: unchecked.length,
       files: new Set(unchecked.map(({ path }) => path)).size,
       links: unchecked.slice(0, asked.answered ? SAME_NAME_SHOWN : request.limit).map(({ path, line, anchor, text }) => ({ path, line, text: (text ?? textAt(linesOf, path, line)).slice(0, TEXT_SHOWN), anchor })),
-      note: inCommit.note ?? SAME_NAME_NOTE,
+      note: inCommit.note,
     },
     checkedBy: { languageServer: asked.answered, problem: asked.problem },
   } };

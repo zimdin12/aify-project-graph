@@ -33,6 +33,8 @@ const FILES = {
   // The index files these calls as calls to something outside the project: it cannot tie the written name to the function.
   'src/order.cpp': '#include "fit.h"\nint order(int a) {\n  // shop::tools::fit(0)\n  log("shop::tools::fit(1)");\n  return shop::tools::fit(2) + shop::tools::fit(3);\n}\nint first = shop::tools::fit(4);\n',
   'src/library.cpp': `int inside() { return shop::tools::fit(5); }\n${'// padding\n'.repeat(100_000)}`,
+  'src/tools.php': '<?php\nnamespace Shop\\Tools;\nfunction fit_order($a) { return $a; }\n',
+  'src/desk.php': '<?php\nnamespace Shop;\nfunction desk() {\n  refit_order(1);\n  return \\Shop\\Tools\\fit_order(4);\n}\n',
   // Two of one name, so the index ties a call on an object to neither.
   'src/pace.js': 'export function pace() {}\n',
   'src/heart.js': 'export function pace() {}\n',
@@ -143,6 +145,31 @@ describe('callers holds what a language server confirmed, and nothing else', () 
       expect(asked.value.checkedBy.languageServer).toBe(false);
       expect(listed(asked)).toEqual(CALLS);
       expect(asked.value.sameName.note).toMatch(/Nothing checked that it is this one/u);
+    });
+
+    it('★★★ in PHP too, where a backslash stands before the name', async () => {
+      const asked = await ask({ symbol: 'fit_order' });
+      expect(listed(asked)).toEqual([['src/desk.php', 5, { kind: 'symbol', path: 'src/desk.php', name: 'desk' }]]);
+    });
+
+    it('★★★ a file that holds the name and is not read is named, so nobody takes the list for all', async () => {
+      const { value } = await ask({ anchor }, { status: 'error', error: 'no clangd' });
+      expect(value.sameName.note).toMatch(/Not read, though the name is in the text: src\/library\.cpp \(too large\)\. Calls there are missing/u);
+      expect((await ask({ symbol: 'fit_order' })).value.sameName.note).toMatch(/is this one\.$/u);
+    });
+
+    it('★★★ is listed when a ready server found no use, also where an earlier collection confirmed another call', async () => {
+      const db = openExistingDb(join(repoRoot, '.aify-graph/graph.sqlite'), { readonly: false });
+      const ids = db.get("SELECT (SELECT id FROM nodes WHERE label = 'order' AND type = 'Function') AS caller, (SELECT id FROM nodes WHERE label = 'fit' AND type = 'Function') AS target");
+      try {
+        db.run("INSERT INTO edges (from_id, to_id, relation, source_file, source_line, provenance) VALUES ($caller, $target, 'CALLS', 'src/order.cpp', 5, 'LSP_VERIFIED')", ids);
+        const asked = await ask({ anchor }, serverSays([]));
+        expect(asked.value.callers.map(({ from }) => from.name)).toEqual(['order']);
+        expect(listed(asked)).toEqual([CALLS[1]]);
+      } finally {
+        db.run("DELETE FROM edges WHERE from_id = $caller AND to_id = $target AND provenance = 'LSP_VERIFIED'", ids);
+        db.close();
+      }
     });
 
     it('★★★ is listed when a server that is ready found no use', async () => {

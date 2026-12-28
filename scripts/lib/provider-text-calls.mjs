@@ -13,8 +13,12 @@ import { CODE_NODE_TYPES, EXECUTION_FAMILY } from '../../mcp/stdio/storage/taxon
 import { askable } from './provider-lookups.mjs';
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
 
+const SKIPPED_SHOWN = 3;
+
+export const SAME_NAME_NOTE = 'These lines call something of this name. Nothing checked that it is this one.';
+
 /**
- * `links`, one per line that calls something of the target's name, and a `note` where there is more to say than that. When git
+ * `links`, one per line that calls something of the target's name, and a `note` that says what they are worth. When git
  * cannot read the commit, the note says so: what the index and the server know is still an answer.
  */
 export function callsInCommit(question) {
@@ -27,7 +31,7 @@ function readCalls({ repoRoot, head, target }) {
   const { refs, callsInText } = getLanguageConfig(target.path);
   const commit = openCommit(repoRoot, head);
   const read = (lines) => readFiles(commit.readAll([...new Set(lines.map(({ path }) => path))].filter(hasLanguageConfig)), { repoRoot, head });
-  if (refs.calls?.length) return { links: parsedCalls({ commit, target, read }), note: null };
+  if (refs.calls?.length) return parsedCalls({ commit, target, read });
   const { name: language } = supportOf(target.path);
   if (!callsInText) return { links: [], note: `The index reads no calls in ${language}, so a 0 here says nothing: search the text.` };
   return {
@@ -39,11 +43,24 @@ function readCalls({ repoRoot, head, target }) {
 /** The calls the parser reads in each file that holds the name, in every language that can call the target's. */
 function parsedCalls({ commit, target, read }) {
   const lines = commit.grep([target.name], relatedExtensions(target.path).map((ext) => `*${ext}`), '-w');
-  return [...read(lines)].flatMap(([path, { source, nodes, refs }]) => {
+  const files = [...read(lines)];
+  const links = files.flatMap(([path, { source, nodes, refs }]) => {
     const text = source.split('\n');
-    const called = new Set(refs.filter(({ relation, target: name }) => EXECUTION_FAMILY.includes(relation) && lastPart(name) === target.name).map((ref) => ref.source_line));
+    const called = new Set(refs.filter((ref) => EXECUTION_FAMILY.includes(ref.relation) && isNamed(ref.target, target.name)).map((ref) => ref.source_line));
     return [...called].sort((a, b) => a - b).map((line) => ({ path, line, text: (text[line - 1] ?? '').trim(), anchor: anchorAround(nodes, path, line) }));
   });
+  return { links, note: [SAME_NAME_NOTE, notRead(files)].filter(Boolean).join(' ') };
+}
+
+/** Whether what a call names ends in `name`, whatever a language puts between the parts: `a::name`, `a.name`, `\a\name`. */
+const isNamed = (called, name) => String(called).endsWith(name) && !/[\p{L}\p{N}_$]$/u.test(String(called).slice(0, -name.length));
+
+/** Files that hold the name and could not be read into calls, or null. */
+function notRead(files) {
+  const skipped = files.filter(([, { skipped: why }]) => why).map(([path, { skipped: why }]) => `${path} (${why})`);
+  if (skipped.length === 0) return null;
+  const more = skipped.length > SKIPPED_SHOWN ? ` and ${skipped.length - SKIPPED_SHOWN} more` : '';
+  return `Not read, though the name is in the text: ${skipped.slice(0, SKIPPED_SHOWN).join(', ')}${more}. Calls there are missing; search the text.`;
 }
 
 /** The lines that the language's own rule takes for a call. */
@@ -53,7 +70,6 @@ function writtenCalls({ commit, target, read, globs, isCall }) {
   return lines.map(({ path, line, text }) => ({ path, line, text, anchor: anchorAround(files.get(path)?.nodes ?? [], path, line) }));
 }
 
-const lastPart = (name) => String(name).split(/::|->|\./u).pop();
 
 /** Extensions of the target's language, and of those that share its language server: a header, or TypeScript beside JavaScript. */
 function relatedExtensions(path) {
@@ -76,9 +92,9 @@ function readFiles(sources, { repoRoot, head }) {
 }
 
 function parsed(path, source) {
-  // The index does not read such a file either, so nothing in it can be asked about.
-  if (Buffer.byteLength(source) > MAX_FILE_BYTES) return { nodes: [], refs: [] };
-  try { return extractFile({ filePath: path, source, config: getLanguageConfig(path) }); } catch { return { nodes: [], refs: [] }; }
+  // The index does not read such a file either.
+  if (Buffer.byteLength(source) > MAX_FILE_BYTES) return { nodes: [], refs: [], skipped: 'too large' };
+  try { return extractFile({ filePath: path, source, config: getLanguageConfig(path) }); } catch { return { nodes: [], refs: [], skipped: 'the parser refuses it' }; }
 }
 
 /** The smallest declaration around the line, by the name `callers` finds it with, or null. */
