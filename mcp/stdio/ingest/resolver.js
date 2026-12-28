@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { posix } from 'node:path';
 import { resolveImportSpecifier, probeWithExtensions } from './import-resolution.js';
 import { COMMON_NAMES } from './denylist.js';
 // The parameter-list normaliser the query layer uses to split overloads, so binding and lookup agree on one method.
@@ -240,6 +241,9 @@ function buildResolvers(db) {
     WHERE type IN ('File', 'Directory')
       AND (file_path = ? OR file_path LIKE ?)
   `);
+
+  // The plus sign keeps SQLite on the few nodes of the path instead of every File node.
+  const findFile = db.raw.prepare("SELECT * FROM nodes WHERE file_path = ? AND +type = 'File'");
 
   // Audit 2026-06-12 W3 (graphify 6dc23db): the symbol a file `export default`s,
   // so a renamed default import binds to it regardless of the local alias.
@@ -483,6 +487,9 @@ function buildResolvers(db) {
         pendingByLabel.get(label) ?? [],
       );
     },
+    findFile(path) {
+      return normalizeRows(findFile.all(path))[0] ?? null;
+    },
     findByFilePathSuffix(target) {
       // Mirror the pending-node case: nodes the ingest just added that
       // haven't been committed to SQLite yet.
@@ -663,6 +670,27 @@ function phpClassDeclaredBy(match, ref, resolvers) {
   return declared.length === 1 ? declared[0] : null;
 }
 
+/** Both spellings, `"x.h"` and `<x.h>`: the extractor does not keep which one it was, and a compiler searches in another order for each. */
+const isInclude = (ref) => ref.relation === 'IMPORTS' && refLanguageFamily(ref) === 'c_cpp';
+
+/**
+ * The file that an include written with `./` or `../` names from the folder of the including file. Only for an include that
+ * nothing else fits: for `<../x.h>` a compiler starts at the include folders.
+ */
+function includedByRelativePath(ref, resolvers) {
+  const written = normalizeExternalTarget(ref.target);
+  return isInclude(ref) && /^\.\.?\//u.test(written) ? resolvers.findFile(posix.join(posix.dirname(ref.source_file), written)) : null;
+}
+
+/**
+ * What of `matches` the reference can mean: its own language, and for an include never the including file. gate.cpp and
+ * gate.h have the same module name, so by name alone `#include "gate.h"` in gate.cpp also fits gate.cpp.
+ */
+function possibleTargets(matches, ref) {
+  const ofLanguage = filterByLanguageFamily(matches, ref);
+  return isInclude(ref) ? ofLanguage.filter((node) => node.file_path !== ref.source_file) : ofLanguage;
+}
+
 function resolveTarget(ref, resolvers, importContext = null) {
   // L5 shader bridge: LOADS_SHADER refs target a shader filename (usually a
   // bare basename like "cas.comp.glsl" loaded via ShaderCompiler::loadFile).
@@ -686,7 +714,7 @@ function resolveTarget(ref, resolvers, importContext = null) {
 
   for (const candidate of targetCandidates) {
     const exactRaw = resolvers.findByExactQname(candidate);
-    const exactMatches = filterByLanguageFamily(exactRaw, ref);
+    const exactMatches = possibleTargets(exactRaw, ref);
     const exactMatch = preferProximate(exactMatches, ref.source_file);
     if (exactMatch) {
       return { node: phpClassDeclaredBy(exactMatch, ref, resolvers) ?? exactMatch, provenance: pickProvenance(exactMatches, 'EXTRACTED') };
@@ -696,7 +724,7 @@ function resolveTarget(ref, resolvers, importContext = null) {
   if (/[.\\/]/u.test(ref.target)) {
     for (const candidate of targetCandidates) {
       const suffixRaw = resolvers.findByQnameSuffix(candidate);
-      const suffixMatches = filterByLanguageFamily(suffixRaw, ref);
+      const suffixMatches = possibleTargets(suffixRaw, ref);
       const suffixMatch = preferProximate(suffixMatches, ref.source_file);
       if (suffixMatch) {
         return { node: phpClassDeclaredBy(suffixMatch, ref, resolvers) ?? suffixMatch, provenance: pickProvenance(suffixMatches, 'INFERRED') };
@@ -746,7 +774,7 @@ function resolveTarget(ref, resolvers, importContext = null) {
   }
 
   const labelRaw = resolvers.findByLabel(ref.target);
-  const labelMatches = cppTypePosition(filterByLanguageFamily(labelRaw, ref), ref);
+  const labelMatches = cppTypePosition(possibleTargets(labelRaw, ref), ref);
   if (COMMON_NAMES.has(ref.target)) {
     const sameFile = labelMatches.filter((m) => m.file_path === ref.source_file);
     if (sameFile.length === 1) return { node: sameFile[0], provenance: 'INFERRED' };
@@ -770,7 +798,8 @@ function resolveTarget(ref, resolvers, importContext = null) {
   const labelMatch = preferProximate(labelMatches, ref.source_file);
   if (labelMatch) return { node: labelMatch, provenance: pickProvenance(labelMatches, 'EXTRACTED') };
 
-  return resolveViaInheritance(ref, resolvers);
+  const included = includedByRelativePath(ref, resolvers);
+  return included ? { node: included, provenance: 'EXTRACTED' } : resolveViaInheritance(ref, resolvers);
 }
 
 // ⛔ A C++ METHOD DECLARED IN ITS CLASS AND DEFINED OUT OF IT IS ONE SYMBOL, NOT TWO CANDIDATES (#26).

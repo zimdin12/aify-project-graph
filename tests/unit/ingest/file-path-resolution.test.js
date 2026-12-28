@@ -5,10 +5,12 @@
 
 import { describe, expect, it } from 'vitest';
 import { resolveRefs } from '../../../mcp/stdio/ingest/resolver.js';
-import { openDb } from '../../../mcp/stdio/storage/db.js';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { openDb, openExistingDb } from '../../../mcp/stdio/storage/db.js';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
 
 function withTempDb(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'apg-resolver-'));
@@ -132,4 +134,47 @@ describe('resolver — file-path suffix matching for IMPORTS', () => {
       expect(edges[0].to_id).toBe('target-file');
     });
   });
+});
+
+describe('the file a C++ include leads to', () => {
+  const SOURCES = {
+    // Two folders with a same.h each: by name alone, same.cpp fits its own include as well.
+    'a/same.h': 'int one();\n',
+    'a/same.cpp': '#include "same.h"\nint one() { return 1; }\n',
+    'b/same.h': 'int two();\n',
+    'b/same.cpp': '#include "same.h"\nint two() { return 2; }\n',
+    'b/deep/up.cpp': '#include "../same.h"\nint up() { return two(); }\n',
+    // Named by a path that starts at an include folder.
+    'app/main.cpp': '#include "lib/only.h"\nint main() { return only(); }\n',
+    'src/lib/only.h': 'int only();\n',
+    // A compiler looks for this one in the include folders, not beside the file.
+    'cfg.h': '#define MODE 1\n',
+    'c/cfg.h': '#define MODE 2\n',
+    'c/config.cpp': '#include <cfg.h>\nint mode() { return MODE; }\n',
+    'c/dotted.cpp': '#include <./cfg.h>\nint dotted() { return MODE; }\n',
+    'c/deep/up.cpp': '#include <../cfg.h>\nint up() { return MODE; }\n',
+  };
+
+  it('is never the including file, is not taken from beside it for <...>, and is found by ../ when nothing else fits', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'apg-include-'));
+    const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: 'pipe' });
+    try {
+      for (const [path, text] of Object.entries(SOURCES)) {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), text);
+      }
+      git('init', '-q');
+      git('add', '-A');
+      git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'sources');
+      await ensureFresh({ repoRoot: root });
+      const db = openExistingDb(join(root, '.aify-graph', 'graph.sqlite'));
+      const links = Object.fromEntries(db.all(`SELECT e.source_file AS path, t.file_path AS target FROM edges e JOIN nodes t ON t.id = e.to_id
+        WHERE e.relation = 'IMPORTS'`).map(({ path, target }) => [path, target]));
+      db.close();
+      expect(links).toEqual({
+        'a/same.cpp': 'a/same.h', 'b/same.cpp': 'b/same.h', 'b/deep/up.cpp': 'b/same.h', 'app/main.cpp': 'src/lib/only.h', 'c/config.cpp': 'cfg.h',
+        'c/dotted.cpp': 'cfg.h', 'c/deep/up.cpp': 'cfg.h',
+      });
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }, 60_000);
 });
