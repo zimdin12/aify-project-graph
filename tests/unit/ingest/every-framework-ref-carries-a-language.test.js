@@ -183,4 +183,18 @@ describe('a file that waits for a commit', () => {
     for (const path of read) expect((await foundIn(new Set([path]))).paths, path).not.toContain(path);
     expect((await foundIn(new Set(Object.keys(FIXTURES[file])))).all).toBe(0);
   });
+
+  it('gives a committed Laravel route no middleware through an alias of its own', async () => {
+    const plugin = await loadPlugin('laravel.js');
+    writeRepo(root, {
+      'composer.json': FIXTURES['laravel.js']['composer.json'],
+      'routes/web.php': "<?php\nRoute::get('/orders', [OrderController::class, 'index'])->middleware('scratch');\n",
+      'app/Http/Kernel.php': "<?php\nclass Kernel { protected $routeMiddleware = ['scratch' => \\App\\Http\\Middleware\\Scratch::class]; }\n",
+    });
+    const targets = async (waiting) => (await plugin.enrich({ repoRoot: root, result: { nodes: [], edges: [], refs: [] }, waiting })).refs.map((ref) => ref.target).join(' ');
+    expect(await targets(new Set()), 'control: a committed alias is followed').toMatch(/Scratch/);
+    const waiting = await targets(new Set(['app/Http/Kernel.php']));
+    expect(waiting, 'the route itself stays').toMatch(/OrderController/);
+    expect(waiting).not.toMatch(/Scratch/);
+  });
 });
