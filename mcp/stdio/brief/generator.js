@@ -13,11 +13,9 @@
 import { join } from 'node:path';
 import { writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { isTaskOpen } from '../overlay/task-status.js';
 // Non-graph brief inputs live in artifacts.js so the renderers can be split out without a
 // cycle — see that file's header for why this slice had to come first.
-import { computeCoverage, openTasksByFeature, completedTaskCountsByFeature, openTasksWithoutFeatures } from './artifacts.js';
+import { computeCoverage } from './artifacts.js';
 // ⚠ RE-EXPORTED, because removing it was an API BREAK I hid from myself. At base this module
 // exported both `computeCoverage` and `generateBrief`; the artifacts slice moved the first and
 // I updated the test's import in the same commit — which masked the break rather than revealing
@@ -34,16 +32,9 @@ import { openDb } from '../storage/db.js';
 import { getDirtyFilesSync } from '../freshness/git.js';
 import { computeTrustLevel, getUnresolvedCounts } from '../freshness/unresolved-metrics.js';
 import { ATTESTATION, classifyAttestation, readGraphPublication } from '../storage/publication-schema.js';
-import { loadFunctionality, validateAnchors, hasOverlay, featuresForFile, validateFeatureEdges } from '../overlay/loader.js';
+import { loadFunctionality, validateAnchors, validateFeatureEdges } from '../overlay/loader.js';
 import { loadIntelligenceOverlays, summarizeArchitectureLayers } from '../intelligence/overlays.js';
-import { loadTasksArtifact, summarizeDirtySeams, summarizeOverlayQuality, taskFeatureRefs, taskLinkStrength, taskLinkStrengthCounts } from '../overlay/quality.js';
-import { buildPaths } from '../query/verbs/path.js';
-
-const NOISE_LABELS = new Set([
-  'requirements.txt', 'package-lock.json', 'yarn.lock', '.gitignore',
-  '.eslintrc', '.prettierrc', 'tsconfig.json', '.editorconfig',
-  'LICENSE', 'CHANGELOG', 'CHANGELOG.md',
-]);
+import { loadTasksArtifact, summarizeDirtySeams, summarizeOverlayQuality } from '../overlay/quality.js';
 const NOISE_ENTRY_PATTERNS = [/^index\.(css|html)$/i, /^__init__\.py$/];
 
 

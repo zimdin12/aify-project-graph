@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
 import { upsertNode } from '../../../mcp/stdio/storage/nodes.js';
 import { upsertEdge } from '../../../mcp/stdio/storage/edges.js';
-import { detectCommunities, communitySummary } from '../../../mcp/stdio/analysis/communities.js';
+import { detectCommunities } from '../../../mcp/stdio/analysis/communities.js';
 
 function mkNode(id, type = 'Function') {
   return {
@@ -72,16 +72,6 @@ describe('community detection', () => {
     expect(result.assignments.get('e')).toBe(result.assignments.get('f'));
   });
 
-  it('communitySummary returns grouped members', () => {
-    for (const id of ['a', 'b', 'c']) upsertNode(db, mkNode(id));
-    upsertEdge(db, mkEdge('a', 'b', 1));
-    upsertEdge(db, mkEdge('b', 'c', 2));
-
-    detectCommunities(db);
-    const summary = communitySummary(db);
-    expect(summary.size).toBeGreaterThanOrEqual(1);
-  });
-
   it('canonicalizes community ids independent of insertion order', async () => {
     seedTwoClusterGraph(db);
     const first = [...detectCommunities(db).assignments.entries()].sort((a, b) => a[0].localeCompare(b[0]));
@@ -102,26 +92,4 @@ describe('community detection', () => {
     }
   });
 
-  it('communitySummary excludes external and structural wrapper nodes', () => {
-    upsertNode(db, mkNode('join', 'External'));
-    upsertNode(db, mkNode('mcp.stdio.query.renderer', 'Module'));
-    upsertNode(db, mkNode('renderer.js', 'File'));
-    upsertNode(db, mkNode('formatLocation'));
-    upsertNode(db, mkNode('renderCompact'));
-    upsertNode(db, mkNode('renderPath'));
-
-    upsertEdge(db, mkEdge('formatLocation', 'join', 1));
-    upsertEdge(db, mkEdge('renderCompact', 'join', 2));
-    upsertEdge(db, mkEdge('renderPath', 'join', 3));
-    upsertEdge(db, mkEdge('formatLocation', 'renderer.js', 4));
-    upsertEdge(db, mkEdge('renderCompact', 'mcp.stdio.query.renderer', 5));
-    upsertEdge(db, mkEdge('renderCompact', 'renderPath', 6));
-    upsertEdge(db, mkEdge('renderPath', 'formatLocation', 7));
-
-    detectCommunities(db);
-    const summary = communitySummary(db);
-    const members = [...summary.values()].flat();
-    expect(members.length).toBeGreaterThan(0);
-    expect(members.every(member => !['External', 'Module', 'File'].includes(member.type))).toBe(true);
-  });
 });

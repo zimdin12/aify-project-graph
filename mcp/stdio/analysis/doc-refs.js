@@ -45,7 +45,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildIndex, resolveDocPath, FILE_LEVEL_TYPES } from './doc-links.js';
-import { edgeClass, ownedEdgesPredicate } from '../storage/edge-classes.js';
+import { ownedEdgesPredicate } from '../storage/edge-classes.js';
 
 // Every rule that can admit an edge here, with the confidence it carries. Frozen so a caller
 // cannot widen the vocabulary at runtime — a reader must be able to enumerate what could have
@@ -80,71 +80,6 @@ export const DOC_REF_RULES = Object.freeze({
   'doc_ref:path-scoped': 0.85,
 });
 
-// ⛔ THE SHAPES ARE THE EVIDENCE, AND EACH ONE IS A CLAIM THE AUTHOR MADE ABOUT THE TOKEN.
-//
-// `read` in backticks is the English word in monospace. `read()` is someone writing a call. That
-// difference is the whole rule: the parentheses, the CamelCase humps and the underscore are all
-// marks a writer puts on a token to say "this is a program element", and none of them appear on
-// prose by accident.
-//
-// ⚠ CamelCase requires TWO humps deliberately. `README` and `TODO` are screaming case, and a
-// single-hump `Graph` is a perfectly ordinary English word with a capital.
-
-// ⛔ THE BARE snake_case SHAPE WAS DELETED, AND THE EVIDENCE IS CROSS-REPO.
-//
-// It shipped alongside these two and never fired:
-//
-//     aify-project-graph (JavaScript)   1170 candidates -> 0 resolved
-//     Project E (C++)         270 candidates -> 0 resolved
-//
-// I kept it at 0/1170 on the grounds that deleting a shape on one repository's evidence would be
-// calibrating on that repository's NAMING CONVENTION — the error that made the legacy extractor
-// score 83.9% here and 63.1% on echoes from identical code. So the field test ran the second repo,
-// expecting (as I predicted on the record) that a C++ codebase would rescue it.
-//
-// ⚠ THE SECOND REPO DID NOT RESCUE IT. IT CONVICTED IT. Same zero, and the sample says why:
-// `comms_send` x26, `comms_share` x12, `comms_dispatch` x10, `query_voxel` x8, `get_perf` x7.
-// MCP TOOL NAMES AND CONFIG KEYS — snake_case by ECOSYSTEM convention, in both corpora,
-// regardless of the host language. My prediction was refuted on its main axis.
-//
-// ★ AND THE STRUCTURAL REASON IS THAT INVOCATION ALREADY SUBSUMES THE CASE WORTH HAVING.
-// A snake_case FUNCTION written the way people write functions is an invocation:
-//
-//     `render_frame()`  -> invocation, name render_frame     ✓ still admitted
-//     `render_frame`    -> was the bare snake shape          ✗ no longer admitted
-//
-// So the bare shape only ever caught snake_case written WITHOUT parentheses, which is exactly the
-// population with zero evidence for and a named failure mode against. dev's gate is explicit:
-// "a rule below the floor is deleted, not rescued by ranking."
-//
-// ⚠ THIS COSTS RECALL AND I AM NAMING IT RATHER THAN BURYING IT: a Python or Rust document
-// writing `parse_config` in prose, meaning the function, is now a miss. Recall is disclosed as a
-// floor by design. What is not acceptable is emitting an edge to a FUNCTION because a document
-// named a TOOL that shares its spelling — which is what this shape would do first on any repo
-// where an MCP tool is implemented by a same-named function.
-
-// ⛔ `shapeOf` WAS DELETED WITH RULE 3, ITS ONLY CALLER.
-//
-// Retiring the rule and keeping its apparatus would have left an exported, tested function that
-// nothing calls — and a test suite exercising a museum piece, which reads as coverage of a
-// capability the product no longer has. Retire the workaround with the defect.
-//
-// ⚠ The IDEA it encoded is not wrong: parentheses and CamelCase humps really are marks an author
-// puts on a token to say "this is a program element". What the measurement showed is that the mark
-// is evidence of INTENT TO NAME CODE and not evidence of WHICH code — which is why a successor
-// needs a second, document-local source of identity, the way rule 4 uses a path.
-
-const EXTRACTOR_PREFIX = 'doc_ref:';
-
-// ⛔ THE LEGACY TAG IS NAMED HERE SO THE DELETE IS AUDITABLE. An extractor owns its output and
-// clears its own tag; this one additionally clears its PREDECESSOR's, because a retired rule's
-// edges survive every subsequent run otherwise and no amount of tightening the admission rule
-// removes them. dev: "INSERT OR IGNORE alone will preserve the poison forever."
-// ⇒ THE LEDGER OWNS THIS, NOT THIS FILE. Re-exported for callers that already import it from
-// here; the value lives in `storage/edge-classes.js` beside the deletion rule that consumes it,
-// because a retired label and the delete that retires it are one fact in two places otherwise.
-export const RETIRED_EXTRACTORS = Object.freeze(edgeClass('doc_ref').retiredExtractors);
-
 const INLINE_CODE = /`([^`\n]+)`/g;
 
 // The longest dotted chain a lookup can use. `Ns::Type::method` is three; four leaves headroom
@@ -177,8 +112,8 @@ const FILE_LEVEL = new Set(FILE_LEVEL_TYPES);
  * The qualified name a node carries, or null.
  *
  * ⛔ ONE IMPLEMENTATION, BECAUSE THE SECOND ONE WAS ALREADY WRITTEN BEFORE ANYONE NOTICED.
- * `buildSymbolIndex` below has parsed `extra.qname` since it was written. When the frozen-sample
- * script needed the same value I wrote a fresh copy in `scripts/doc-ref-sample.mjs` rather than
+ * `buildSymbolIndex` below has parsed `extra.qname` since it was written. When a sampling
+ * script needed the same value I wrote a fresh copy there rather than
  * asking whether the repo already knew how to do this — the exact question that found the
  * containment bug in 1c05bde, unasked again. Two copies of a parse are two places for `qname`'s
  * shape to be assumed differently.

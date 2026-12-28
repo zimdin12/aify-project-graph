@@ -10,9 +10,9 @@
 // and relocating it into a helper module would move the orchestration, not the seam.
 
 import { join } from 'node:path';
-import { writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { loadFunctionality, validateAnchors, hasOverlay, featuresForFile, validateFeatureEdges } from '../overlay/loader.js';
+import { featuresForFile } from '../overlay/loader.js';
 
 // Canonical "real entry" detection: combines filesystem evidence (package.json
 // main/bin, shebang lines, well-known entry filenames) with graph-indexed

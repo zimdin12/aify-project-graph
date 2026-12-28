@@ -21,18 +21,7 @@ export function parseSource({ source, config }) {
   return getParser(config).parse(source);
 }
 
-export function walkNamed(node, visitor, parent = null) {
-  visitor(node, parent);
-  for (const child of node.namedChildren) {
-    walkNamed(child, visitor, node);
-  }
-}
-
 export function nodeText(node, source) {
   if (!node) return '';
   return source.slice(node.startIndex, node.endIndex);
-}
-
-export function childText(node, fieldName, source) {
-  return nodeText(node?.childForFieldName(fieldName), source);
 }

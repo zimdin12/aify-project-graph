@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import fs from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { openDb } from '../../../../mcp/stdio/storage/db.js';
 import { upsertNode } from '../../../../mcp/stdio/storage/nodes.js';
 import { upsertEdge } from '../../../../mcp/stdio/storage/edges.js';
-import { importCodeIntel } from '../../../../mcp/stdio/ingest/code-intel/importer.js';
+import { importCodeIntelEnvelope } from '../../../../mcp/stdio/ingest/code-intel/importer.js';
 
 // L2a: clangd v0.2 collection records must become real LSP_VERIFIED graph edges
 // so graph_callers / graph_impact / graph_neighbors can see clangd ground truth.
@@ -73,12 +72,10 @@ function envelope({ collectionId = 'ci-2026-05-31-aaaa', compileDbHash = 'hash00
 describe('L2a: clangd v0.2 → LSP_VERIFIED graph edges', () => {
   let dir;
   let db;
-  let tmpFile;
 
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'apg-lsp-edges-'));
     db = openDb(join(dir, 'graph.sqlite'));
-    tmpFile = join(dir, 'collection.json');
     // Pre-seed two tree-sitter symbol nodes in one file.
     upsertNode(db, {
       id: 'ts:caller_fn', type: 'Function', label: 'caller_fn',
@@ -96,8 +93,7 @@ describe('L2a: clangd v0.2 → LSP_VERIFIED graph edges', () => {
   });
 
   function importEnvelope(env) {
-    fs.writeFileSync(tmpFile, JSON.stringify(env));
-    return importCodeIntel(tmpFile, db);
+    return importCodeIntelEnvelope(env, db);
   }
 
   it('synthesizes a caller_fn → callee_fn CALLS edge with LSP_VERIFIED provenance', () => {

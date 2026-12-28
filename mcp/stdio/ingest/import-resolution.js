@@ -15,7 +15,7 @@
 // never invent a path that isn't a real file (no wrong edges).
 
 import { posix } from 'node:path';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Extension/index ladder, in priority order. TS first so a `.ts` shadowing a
@@ -225,12 +225,6 @@ export function resolveImportSpecifier({ specifier, importerFile, ctx }) {
   }
 
   return null;
-}
-
-// Existence-probe convenience used by tests / fallbacks where only a path and a
-// repoRoot are available (no prebuilt fileSet).
-export function fileExistsRepoRel(repoRoot, repoRel) {
-  try { return existsSync(join(repoRoot, repoRel)); } catch { return false; }
 }
 
 // ---- regex-based import/require scanning (CJS coverage + call-evidence map) ----

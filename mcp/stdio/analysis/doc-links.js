@@ -92,8 +92,6 @@ export const DOC_LINK_RULES = Object.freeze({
   'doc_link:path-suffix': 0.8,
 });
 
-const EXTRACTOR_PREFIX = 'doc_link:';
-
 // `[text](target)` and `[text](target "title")`. Reference-style links (`[text][ref]`) are NOT
 // handled here: their target lives in a definition elsewhere in the file, so admitting them needs
 // a second pass. Not admitting them costs recall; admitting them by guessing would cost the

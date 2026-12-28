@@ -10,7 +10,7 @@ import { shutdownAllSessions } from '../../../mcp/stdio/code-intel/live.js';
 // `evidence.translationUnitFailed` exists so that an empty caller set from a TU that never
 // compiled stops being byte-identical to a TU with no callers — the defect this whole line of
 // work is about. It was observed firing ONCE, by hand, against a real clangd
-// (scripts/probe-clangd-stdlib-env.mjs: 0 refs + translationUnitFailed on a TU including
+// (measured once: 0 refs + translationUnitFailed on a TU including
 // <cstddef>). Then:
 //   · the field test's field test could not produce a failing TU, so the firing half stayed unproven;
 //   · the suite tested `fatalIncludeErrors` in isolation and never that the verb SETS the flag.

@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../../../../mcp/stdio/storage/db.js';
-import { importCodeIntel, compactCodeIntelRecords, resynthesizeLspEdgesFromCollection } from '../../../../mcp/stdio/ingest/code-intel/importer.js';
+import { importCodeIntelEnvelope, compactCodeIntelRecords, resynthesizeLspEdgesFromCollection } from '../../../../mcp/stdio/ingest/code-intel/importer.js';
 
 function loadFixture(name) {
   return JSON.parse(fs.readFileSync(path.join(process.cwd(), 'tests/fixtures/code-intel/v02', name), 'utf8'));
@@ -11,10 +10,8 @@ function loadFixture(name) {
 
 describe('importer records collections', () => {
   it('inserts a code_intel_collections row when ingesting a v0.2 envelope', () => {
-    const tmp = path.join(os.tmpdir(), `apg-cic-${Date.now()}.json`);
-    fs.writeFileSync(tmp, JSON.stringify(loadFixture('cpp-basic-collection.json')));
     const db = openDb(':memory:');
-    const stats = importCodeIntel(tmp, db);
+    const stats = importCodeIntelEnvelope(loadFixture('cpp-basic-collection.json'), db);
     expect(stats.collectionId).toMatch(/^ci-/);
     const row = db.get('SELECT * FROM code_intel_collections WHERE collection_id=$id', { id: stats.collectionId });
     expect(row).toBeTruthy();
@@ -25,10 +22,8 @@ describe('importer records collections', () => {
   });
 
   it('records partial-status collections with operations json', () => {
-    const tmp = path.join(os.tmpdir(), `apg-cic-${Date.now()}-p.json`);
-    fs.writeFileSync(tmp, JSON.stringify(loadFixture('cpp-partial-collection.json')));
     const db = openDb(':memory:');
-    const stats = importCodeIntel(tmp, db);
+    const stats = importCodeIntelEnvelope(loadFixture('cpp-partial-collection.json'), db);
     const row = db.get('SELECT * FROM code_intel_collections WHERE collection_id=$id', { id: stats.collectionId });
     expect(row.status).toBe('partial');
     const ops = JSON.parse(row.operations_json);
@@ -41,11 +36,7 @@ describe('importer records collections', () => {
   // never pruned — and getCodeIntelEvidenceForSymbol queries across ALL
   // collections, so stale evidence resurfaced. A COMPLETE collect now prunes
   // prior same-provider collections.
-  const importEnvelope = (db, envelope) => {
-    const tmp = path.join(os.tmpdir(), `apg-cic-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
-    fs.writeFileSync(tmp, JSON.stringify(envelope));
-    return importCodeIntel(tmp, db);
-  };
+  const importEnvelope = (db, envelope) => importCodeIntelEnvelope(envelope, db);
 
   it('a complete collect prunes superseded same-provider collections (no unbounded growth)', () => {
     const db = openDb(':memory:');

@@ -675,11 +675,6 @@ export function computeProvenanceMix(db) {
     overridden_by: overriddenBy,
   };
 }
-
-function countNodeType(db, type) {
-  try { return db.get('SELECT COUNT(*) AS c FROM nodes WHERE type = $t', { t: type }).c; }
-  catch { return 0; }
-}
 // GLSL descriptor-set bindings only — excludes the language='cpp' descriptor-
 // write stash node that also reuses type='ShaderBinding'.
 function countGlslShaderBindings(db) {

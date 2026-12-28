@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { newCollectionId, rangeFromLsp } from '../lsp-records.js';
-import { pathToFileURL, fileURLToPath } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { LspClient } from '../lsp-client.js';
-import { toRepoRelative, uriToRepoRelativeSafe } from '../../ingest/code-intel/paths.js';
+import { uriToRepoRelativeSafe } from '../../ingest/code-intel/paths.js';
 import { prepareCompileDb, enumerateFirstParty } from '../compile-db.js';
 import { buildClangdSpawn } from '../resolve-clangd.js';
 import { getHeadCommit } from '../../freshness/git.js';

@@ -23,8 +23,8 @@
 
 import { join } from 'node:path';
 import { computeCoverage, openTasksByFeature, completedTaskCountsByFeature, openTasksWithoutFeatures } from './artifacts.js';
-import { loadTasksArtifact, summarizeDirtySeams, summarizeOverlayQuality, taskFeatureRefs, taskLinkStrength, taskLinkStrengthCounts } from '../overlay/quality.js';
-import { documentEvidence, buildDocumentView } from './document-view.js';
+import { taskLinkStrength, taskLinkStrengthCounts } from '../overlay/quality.js';
+import { buildDocumentView } from './document-view.js';
 
 /**
  * What the graph holds about documents, as ONE typed answer every surface renders.

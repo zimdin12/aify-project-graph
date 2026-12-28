@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { lostVerifiedLinks } from '../../../mcp/stdio/freshness/verified-links.js';
 import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
-import { importCodeIntel } from '../../../mcp/stdio/ingest/code-intel/importer.js';
+import { importCodeIntelEnvelope } from '../../../mcp/stdio/ingest/code-intel/importer.js';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
 
 const COLLECTION = new URL('../../fixtures/code-intel/v02/cpp-basic-collection.json', import.meta.url);
@@ -32,8 +32,7 @@ beforeEach(async () => {
   await ensureFresh({ repoRoot: repo });
   const collection = JSON.parse(readFileSync(COLLECTION, 'utf8'));
   collection.session = { ...collection.session, indexedCommit: git('rev-parse', 'HEAD'), uncommitted: {} };
-  writeFileSync(join(base, 'collection.json'), JSON.stringify(collection));
-  withDb((db) => importCodeIntel(join(base, 'collection.json'), db));
+  withDb((db) => importCodeIntelEnvelope(collection, db));
   expect(confirmed(), 'precondition: the collection confirms a link').toBeGreaterThan(0);
 });
 afterEach(() => { try { rmSync(base, { recursive: true, force: true }); } catch { /* win lock */ } });

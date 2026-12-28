@@ -211,7 +211,7 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T20:53:03.884Z",
+        "at": "2026-12-28T21:23:57.880Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "mcp/stdio/analysis/doc-links.js#detectDocLinks": "4629f73cfdffba35",
@@ -220,8 +220,8 @@
           "mcp/stdio/analysis/doc-refs.js#resolveSymbolChain": "4b2ef6b991abcf18"
         },
         "files": {
-          "mcp/stdio/analysis/doc-links.js": "8f871a045a90c1e0",
-          "mcp/stdio/analysis/doc-refs.js": "e3cc797f320c2d07"
+          "mcp/stdio/analysis/doc-links.js": "e84b344b8cadbe0e",
+          "mcp/stdio/analysis/doc-refs.js": "93396e0d9b234d6d"
         }
       }
     },
@@ -250,7 +250,7 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T20:53:03.884Z",
+        "at": "2026-12-28T21:23:57.880Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "scripts/lib/provider-live.mjs#readLive": "da2f30cfce953419",
@@ -259,7 +259,7 @@
         },
         "files": {
           "scripts/lib/provider-live.mjs": "eb5e005a42ee6557",
-          "mcp/stdio/query/verbs/code_intel_live.js": "c08aae67ff9189d5",
+          "mcp/stdio/query/verbs/code_intel_live.js": "e8d6de12dccfe6b2",
           "mcp/stdio/code-intel/live.js": "dfb12d5648f40a25",
           "mcp/stdio/code-intel/backends.js": "55d27a77d3cfdd61"
         }
@@ -290,14 +290,14 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T20:53:03.884Z",
+        "at": "2026-12-28T21:23:57.880Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "mcp/stdio/ingest/code-intel/importer.js#importV02Collection": "35181ff0165bf83d"
         },
         "files": {
           "mcp/stdio/code-intel/cli/code-intel-cmd.js": "09e87f6ae106d6c7",
-          "mcp/stdio/ingest/code-intel/importer.js": "e45578dd043823db"
+          "mcp/stdio/ingest/code-intel/importer.js": "282bcd0346b82892"
         }
       }
     },
@@ -374,7 +374,7 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-12-28T20:53:03.884Z",
+        "at": "2026-12-28T21:23:57.880Z",
         "by": "maintainer, read against the code",
         "symbols": {
           "mcp/stdio/brief/generator.js#generateBrief": "fba44b3a1cadad3d",
@@ -382,8 +382,8 @@
           "mcp/stdio/brief/render.js#renderJson": "67dc7f5af5b1eee6"
         },
         "files": {
-          "mcp/stdio/brief/generator.js": "33c5777290334750",
-          "mcp/stdio/brief/render.js": "38c68297c622a957"
+          "mcp/stdio/brief/generator.js": "5e231363668ae742",
+          "mcp/stdio/brief/render.js": "e864efd944febe5e"
         }
       }
     },

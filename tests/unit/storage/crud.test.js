@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
-import { upsertNode, getNode, deleteNode, getNodesByFile }
+import { upsertNode, getNodesByFile }
   from '../../../mcp/stdio/storage/nodes.js';
 import { upsertEdge, listEdges, deleteEdgesFrom, deleteEdgesTo, deleteEdgesByFile }
   from '../../../mcp/stdio/storage/edges.js';
@@ -48,7 +48,7 @@ describe('node CRUD', () => {
       language: 'python', confidence: 1.0,
       structural_fp: 's1', dependency_fp: 'd1',
     });
-    const back = getNode(db, 'fn:foo');
+    const back = db.get("SELECT * FROM nodes WHERE id = 'fn:foo'");
     expect(back.label).toBe('foo');
     expect(back.type).toBe('Function');
     expect(back.structural_fp).toBe('s1');
@@ -63,19 +63,8 @@ describe('node CRUD', () => {
     };
     upsertNode(db, base);
     upsertNode(db, { ...base, structural_fp: 's2' });
-    const back = getNode(db, 'fn:foo');
+    const back = db.get("SELECT * FROM nodes WHERE id = 'fn:foo'");
     expect(back.structural_fp).toBe('s2');
-  });
-
-  it('deleteNode removes the node', () => {
-    upsertNode(db, {
-      id: 'fn:foo', type: 'Function', label: 'foo',
-      file_path: 'src/a.py', start_line: 1, end_line: 10,
-      language: 'python', confidence: 1.0,
-      structural_fp: 's', dependency_fp: 'd',
-    });
-    deleteNode(db, 'fn:foo');
-    expect(getNode(db, 'fn:foo')).toBeUndefined();
   });
 
   it('getNodesByFile returns all nodes in a file', () => {

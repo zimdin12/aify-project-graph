@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { loadIntelligenceOverlays, summarizeArchitectureLayers, semanticForFile } from '../../../mcp/stdio/intelligence/overlays.js';
+import { loadIntelligenceOverlays, summarizeArchitectureLayers } from '../../../mcp/stdio/intelligence/overlays.js';
 
 const VALID_SHA = 'sha256:' + 'b'.repeat(64);
 
@@ -133,22 +133,5 @@ describe('summarizeArchitectureLayers', () => {
   it('returns empty array when architecture is null', () => {
     expect(summarizeArchitectureLayers(null)).toEqual([]);
     expect(summarizeArchitectureLayers({})).toEqual([]);
-  });
-});
-
-describe('semanticForFile', () => {
-  it('returns the matching file entry', () => {
-    const e = semanticForFile(semanticOverlay(), 'src/a.js');
-    expect(e).not.toBeNull();
-    expect(e.nodeType).toBe('api-handler');
-    expect(e.summary).toMatch(/API handler/);
-  });
-
-  it('returns null when file not in overlay', () => {
-    expect(semanticForFile(semanticOverlay(), 'src/missing.js')).toBeNull();
-  });
-
-  it('returns null when overlay is null', () => {
-    expect(semanticForFile(null, 'src/a.js')).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { getGitIgnored } from './git-candidates.js';
@@ -216,13 +216,6 @@ export function loadEffectiveIgnoredDirs(repoRoot, { env = process.env, skipGiti
 export function ignoreRulesHash(ignoredDirs, reads) {
   const byGit = [...ignoredDirs.gitIgnored ?? []].filter((path) => (path.endsWith('/') || reads(path)) && !ownRulesLeaveOut(path, ignoredDirs));
   return createHash('sha256').update(JSON.stringify([[...ignoredDirs].sort(), getPathPatterns(ignoredDirs), byGit.sort()])).digest('hex').slice(0, 16);
-}
-
-// Returns true if either override file exists — used by the freshness layer
-// to decide whether to bust the TTL cache so config edits apply immediately.
-export function hasAifyOverrides(repoRoot) {
-  return existsSync(join(repoRoot, '.aifyignore'))
-    || existsSync(join(repoRoot, '.aifyinclude'));
 }
 
 export function normalizeRepoRelativePath(path) {

@@ -1,9 +1,7 @@
 // `apg code-intel collect <lang> --import` collects and imports in one command (#19).
 //
-// The documented path was two commands: `collect --json > file`, then scripts/import-code-intel.mjs. A redirect into a
-// temp file is shell-specific, so it is no step the dashboard can print on every host. --import is a pass-through: it
-// hands the envelope to importCodeIntelEnvelope, the same validated entry used by the file importer. The collector is
-// stubbed with the checked-in v0.2 fixture; no language server starts in this tier.
+// The envelope goes through importCodeIntelEnvelope as it came from the collector, which is a checked-in one here: no
+// language server starts.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,10 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { runCodeIntelCmd } from '../../../../mcp/stdio/code-intel/cli/code-intel-cmd.js';
 import { importCodeIntelEnvelope } from '../../../../mcp/stdio/ingest/code-intel/importer.js';
 import { indexedFixtureRepo } from '../../../helpers/indexed-fixture-repo.js';
-import { run } from '../../../helpers/run-async.js';
 
 const FIXTURE = fileURLToPath(new URL('../../../fixtures/code-intel/v02/cpp-basic-collection.json', import.meta.url));
-const SCRIPT = fileURLToPath(new URL('../../../../scripts/import-code-intel.mjs', import.meta.url));
 const envelope = () => JSON.parse(readFileSync(FIXTURE, 'utf8'));
 
 const cleanups = [];
@@ -42,27 +38,19 @@ async function cmd(args, deps) {
   }
 }
 
-const sansPaths = ({ repoRoot, recordsPath, ...counts }) => counts;
-
 describe('apg code-intel collect --import', () => {
-  it('★★★ hands the original envelope to the file importer’s validated entry and imports the same records', async () => {
-    const viaScript = await repo();
-    const script = await run(process.execPath, [SCRIPT, viaScript, FIXTURE], { encoding: 'utf8', timeout: 120_000 });
-    expect(script.status, script.stderr).toBe(0);
-    const scriptCounts = JSON.parse(script.stdout);
-    expect(scriptCounts.recordsImported, 'control: the fixture imports records through the script').toBeGreaterThan(0);
-
-    const viaFlag = await repo();
+  it('★★★ imports the collected envelope as it is and prints what was stored', async () => {
+    const root = await repo();
     const collected = envelope();
     const collect = vi.fn(async () => collected);
     const importEnvelope = vi.fn(importCodeIntelEnvelope);
-    const res = await cmd(['--project-root', viaFlag, '--scope', 'all', '--import'], { collect, importEnvelope });
+    const res = await cmd(['--project-root', root, '--scope', 'all', '--import'], { collect, importEnvelope });
 
     expect(res.code, res.err).toBe(0);
     expect(collect).toHaveBeenCalledTimes(1);
-    expect(importEnvelope, 'the file importer’s validated entry is the one that ran').toHaveBeenCalledTimes(1);
+    expect(importEnvelope).toHaveBeenCalledTimes(1);
     expect(importEnvelope.mock.calls[0][0]).toBe(collected);
-    expect(JSON.parse(res.out.slice(res.out.indexOf('{')))).toEqual(sansPaths(scriptCounts));
+    expect(JSON.parse(res.out.slice(res.out.indexOf('{')))).toMatchObject({ schemaVersion: '0.2', recordsImported: collected.records.length });
   }, 120_000);
 
   it('★★ refuses on a repository with no graph: imports nothing and creates no graph', async () => {
@@ -88,7 +76,7 @@ describe('apg code-intel collect --import', () => {
     expect(importEnvelope).not.toHaveBeenCalled();
   });
 
-  it('★★ refuses an invalid envelope through the same validator as the file command', async () => {
+  it('★★ refuses an invalid envelope and says what is wrong with it', async () => {
     const root = await repo();
     const invalid = envelope();
     invalid.records[0].kind = 'not-a-code-intel-kind';

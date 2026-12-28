@@ -1,6 +1,6 @@
 # Schema Versions
 
-This page explains the `schemaVersion` reported by `graph_status()`.
+This page explains the `schemaVersion` in `.aify-graph/manifest.json`.
 
 ## Scope
 
@@ -72,7 +72,7 @@ When the persisted graph schema is older than the runtime expects:
 - no manual migration command is required
 
 Practical expectation:
-- if `schemaVersion` changes, the safe response is usually `graph_index(force=true)` or letting the next rebuild happen naturally
+- if `schemaVersion` changes, the safe response is usually to delete `.aify-graph/graph.sqlite` and run `apg index`, or letting the next rebuild happen naturally
 
 ### `functionality.json`
 
@@ -107,7 +107,6 @@ JSON Schema (draft-07) definitions live at:
 
 - `docs/schemas/functionality.schema.json` — functionality overlay
 - `docs/schemas/tasks.schema.json` — tasks overlay
-- `docs/schemas/code-intel-record.schema.json` — v0.1 neutral JSONL contract for optional compiler/LSP importers (legacy default)
 - `docs/schemas/code-intel-record.v0.2.schema.json` — v0.2 single record (2026-05-09): adds `collectionId`, `symbolId`/`qname`/`signature`/`container`, categorical `confidence`, `result_state`, repo-relative path enforcement
 - `docs/schemas/code-intel-collection.v0.2.schema.json` — v0.2 collection envelope (2026-05-09): provider response shape with per-operation status (`ok | partial | not_collected | unsupported`), session/freshness metadata, closed error-code set
 
@@ -120,14 +119,8 @@ npx ajv-cli validate -s docs/schemas/functionality.schema.json -d .aify-graph/fu
 npx ajv-cli validate -s docs/schemas/tasks.schema.json -d .aify-graph/tasks.json
 ```
 
-Code-intel records are newline-delimited JSON. Validate/import them through the runtime parser:
-
-```
-node scripts/import-code-intel.mjs <repoRoot> <records.jsonl>
-```
-
 ## Operator guidance
 
-- If `graph_status()` shows an unexpected `schemaVersion`, compare it to this page first.
-- If graph output looks stale or inconsistent after an upgrade, run `graph_index(force=true)`.
+- The schema version of a graph is `schemaVersion` in `.aify-graph/manifest.json`.
+- If graph output looks stale or inconsistent after an upgrade, delete `.aify-graph/graph.sqlite` and run `apg index`.
 - If overlay-driven features behave oddly after an upgrade, regenerate briefs and check overlay trust / anchor validation before rewriting the overlay by hand.

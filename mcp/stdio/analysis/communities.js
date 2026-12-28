@@ -1,16 +1,6 @@
 import createGraph from 'ngraph.graph';
 import * as leiden from 'ngraph.leiden';
 
-const SUMMARY_EXCLUDED_TYPES = new Set([
-  'External',
-  'Repository',
-  'File',
-  'Module',
-  'Directory',
-  'Document',
-  'Config',
-]);
-
 /**
  * Run Leiden community detection on the graph stored in SQLite.
  * Reads nodes + edges, builds an ngraph, runs Leiden, writes
@@ -127,31 +117,4 @@ function seededRandom(seed) {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-/**
- * Get community summary: for each community, list the top members by edge count.
- */
-export function communitySummary(db, topPerCommunity = 5) {
-  const rows = db.all(`
-    SELECT n.id, n.label, n.type, n.file_path, json_extract(n.extra, '$.community_id') AS community_id,
-           (SELECT count(*) FROM edges e WHERE e.to_id = n.id) AS fan_in
-    FROM nodes n
-    WHERE json_extract(n.extra, '$.community_id') IS NOT NULL
-      AND n.type NOT IN ('External', 'Repository', 'File', 'Module', 'Directory', 'Document', 'Config')
-    ORDER BY community_id, fan_in DESC
-  `);
-
-  const groups = new Map();
-  for (const r of rows) {
-    if (SUMMARY_EXCLUDED_TYPES.has(r.type)) continue;
-    const cid = r.community_id;
-    if (!groups.has(cid)) groups.set(cid, []);
-    const members = groups.get(cid);
-    if (members.length < topPerCommunity) {
-      members.push({ label: r.label, type: r.type, file_path: r.file_path, fan_in: r.fan_in });
-    }
-  }
-
-  return groups;
 }

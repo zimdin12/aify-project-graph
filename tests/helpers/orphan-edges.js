@@ -36,8 +36,7 @@
  * then added a caller WITHOUT that control three lines later, in the same commit that wrote the sentence
  * (`corpus-attestation.test.js:191`) — and that is a CHUNK ROLLBACK test, where a near-empty graph is a
  * realistic state rather than a hypothetical one. ⇒ A CONTRACT IN A HEADER IS A NOTE, and mine degraded
- * inside an hour in the file that declared it. The rule is the same one applied to the coverage limb in
- * `scripts/lib/coverage-verdict.mjs`: A CHECK THAT CANNOT TELL WHICH OF TWO WORLDS IT IS IN MUST NOT REPORT
+ * inside an hour in the file that declared it. The rule: A CHECK THAT CANNOT TELL WHICH OF TWO WORLDS IT IS IN MUST NOT REPORT
  * EITHER. An empty graph and a perfectly consistent one produce the IDENTICAL `{from:0,to:0}`.
  *
  * ⚠ THIS MAKES IT A GUARD RATHER THAN A REPORTER, AND EVERY CALLER INHERITS THAT — the dashboard maintainer's

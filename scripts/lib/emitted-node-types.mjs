@@ -1,6 +1,6 @@
 // EMITTED NODE TYPES BY AST, NOT BY SPELLING.
 //
-// ⛔ ROUND 1 — THE SAME DEFECT AS `module-graph.mjs`, ONE FILE AWAY FROM ITS HEADER. That file opens
+// ⛔ ROUND 1 — THE SAME DEFECT AS IN AN EARLIER SCAN OF IMPORTS (removed since). Its header opened
 // by explaining that a cycle gate matching `/from\s+'\.\/packet\.js'/` let a double-quoted import
 // through. I then wrote a producer inventory matching `/type:\s*'([A-Z][A-Za-z]+)'/` and called it
 // "every literally-emitted type". the reviewer executed it: `type: "X"`, `"type": "X"` and
