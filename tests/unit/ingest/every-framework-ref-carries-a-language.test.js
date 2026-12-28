@@ -76,7 +76,10 @@ const FIXTURES = {
   },
   // Emits only bridge / ungated relations (LOADS_SHADER, DECLARES_BINDING, IMPORTS), so it has no
   // hard-gated ref to carry a language on. Present here so the directory enumeration stays complete.
-  'shader_bindings.js': { 'shaders/a.frag': 'layout(binding = 0) uniform sampler2D tex;\n' },
+  'shader_bindings.js': {
+    'shaders/a.frag': 'layout(binding = 0) uniform sampler2D tex;\n',
+    'src/pass.cpp': 'void Pass::create() { load("shaders/a.frag"); }\n',
+  },
   'cmake.js': { 'CMakeLists.txt': 'add_executable(app main.cpp)\n' },
   'virtual_overrides.js': { 'src/a.cpp': 'class A { virtual void f(); };\n' },
 };
@@ -158,5 +161,40 @@ describe('every framework plugin declares a language on the refs the resolver ha
     expect(offenders, 'a hard-gated ref without a language cannot resolve — it becomes an External '
       + 'stub beside the real symbol. Carry the language the plugin already computed, as invokesRef '
       + 'does; do NOT add an entry to the resolver language map.').toEqual([]);
+  });
+});
+
+describe('a file that waits for a commit', () => {
+  let root;
+  beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'apg-fwwait-')); });
+  afterEach(() => { try { rmSync(root, { recursive: true, force: true }); } catch { /* ignore */ } });
+
+  // Each plugin lists the project's files itself. One that forgets `waiting` brings a scratch file into the graph, and its
+  // declarations can take the place of the committed ones.
+  it.each(pluginFileNames().filter((file) => file !== 'virtual_overrides.js'))('is not read by %s', async (file) => {
+    const plugin = await loadPlugin(file);
+    writeRepo(root, FIXTURES[file]);
+    const foundIn = async (waiting) => {
+      const { nodes = [], edges = [], refs = [] } = await plugin.enrich({ repoRoot: root, result: { nodes: [], edges: [], refs: [] }, waiting }) ?? {};
+      return { paths: new Set([...nodes.map((node) => node.file_path), ...refs.map((ref) => ref.source_file)]), all: nodes.length + edges.length + refs.length };
+    };
+    const read = [...(await foundIn(new Set())).paths];
+    expect(read.length, 'control: the plugin finds something in its sample').toBeGreaterThan(0);
+    for (const path of read) expect((await foundIn(new Set([path]))).paths, path).not.toContain(path);
+    expect((await foundIn(new Set(Object.keys(FIXTURES[file])))).all).toBe(0);
+  });
+
+  it('gives a committed Laravel route no middleware through an alias of its own', async () => {
+    const plugin = await loadPlugin('laravel.js');
+    writeRepo(root, {
+      'composer.json': FIXTURES['laravel.js']['composer.json'],
+      'routes/web.php': "<?php\nRoute::get('/orders', [OrderController::class, 'index'])->middleware('scratch');\n",
+      'app/Http/Kernel.php': "<?php\nclass Kernel { protected $routeMiddleware = ['scratch' => \\App\\Http\\Middleware\\Scratch::class]; }\n",
+    });
+    const refs = async (waiting) => (await plugin.enrich({ repoRoot: root, result: { nodes: [], edges: [], refs: [] }, waiting }))
+      .refs.map((ref) => `${ref.relation} ${ref.target}`).sort();
+    expect(await refs(new Set()), 'control: a committed alias is followed')
+      .toEqual(['INVOKES OrderController.index', 'PASSES_THROUGH OrderController.index', 'PASSES_THROUGH Scratch.handle']);
+    expect(await refs(new Set(['app/Http/Kernel.php']))).toEqual(['INVOKES OrderController.index']);
   });
 });

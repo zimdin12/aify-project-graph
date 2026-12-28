@@ -78,4 +78,88 @@ describe('the untracked deferral is scoped to files the graph does NOT already h
     expect(await hasSymbol(repo, 'scopeScratch'),
       'a brand-new untracked file must NOT be dragged in by an incremental run').toBe(false);
   }, 120_000);
+
+  // The filesystem sweep and the framework plugins list files themselves. Whatever one of them takes from a new file also
+  // counts as "the graph holds it", so the refresh after that reads the whole file.
+  it.each([
+    ['a route', 'src/scratch.js', "const app = require('express')();\napp.get('/scratch', scratchHandler);\nfunction scratchHandler(){}\n"],
+    ['a build target', 'tools/CMakeLists.txt', 'add_executable(scratch_tool scratch.c)\n'],
+    ['a document', 'SCRATCH.md', '# Scratch\n'],
+    ['an entry point', 'main.js', 'export function scratchMain(){}\n'],
+  ])('leaves %s of a new untracked file out at the next commits, and reads it once it is committed', async (_what, path, text) => {
+    const { graphIndex } = await import('../../../mcp/stdio/query/verbs/index.js');
+    const { openExistingDb } = await import('../../../mcp/stdio/storage/db.js');
+    const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: 'pipe' });
+    const paths = () => {
+      const db = openExistingDb(join(repo, '.aify-graph', 'graph.sqlite'));
+      try { return new Set(db.all("SELECT DISTINCT file_path FROM nodes WHERE type != 'Directory'").map((row) => row.file_path)); }
+      finally { db.close?.(); }
+    };
+    const commitAndRefresh = async (name) => {
+      writeFileSync(join(repo, 'src', `${name}.js`), `const app = require('express')();\napp.get('/${name}', ${name});\nfunction ${name}(){}\n`);
+      git('add', `src/${name}.js`);
+      git('commit', '-qm', name);
+      await graphIndex({ repoRoot: repo, force: false });
+      return paths();
+    };
+
+    repo = makeRepo();
+    writeFileSync(join(repo, 'package.json'), '{ "dependencies": { "express": "4" } }\n');
+    git('add', '-A');
+    git('commit', '-qm', 'express');
+    await graphIndex({ repoRoot: repo, force: false });
+
+    mkdirSync(join(repo, path, '..'), { recursive: true });
+    writeFileSync(join(repo, path), text);
+    for (const name of ['first', 'second']) {
+      const held = await commitAndRefresh(name);
+      expect(held, 'control: the refresh read what was committed').toContain(`src/${name}.js`);
+      expect(held).not.toContain(path);
+    }
+
+    git('add', '-A');
+    git('commit', '-qm', 'no longer scratch');
+    await graphIndex({ repoRoot: repo, force: false });
+    expect(paths()).toContain(path);
+  }, 120_000);
+
+  it('keeps the committed build targets and exactly their links beside an untracked copy of them', async () => {
+    const { graphIndex } = await import('../../../mcp/stdio/query/verbs/index.js');
+    const { openExistingDb } = await import('../../../mcp/stdio/storage/db.js');
+    const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: 'pipe' });
+    const build = () => {
+      const db = openExistingDb(join(repo, '.aify-graph', 'graph.sqlite'));
+      try {
+        return {
+          targets: db.all("SELECT label, file_path AS path FROM nodes WHERE type IN ('BuildTarget', 'BuildTest') ORDER BY label").map(({ label, path }) => `${label} in ${path}`),
+          links: db.all("SELECT f.label AS a, e.relation AS r, t.label AS b FROM edges e JOIN nodes f ON f.id = e.from_id JOIN nodes t ON t.id = e.to_id WHERE e.extractor = 'cmake' ORDER BY r").map(({ a, r, b }) => `${a} ${r} ${b}`),
+        };
+      } finally { db.close?.(); }
+    };
+    const CMAKE = 'add_library(core core.cpp)\nadd_executable(app main.cpp)\ntarget_link_libraries(app core)\nadd_test(NAME app_test COMMAND app)\n';
+    repo = makeRepo();
+    mkdirSync(join(repo, 'app'));
+    writeFileSync(join(repo, 'app', 'CMakeLists.txt'), CMAKE);
+    git('add', '-A');
+    git('commit', '-qm', 'build');
+    await graphIndex({ repoRoot: repo, force: false });
+    const before = build();
+    expect(before).toEqual({
+      targets: ['app in app/CMakeLists.txt', 'app_test in app/CMakeLists.txt', 'core in app/CMakeLists.txt'],
+      links: ['app LINKS core', 'app_test RUNS app'],
+    });
+
+    // The names of the folders put one copy before and one after the committed file, in whatever order they are read.
+    for (const copy of ['aaa', 'zzz']) { mkdirSync(join(repo, copy)); writeFileSync(join(repo, copy, 'CMakeLists.txt'), CMAKE); }
+    // Both ends of this link are committed targets.
+    writeFileSync(join(repo, 'extra.cmake'), 'target_link_libraries(core app)\n');
+    for (const name of ['one', 'two']) {
+      writeFileSync(join(repo, 'src', `${name}.js`), `export function ${name}(){}\n`);
+      git('add', `src/${name}.js`);
+      git('commit', '-qm', name);
+      await graphIndex({ repoRoot: repo, force: false });
+      expect(await hasSymbol(repo, name), 'control: the refresh ran').toBe(true);
+      expect(build()).toEqual(before);
+    }
+  }, 120_000);
 });

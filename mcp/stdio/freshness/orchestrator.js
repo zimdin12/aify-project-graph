@@ -380,12 +380,13 @@ export async function ensureFresh({
       db.exec('DELETE FROM nodes_fts; DELETE FROM edges; DELETE FROM nodes;');
 
       // One answer from git for the whole run: the sweep and the import resolver must see the same files.
-      const gitCandidates = getGitCandidateFiles(repoRoot);
+      const gitCandidates = without(getGitCandidateFiles(repoRoot), waitsForCommit);
       const special = await sweepFilesystem({ repoRoot, ignoredDirs: effectiveIgnoredDirs, gitCandidates });
       const specialPlugins = await applyFrameworkPlugins({
         repoRoot,
         result: { nodes: [], edges: [], refs: [] },
         plugins: FRAMEWORK_PLUGINS,
+        waiting: waitsForCommit,
       });
 
       // Batch all inserts in a transaction for performance
@@ -722,6 +723,9 @@ function shouldDeferUntrackedFreshness(db, filePath, entry) {
   if (!entry?.untracked) return false;
   return getNodesByFile(db, filePath).length === 0;
 }
+
+/** Git's files without those that wait for a commit; null stays null where git does not answer. */
+const without = (files, waiting) => (files && waiting.size > 0 ? new Set([...files].filter((path) => !waiting.has(path))) : files);
 
 /** What decides which files a build reads, besides the files themselves. The manifest keeps it for the next refresh. */
 const whatThisBuildReads = (ignoredDirs) => ({ extractedExtensions: EXTRACTED_EXTENSIONS, ignoreRules: ignoreRulesHash(ignoredDirs, hasLanguageConfig) });

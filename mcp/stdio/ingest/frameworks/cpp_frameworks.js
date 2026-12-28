@@ -148,11 +148,11 @@ export const cppFrameworksPlugin = createFrameworkPlugin({
     return hasCppIndicators(repoRoot);
   },
 
-  async enrich({ repoRoot, result }) {
+  async enrich({ repoRoot, result, waiting }) {
     const nodes = [...result.nodes];
     const refs = [...result.refs];
 
-    const files = await walkFiles(repoRoot, languageExtensions('cpp'));
+    const files = await walkFiles(repoRoot, languageExtensions('cpp'), { waiting });
     for (const abs of files) {
       const content = await tryReadFile(abs);
       if (!content) continue;

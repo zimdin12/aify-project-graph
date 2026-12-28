@@ -179,15 +179,15 @@ export const laravelRoutesPlugin = createFrameworkPlugin({
     }
   },
 
-  async enrich({ repoRoot, result }) {
+  async enrich({ repoRoot, result, waiting = new Set() }) {
     const nodes = [...result.nodes];
     const refs = [...result.refs];
     const routesDir = join(repoRoot, 'routes');
 
     let kernelConfig = { aliases: new Map(), groups: new Map() };
     try {
-      const kernelContent = await readFile(join(repoRoot, 'app', 'Http', 'Kernel.php'), 'utf8');
-      kernelConfig = parseKernelConfig(kernelContent);
+      const kernel = 'app/Http/Kernel.php';
+      if (!waiting.has(kernel)) kernelConfig = parseKernelConfig(await readFile(join(repoRoot, kernel), 'utf8'));
     } catch {
       // No Kernel.php — route invoke refs still work.
     }
@@ -195,7 +195,7 @@ export const laravelRoutesPlugin = createFrameworkPlugin({
     let routeFiles = [];
     try {
       routeFiles = (await readdir(routesDir, { withFileTypes: true }))
-        .filter((entry) => entry.isFile() && entry.name.endsWith('.php'))
+        .filter((entry) => entry.isFile() && entry.name.endsWith('.php') && !waiting.has(`routes/${entry.name}`))
         .map((entry) => entry.name);
     } catch {
       return result;
