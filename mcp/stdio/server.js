@@ -295,9 +295,7 @@ const DEFAULT_TOOL_NAMES = new Set([
 //
 // The rule each entry follows: keep (a) what the verb is for, and (b) when to
 // distrust its answer. Everything else — parameter detail, resume semantics,
-// output schema, worked examples, measurement history — is already carried by
-// the skills (verified: every clause removed here appears in skill/SKILL.md,
-// skill/references/workflow.md, or skills/cpp-inner-loop) and is dropped from here.
+// output schema, worked examples, measurement history — was dropped from here.
 //
 // (b) is not optional. Several of these verbs answer questions where a confident
 // wrong answer deletes code — graph_callers undercounts C++ dispatch,

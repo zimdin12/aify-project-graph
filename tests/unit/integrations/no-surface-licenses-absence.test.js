@@ -3,8 +3,7 @@
 // evidence.exhaustive is never issued (index_population_unattested), so every returned caller set is a floor and only
 // bounded manual checks are still required. Yet the always-loaded server instructions called an lsp-verified banner a "safe basis
 // for no callers / dead code / safe to delete", and five install guides and a shipped skill said absence claims "gate
-// on evidence.exhaustive === true". skill-safety-contract.test.js guarded one skill; the same sentence lived on in the
-// others. The population here is DERIVED from the tree, so a new guide or skill is covered without editing this test.
+// on evidence.exhaustive === true". The population here is DERIVED from the tree, so a new guide is covered without editing this test.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { relative } from 'node:path';
@@ -21,8 +20,7 @@ function licensingSentences(text) {
 describe('no instruction surface licenses an absence claim', () => {
   it('★★★ the derived population is the real one (control)', () => {
     const names = SURFACES.map((f) => relative(ROOT, f).replaceAll('\\', '/'));
-    expect(names).toEqual(expect.arrayContaining(['README.md', 'install.claude.md', 'mcp/stdio/server-instructions.js']));
-    expect(names.some((n) => n.startsWith('integrations/') && n.endsWith('SKILL.md'))).toBe(true);
+    expect(names).toEqual(expect.arrayContaining(['README.md', 'AGENTS.md', 'install.md', 'mcp/stdio/server-instructions.js']));
   });
 
   it('★★★ the detector finds the retired sentence and passes its withdrawn form (control)', () => {

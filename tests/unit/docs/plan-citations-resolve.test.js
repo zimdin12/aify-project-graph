@@ -107,7 +107,7 @@ describe('every file the plan cites resolves to exactly one file', () => {
     expect(active.length, 'no active plan found — the gate is watching nothing')
       .toBeGreaterThan(0);
     expect(active, 'the current plan must be gated')
-      .toContain('docs/PLAN-2026-09-08-simplify-and-reach.md');
+      .toContain('docs/PLAN-2026-09-20-dashboard-seam.md');
     // The superseded plan now lives in docs/archive (#17), out of this scan, so the filter's discriminating half is
     // checked on its real banner: a superseded plan left at the root would be excluded, not gated.
     expect(SUPERSEDED.test(readFileSync(join(REPO, 'docs/archive/PLAN-2026-09-06-two-tags.md'), 'utf8')),

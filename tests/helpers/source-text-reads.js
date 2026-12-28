@@ -86,7 +86,6 @@ export const KNOWN_PRODUCT_SOURCE_READERS = new Set([
   'tests/unit/extractor-labels-have-one-writer.test.js',
   'tests/unit/ingest/extraction-reports-its-coverage.test.js',
   'tests/unit/ingest/identity-helpers-have-one-owner.test.js',
-  'tests/unit/integrations/legacy-collector-is-never-the-recommendation.test.js',
   'tests/unit/integrations/no-surface-claims-bundled-clangd.test.js',
   'tests/unit/integrations/no-surface-licenses-absence.test.js',
   'tests/unit/integrations/refresh-docs-parity.test.js',

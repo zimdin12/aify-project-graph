@@ -825,7 +825,7 @@ export const codeIntelReferences = usingSessions(async function codeIntelReferen
   //
   // ⛔ LANGUAGE-SCOPED, and the C++ case differs BY MECHANISM, not by degree: a new .cpp absent from
   // compile_commands.json is never seen by clangd at all. That limitation is separate from
-  // uncommitted-ness, is already documented in the safe-to-delete skill, and is not what this note
+  // uncommitted-ness, is known, and is not what this note
   // is about.
   let refs = (await session.client.references(uri, pos)) || [];
   let resultState = refs.length > 0 ? 'found' : 'not_found_after_retry';

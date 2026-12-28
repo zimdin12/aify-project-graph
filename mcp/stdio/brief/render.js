@@ -358,7 +358,7 @@ export function renderAgentMarkdown(data) {
     const featBroken = data.overlayHealth?.broken?.length || 0;
     if (lint.length || (featTotal > 0 && featBroken === featTotal)) {
       const detail = lint[0] || `all ${featTotal} features resolve 0 anchors against the current graph`;
-      lines.push(`⚠ OVERLAY DEGRADED: ${featBroken}/${featTotal} features resolve no anchors — ${detail}. The FEATURE map below is unreliable; migrate functionality.json (schema: docs/schemas/functionality.schema.json) or rebuild the map (aify-project-graph skill, references/feature-map.md).`);
+      lines.push(`⚠ OVERLAY DEGRADED: ${featBroken}/${featTotal} features resolve no anchors — ${detail}. The FEATURE map below is unreliable; repair the anchors in .aify-graph/functionality.json (schema: docs/schemas/functionality.schema.json).`);
     }
   }
   if (entries.length) {

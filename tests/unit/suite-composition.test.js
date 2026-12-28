@@ -182,14 +182,6 @@ const KNOWN_SOURCE_CONTRACT = new Set([
   // ⚠ NOT fully source-only in fact: the profile it checks against comes from the REAL server
   //   over stdio, not from a copy of the constant, so a listing change is caught behaviourally.
   //   The classifier cannot see that half; recording it here rather than arguing with it.
-  // ⚠ ADDED 2026-08-19. The artifact under test IS TEXT — a marker inside shipped markdown that
-  //   lets an INSTALLED copy be recognised as stale by whoever reads it. There is no runtime
-  //   seam because the thing being asserted never executes: skills are copied to a user's
-  //   profile and read by an agent, not called. Building a behavioural harness here would mean
-  //   inventing an execution path the artifact does not have.
-  // ⚠ It also derives its runtime list from the directory rather than naming four, so a fifth
-  //   integration cannot ship unstamped just because nobody edited the test.
-  'unit/integrations/skill-safety-contract.test.js',
   'unit/query/remedy-names-a-reachable-verb.test.js',
   'unit/query/packet-route-inventory.test.js',
   //   ↳ ⚠ THE ARGUMENT THAT PUT THIS HERE WAS WRONG, AND THE ENTRY SURVIVES ON A SMALLER
@@ -246,13 +238,6 @@ const KNOWN_SOURCE_CONTRACT = new Set([
   //     derived audit count and the total load count, and a parser control feeds it all three
   //     spellings present in the tree — including the ALIASING destructure whose omission made this
   //     guard's first run a false positive.
-  'unit/integrations/skill-parity.test.js',
-  //   ↳ The artifact under test is markdown we SHIP. There is no code whose behaviour this
-  //     stands in for: the four SKILL.md trees are the product, and "these four files agree,
-  //     use LF, and contain no '' escape corruption" is a statement about bytes. The
-  //     body-parity half could be delegated to `scripts/sync-skills.mjs --check`, but the
-  //     CRLF, quote-corruption and orphan-file arms — each of which caught a real shipped
-  //     defect — have no runtime surface at all.
   // 'unit/query/response-budget.test.js' — reclassified 2026-08-11 when the classifier
   //   learned to see dynamic `await import()`. It was already running code; the
   //   heuristic could not see it. Not a conversion, a measurement fix.

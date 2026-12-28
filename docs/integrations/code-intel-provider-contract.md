@@ -84,5 +84,4 @@ apg code-intel serve-lsp <language>
 **Downstream project templates** (drop in the root of a C++ project that uses APG):
 
 - `docs/integrations/lsp.json.example` → copy as `.lsp.json` for Claude Code native LSP routing through `aify-code-intel serve-lsp cpp`.
-- `docs/integrations/mcp.json.example` → copy as `.mcp.json` to expose APG's MCP server (graph_packet, graph_collect_code_intel, …) to Claude per-repo.
 - `docs/integrations/pi-lsp.json.example` → copy as `.pi-lsp.json` for Pi native LSP routing through the same wrapper.
