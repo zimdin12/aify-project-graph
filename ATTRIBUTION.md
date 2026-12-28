@@ -49,23 +49,13 @@ are reimplemented from
 No source code is copied verbatim; the type shapes differ (our JS+SQLite vs
 their TS) so these are heuristics reimplemented.
 
-## codegraph
-
-The packet `clampToBudget` skeletonize-before-drop behavior in
-`mcp/stdio/query/verbs/packet.js` (Tier-1 collapse directory-prefixed list
-items, Tier-2 header+count, Tier-3 drop only as last rail, never dropping the
-target section) is adapted from codegraph (#564/#569), MIT licensed. Pattern
-reimplemented, not copied.
-
 ## 2026-06 reference-borrow sweep (additional)
 
 From **codegraph** (MIT), patterns reimplemented (no code copied):
-- Dynamic-dispatch boundary detection (#687) — `mcp/stdio/query/dynamic-boundaries.js`,
-  surfaced in `graph_trace`'s failure path.
+- Blanking comments and strings before a scan (#687) — `mcp/stdio/query/dynamic-boundaries.js`.
 - Class instantiation (`new Foo()`) as a caller/callee edge (#774/#804).
 - TS/JS class-field-by-value classification (38eb4e6) — arrow/fn-expr fields
   become methods, data fields don't (`languages/_js_symbols.js`).
-- Windows backslash path args in verbs (0171785) — `mcp/stdio/util/paths.js`.
 
 From **graphify** (MIT at the time of these commits — see the licence note in the graphify section
 above; the project is Apache-2.0 from 2026-07-22): renamed default-export resolution (6dc23db) and

@@ -29,16 +29,16 @@
       "tags": ["freshness"]
     },
     {
-      "id": "query-verbs",
-      "label": "MCP query verbs",
-      "description": "Graph query surface exposed as MCP tools: lookup, path, impact, callers, report.",
+      "id": "provider-answers",
+      "label": "Answers for the dashboard",
+      "description": "One worker reads a question per line and answers it from the graph, a language server or the text of the commit.",
       "anchors": {
-        "symbols": ["graphLookup", "graphPath", "graphImpact", "graphCallers", "graphReport"],
-        "files": ["mcp/stdio/query/verbs/*", "mcp/stdio/query/renderer.js"]
+        "symbols": ["runProvide", "answerRequest", "readCallers"],
+        "files": ["scripts/lib/provider-*.mjs"]
       },
-      "tests": ["tests/integration/verbs.test.js"],
+      "tests": ["tests/unit/scripts/provider-worker.test.js"],
       "source": "user",
-      "tags": ["query", "mcp"]
+      "tags": ["provider"]
     },
     {
       "id": "brief-artifacts",

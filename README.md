@@ -1,9 +1,8 @@
 # aify-project-graph
 
 Reads a code repository into a small local database, the graph, and answers questions about it: where a name is
-declared, who calls it, which files use a file. Coding agents ask through
-[aify-dashboard](https://github.com/zimdin12/aify-dashboard), which connects those answers with features, tasks and
-documents. The graph has no tools or skills of its own for agents.
+declared, who calls it, which files use a file. Coding agents ask through aify-dashboard, a service that is not public,
+which connects those answers with features, tasks and documents. The graph has no tools or skills of its own for agents.
 
 ## How agents use it
 

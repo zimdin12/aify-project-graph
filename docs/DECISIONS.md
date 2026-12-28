@@ -57,7 +57,7 @@ Each source is `path:line` followed by words found on that line, so a moved note
 | 2026-09-08 | Files over 400 lines of code may only shrink; 1,000 is a hard ceiling. | CURRENT | n/a | Yes, `tests/unit/source-files-do-not-grow.test.js` | `docs/PLAN-2026-09-08-simplify-and-reach.md:365` "A door now holds the line" |
 | 2026-09-08 | Freeze embedding expansion until a real discovery task needs it. | CURRENT | n/a | n/a | `docs/PLAN-2026-09-08-simplify-and-reach.md:67` "FREEZE" |
 | 2026-09-08 | T3's heading-rank precision signal was measured and not built. | CURRENT | n/a | n/a | `docs/PLAN-2026-09-08-simplify-and-reach.md:319` "NOT BUILT" |
-| 2026-09-08 | Retire `APG_AUTO_SYNC` and `startAutoSync`. | CURRENT | n/a | Yes. Only a comment names it (`mcp/stdio/sync/watcher.js`). | `docs/PLAN-agent-knowledge-system.md:62` "RETIRED 2026-09-08" |
+| 2026-09-08 | Retire `APG_AUTO_SYNC` and `startAutoSync`. | CURRENT | n/a | Yes. The code is deleted. | `docs/PLAN-agent-knowledge-system.md:62` "RETIRED 2026-09-08" |
 
 ## Verbs, evidence and indexing
 
