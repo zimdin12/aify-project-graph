@@ -146,31 +146,6 @@ export function confirmFeature(repoRoot, feature, { by, at }) {
   return { at, by, symbols: present(current.symbols), files: present(current.files) };
 }
 
-// Counts across a feature map, plus the changed features by name, for graph_health.
-export function summarizeConfirmations(repoRoot, features, { sample = 5 } = {}) {
-  const rows = features.map((f) => ({ id: f.id, status: confirmationStatus(repoRoot, f) }));
-  const count = (state) => rows.filter((r) => r.status.state === state).length;
-  return {
-    changed: count(CONFIRMATION_STATES.CHANGED),
-    unchanged: count(CONFIRMATION_STATES.UNCHANGED),
-    unconfirmed: count(CONFIRMATION_STATES.UNCONFIRMED),
-    changedSample: rows
-      .filter((r) => r.status.state === CONFIRMATION_STATES.CHANGED)
-      .slice(0, sample)
-      .map((r) => ({ id: r.id, confirmedAt: r.status.at, changes: r.status.changes.map((c) => `${c.change}: ${c.anchor}`) })),
-  };
-}
-
-// summarizeConfirmations for a caller that must not fail on it (graph_health): a failure is returned as
-// `{ error }`, which the caller reports, never as zero changed.
-export function readConfirmations(repoRoot, features) {
-  try {
-    return summarizeConfirmations(repoRoot, features);
-  } catch (err) {
-    return { error: String(err?.message ?? err).slice(0, 120) };
-  }
-}
-
 // The state of one feature. `changed` is decided by SYMBOLS; file changes are reported beside it.
 // A feature with no watchable symbols falls back to its files, so it is never silently always-unchanged.
 export function confirmationStatus(repoRoot, feature) {

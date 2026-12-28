@@ -9,9 +9,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  codeIntelDiagnostics, codeIntelReferences, codeIntelDefinitions, codeIntelHover, codeIntelSymbols,
+  codeIntelDiagnostics, codeIntelReferences, codeIntelDefinitions,
 } from '../../../mcp/stdio/query/verbs/code_intel_live.js';
-import { codeIntelHierarchy } from '../../../mcp/stdio/query/verbs/code_intel_hierarchy.js';
 
 const repoRoot = mkdtempSync(join(tmpdir(), 'apg-unmapped-'));
 const spawn = { command: 'apg-no-such-language-server-binary', args: [] };
@@ -19,9 +18,6 @@ const VERBS = {
   diagnostics: (file) => codeIntelDiagnostics({ repoRoot, files: [file], spawn }),
   references: (file) => codeIntelReferences({ repoRoot, file, line: 1, col: 1, spawn }),
   definitions: (file) => codeIntelDefinitions({ repoRoot, file, line: 1, col: 1, spawn }),
-  hover: (file) => codeIntelHover({ repoRoot, file, line: 1, col: 1, spawn }),
-  symbols: (file) => codeIntelSymbols({ repoRoot, file, spawn }),
-  hierarchy: (file) => codeIntelHierarchy({ repoRoot, file, line: 1, col: 1, kind: 'callers', spawn }),
 };
 const codeOf = (out) => out?.errors?.[0]?.code ?? out?.status;
 

@@ -819,7 +819,7 @@ export function computeDigest(db, { budget = 6000, architecture = null } = {}) {
   if (hotspots[0]) questions.push(`Is ${hotspots[0].label} (deg ${hotspots[0].degree}) doing too much — a god object to split?`);
   if (prov.total_call_edges && prov.lsp_verified_pct < 100) {
     const heur = prov.total_call_edges - (prov.by_provenance?.LSP_VERIFIED || 0);
-    if (heur > 0) questions.push(`${heur} of ${prov.total_call_edges} call edges are heuristic (${prov.lsp_verified_pct}% LSP-verified) — run graph_collect_code_intel + verify before any "no callers" claim.`);
+    if (heur > 0) questions.push(`${heur} of ${prov.total_call_edges} call edges are heuristic (${prov.lsp_verified_pct}% LSP-verified) — run apg code-intel collect + verify before any "no callers" claim.`);
   }
   if (cycles.length) questions.push(`Break the import cycle ${cycles[0].slice(0, 3).join(' → ')}${cycles[0].length > 3 ? ' → …' : ''}?`);
   if (bridges[0]) questions.push(`Is the ${bridges[0].from} ↔ ${bridges[0].to} coupling (highest-betweenness bridge, ${bridges[0].count} edge${bridges[0].count === 1 ? '' : 's'}) an intended seam, or a leak that fragments if cut?`);

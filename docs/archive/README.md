@@ -7,6 +7,4 @@ shipped or changed.
 
 **Which recorded decisions still apply:** `docs/DECISIONS.md`. Notes it marks superseded move here.
 
-**Current sources of truth:** `CHANGELOG.md`, `docs/reference-pull-and-audit-2026-06-12.md`,
-`docs/how-it-works.html`, `docs/known-limitations.md`, and the live skills /
-`server-instructions.js`.
+**Current sources of truth:** `README.md`, `install.md`, `docs/known-limitations.md` and `CHANGELOG.md`.

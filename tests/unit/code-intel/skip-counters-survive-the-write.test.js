@@ -30,7 +30,6 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { importV02Collection } from '../../../mcp/stdio/ingest/code-intel/importer.js';
 import { getLatestCollection } from '../../../mcp/stdio/code-intel/query.js';
-import { graphHealth } from '../../../mcp/stdio/query/verbs/health.js';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
 
 // Distinct primes, so a value arriving in the wrong field is a visible mismatch rather
@@ -125,38 +124,6 @@ describe('skip counters survive every layer', () => {
 
     expect(latest.positionGuessSkipped, 'nothing skipped is a FACT, not an absence').toBe(0);
     expect(latest.refsTruncatedSymbols).toBe(0);
-  }, 30_000);
-
-  it('★★ the counters reach graph_health and turn the coverage rate into a FLOOR', async () => {
-    // The fifth layer and the reason the other four matter. `coverageIsFloor` is the
-    // structured form of "do not read the gap as no callers" — skipped symbols are absent
-    // from the numerator but present in the denominator, so the percentage is a lower
-    // bound. The old file asserted the SENTENCE existed in health.js; this asserts the
-    // verdict is reached for a repo where symbols were actually skipped.
-    repoRoot = await makeRepo();
-    roundTrip({ positionGuessSkipped: SKIPPED, refsTruncatedSymbols: TRUNCATED });
-
-    const raw = await graphHealth({ repoRoot });
-    const h = typeof raw === 'string' ? JSON.parse(raw) : raw;
-
-    expect(h.codeIntel?.positionGuessSkipped, 'the counter must arrive at the health layer').toBe(SKIPPED);
-    expect(h.codeIntel?.refsTruncatedSymbols).toBe(TRUNCATED);
-    expect(h.codeIntel?.coverageIsFloor, 'a rate computed over unasked symbols is a floor').toBe(true);
-    expect(h.codeIntel?.coverageFloorCause).toBe('not_asked_or_capped');
-  }, 30_000);
-
-  it('★★ and stays SILENT when nothing was skipped', async () => {
-    // A caveat that is always present is noise, and noise on the trust surface is what
-    // makes real banners ignorable. This is also what stops the case above passing for a
-    // health verb that simply always says FLOOR.
-    repoRoot = await makeRepo();
-    roundTrip({ positionGuessSkipped: 0, refsTruncatedSymbols: 0 });
-
-    const raw = await graphHealth({ repoRoot });
-    const h = typeof raw === 'string' ? JSON.parse(raw) : raw;
-
-    expect(h.codeIntel?.positionGuessSkipped, 'harness sanity: a measured zero, not an absence').toBe(0);
-    expect(h.codeIntel?.coverageIsFloor, 'nothing was skipped — the rate is a rate').toBeFalsy();
   }, 30_000);
 
   it('★ a session that never reported them reads back as null, not as zero', async () => {

@@ -6,8 +6,7 @@
 // with nothing to say which belongs to which class. A graph that cannot separate them is not
 // buying an agent anything over grep.
 //
-// ⛔ THE SPINE IS NOT OPTIONAL. graphIndex alone leaves caller sets HEURISTIC-ONLY — its own
-// nextAction says so. The tree-sitter resolver emits the bare target `render` with no receiver, so
+// ⛔ THE SPINE IS NOT OPTIONAL. An index alone leaves caller sets HEURISTIC-ONLY. The tree-sitter resolver emits the bare target `render` with no receiver, so
 // the method call cannot be attributed by name and lands on an External stub. Attribution comes
 // from the LSP layer, so this test collects it.
 //
@@ -21,9 +20,9 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { graphIndex } from '../../mcp/stdio/query/verbs/index.js';
-import { graphCallers } from '../../mcp/stdio/query/verbs/callers.js';
-import { graphCollectCodeIntel } from '../../mcp/stdio/query/verbs/collect_code_intel.js';
+import { ensureFresh } from '../../mcp/stdio/freshness/orchestrator.js';
+import { openDb } from '../../mcp/stdio/storage/db.js';
+import { collect } from '../helpers/collect.js';
 
 const FIXTURE = fileURLToPath(new URL('../fixtures/identity-callers-js', import.meta.url));
 
@@ -36,17 +35,22 @@ beforeAll(async () => {
   const git = (...a) => execFileSync('git', a, { cwd: repoRoot, stdio: 'ignore' });
   git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
   git('add', '.'); git('-c', 'commit.gpgsign=false', 'commit', '-qm', 'i');
-  await graphIndex({ repoRoot });
-  collected = await graphCollectCodeIntel({ repoRoot, language: 'typescript', scope: 'all' });
+  await ensureFresh({ repoRoot });
+  collected = await collect({ repoRoot, language: 'typescript', scope: 'all' });
 }, 300000);
 
 afterAll(() => { try { fs.rmSync(repoRoot, { recursive: true, force: true }); } catch { /* handle */ } });
 
-const callersOf = async (symbol) => {
-  const text = String(await graphCallers({ repoRoot, symbol, top_k: 20, depth: 1 }));
-  const lines = text.split('\n').filter((l) => !/AMBIGUOUS|Retry|candidates/.test(l));
-  return ['alphaCaller', 'betaCaller'].filter((c) => lines.some((l) =>
-    new RegExp(`(^|[^A-Za-z0-9_])${c}([^A-Za-z0-9_]|$)`).test(l)));
+/** Who calls each `render`, by its full name: what the links in the graph say. */
+const callerSets = () => {
+  const db = openDb(path.join(repoRoot, '.aify-graph', 'graph.sqlite'));
+  try {
+    const sets = {};
+    for (const { target, caller } of db.all(`SELECT DISTINCT json_extract(t.extra, '$.qname') AS target, f.label AS caller
+      FROM edges e JOIN nodes t ON t.id = e.to_id JOIN nodes f ON f.id = e.from_id
+      WHERE e.relation = 'CALLS' AND e.provenance = 'LSP_VERIFIED' AND t.label = 'render' ORDER BY 1, 2`)) (sets[target] ??= []).push(caller);
+    return sets;
+  } finally { db.close(); }
 };
 
 describe('M1 — caller sets for same-named symbols do not merge', () => {
@@ -61,33 +65,7 @@ describe('M1 — caller sets for same-named symbols do not merge', () => {
       'CALLS edges must exist, or a disjoint result below is vacuous').toBeGreaterThan(0);
   });
 
-  it("★ alpha's caller set contains alphaCaller and NOT betaCaller", async () => {
-    for (const symbol of ['alpha.Widget.render', 'alpha::Widget::render']) {
-      expect(await callersOf(symbol), `${symbol} must resolve to alpha's caller only`)
-        .toEqual(['alphaCaller']);
-    }
-  });
-
-  it("★ beta's caller set contains betaCaller and NOT alphaCaller", async () => {
-    for (const symbol of ['beta.Widget.render', 'beta::Widget::render']) {
-      expect(await callersOf(symbol), `${symbol} must resolve to beta's caller only`)
-        .toEqual(['betaCaller']);
-    }
-  });
-
-  it('the two sets are DISJOINT — the property M1 actually claims', async () => {
-    const alpha = await callersOf('alpha.Widget.render');
-    const beta = await callersOf('beta.Widget.render');
-    expect(alpha.length, 'alpha set must be non-empty').toBeGreaterThan(0);
-    expect(beta.length, 'beta set must be non-empty').toBeGreaterThan(0);
-    expect(alpha.filter((c) => beta.includes(c)),
-      'no caller may appear in both sets — that is symbol identity failing').toEqual([]);
-  });
-
-  it('a BARE ambiguous name still refuses, and names the qualified candidates to retry with', async () => {
-    const text = String(await graphCallers({ repoRoot, symbol: 'render', top_k: 20, depth: 1 }));
-    expect(text, 'a bare ambiguous name must not silently pick one').toMatch(/AMBIGUOUS MATCH/);
-    // The refusal must be a route forward, not a dead end — M1's actual complaint.
-    expect(text).toMatch(/Widget\.render|Widget::render/);
+  it('★ each caller is linked to its own class only', () => {
+    expect(callerSets()).toEqual({ 'src.alpha.Widget.render': ['alphaCaller'], 'src.beta.Widget.render': ['betaCaller'] });
   });
 });

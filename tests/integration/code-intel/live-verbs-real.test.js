@@ -6,9 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import {
   codeIntelDiagnostics,
-  codeIntelReferences,
-  codeIntelHover,
-  codeIntelSymbols
+  codeIntelReferences
 } from '../../../mcp/stdio/query/verbs/code_intel_live.js';
 import { shutdownAllSessions, _resetSessions } from '../../../mcp/stdio/code-intel/live.js';
 
@@ -83,19 +81,6 @@ describe.skipIf(!clangdAvailable)('bounded live verbs (real clangd)', () => {
     // The call site in bar.cpp is on line 2 ("int main() { return foo(7); }")
     const barRef = r.references.find(ref => ref.file === 'src/bar.cpp');
     expect(barRef.range.start.line).toBe(2);
-  }, 30000);
-
-  it('hover at foo definition includes a type-like signature', async () => {
-    const repo = tmpRepo();
-    const r = await codeIntelHover({ repoRoot: repo, file: 'src/foo.cpp', line: 1, col: 5 });
-    expect(r.status).toBe('ok');
-  }, 30000);
-
-  it('symbols on foo.cpp returns at least one entry', async () => {
-    const repo = tmpRepo();
-    const r = await codeIntelSymbols({ repoRoot: repo, file: 'src/foo.cpp' });
-    expect(r.status).toBe('ok');
-    expect(r.symbols.length).toBeGreaterThan(0);
   }, 30000);
 });
 

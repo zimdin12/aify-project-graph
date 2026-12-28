@@ -14,7 +14,7 @@
 // real end-to-end seam that already exists.
 //
 // So this runs the actual producer (`ensureFresh` with a forced typed throw) and the actual
-// consumer (`graphHealth`), and reads back the manifest and the response.
+// refresh, and reads back the manifest and the response.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtemp, rm, writeFile, mkdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -33,7 +33,6 @@ vi.mock('../../../mcp/stdio/ingest/extractors/generic.js', () => ({
 }));
 
 const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
-const { graphHealth } = await import('../../../mcp/stdio/query/verbs/health.js');
 
 let repoRoot;
 
@@ -75,33 +74,5 @@ describe('an extraction refusal keeps its type all the way to a reader', () => {
     const entry = (manifest.skippedFiles ?? []).find((s) => s.file.includes('dup.js'));
     expect(entry).toBeTruthy();
     expect(entry.code).toBe('APG_DUPLICATE_SYMBOL_SITE');
-  });
-
-  it('⛔ graph_health RENDERS the code, so an agent can tell a defect from a syntax error', async () => {
-    // The authority-bearing path: the verb everyone is told to call first. Both a refusal and a
-    // vendored syntax error are phase 'extract'; without the code they are one line to a reader.
-    await seedAndIndex();
-    const health = await graphHealth({ repoRoot });
-    const text = typeof health === 'string' ? health : JSON.stringify(health);
-    expect(text).toMatch(/INCOMPLETE CORPUS/);
-    expect(text).toContain('APG_DUPLICATE_SYMBOL_SITE');
-    expect(text).toMatch(/dup\.js/);
-  });
-
-  it('POSITIVE CONTROL: a legacy record with no code renders without printing "undefined"', async () => {
-    // Manifests written before this change carry no `code`. A migration that breaks reading old
-    // state is its own outage, and `(too_large: undefined)` would be a new lie in the output.
-    await seedAndIndex();
-    const manifestPath = join(repoRoot, '.aify-graph', 'manifest.json');
-    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-    manifest.skippedFiles = [{ file: 'src/legacy.js', phase: 'too_large' }];
-    manifest.skippedFileCount = 1;
-    await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
-
-    const health = await graphHealth({ repoRoot });
-    const text = typeof health === 'string' ? health : JSON.stringify(health);
-    expect(text).toMatch(/legacy\.js/);
-    expect(text, 'an absent code must render as nothing, never as the word undefined')
-      .not.toContain('undefined');
   });
 });

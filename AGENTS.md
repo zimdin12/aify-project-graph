@@ -2,7 +2,7 @@
 
 This repository is **public**: keep credentials and tokens (even truncated), personal emails, user-home paths, machine names, usage figures and screen captures out of every commit and PR. Report a published leak to the lead; history rewrites are the operator's call.
 
-The code graph behind [aify-dashboard](https://github.com/zimdin12/aify-dashboard): it reads repositories into a local
+The code graph behind aify-dashboard, which is not public: it reads repositories into a local
 SQLite database and answers questions about them. What it does is in [README.md](README.md), how to set it up in
 [install.md](install.md). Agents ask through the dashboard; do not add tools or skills of its own for them.
 
@@ -16,7 +16,7 @@ SQLite database and answers questions about them. What it does is in [README.md]
 | `mcp/stdio/code-intel/` | the language servers and what they confirm |
 | `mcp/stdio/language-registry.js` | the one table of file extensions and what reads them |
 | `mcp/stdio/server.js` | what old settings still start: it says that the agent tools are gone, and fails |
-| `mcp/stdio/query/verbs/` | the questions of the old agent tools. The worker and the viewer use some; the rest is being removed |
+| `mcp/stdio/query/verbs/` | what the worker asks a language server, and what the viewer asks the graph |
 
 ## Changes
 

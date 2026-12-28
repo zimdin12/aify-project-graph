@@ -1,11 +1,3 @@
-import { join } from 'node:path';
-import { openExistingDb } from '../../storage/db.js';
-import { renderPath } from '../renderer.js';
-import { buildAmbiguousMatchMessage, resolveSymbol } from './symbol_lookup.js';
-import { inspectReadFreshness, prefixReadWarnings, staleNotFoundCaveat } from './read_freshness.js';
-import { allTypesMissNote } from '../miss-scope.js';
-import { noMatchMessage } from '../did-you-mean.js';
-import { PATH_MODE_FAMILIES } from '../../storage/taxonomy.js';
 
 const ROOT_TYPE_PRIORITY = new Map([
   ['Entrypoint', 0],
@@ -35,67 +27,6 @@ const EDGE_PRIORITY = new Map([
   ['REFERENCES', 4],
 ]);
 
-const MODE_RELATIONS = PATH_MODE_FAMILIES;
-
-export async function graphPath({ repoRoot, symbol, direction = 'out', depth = 5, top_k = 3, mode = 'execution' }) {
-  const freshness = await inspectReadFreshness({ repoRoot, verbName: 'graph_path' });
-  if (freshness.blocker) return freshness.blocker;
-  const db = openExistingDb(join(repoRoot, '.aify-graph', 'graph.sqlite'));
-  try {
-    const sources = resolveSymbol(db, symbol);
-    // ⛔ THIS WAS A BARE ABSENCE — a hand-rolled string with nothing about what was searched.
-    //
-    // Found 2026-09-03 by a whole-surface census: 13 verb files can emit an absence-shaped string,
-    // the two standing guards covered seven verbs between them, and the 16-verb sweep that caught
-    // `consequences` and `trace` hand-rolling their own NO MATCH left no standing census behind.
-    // `graph_path` and `graph_explore` were the two still answering bare.
-    //
-    // ⚠ THE SCOPE STATEMENT HERE IS NOT THE DECLARATION-TYPES ONE. change_plan/lookup/preflight
-    // restrict to SEARCH_TYPES, so "Searched declaration types: ..." is their honest scope. This
-    // verb calls resolveSymbol with NO type filter, so it searched every type and that note would
-    // be false. What bounds this answer is the INDEX: staleness, and uncommitted files that were
-    // never indexed. That is exactly what staleNotFoundCaveat carries, and it is what
-    // callers/callees/impact already use on the same shape.
-    if (sources.length === 0) {
-      return [noMatchMessage(db, symbol), allTypesMissNote(), staleNotFoundCaveat(freshness)]
-        .filter(Boolean).join('\n');
-    }
-    const ambiguity = buildAmbiguousMatchMessage(symbol, sources);
-    if (ambiguity) return ambiguity;
-
-    const root = selectBestRoot(sources);
-    const relations = MODE_RELATIONS[mode] ?? MODE_RELATIONS.execution;
-    const explorationWidth = Math.max(top_k * 4, 12);
-    const path = buildPaths(db, root, {
-      direction,
-      maxDepth: depth,
-      explorationWidth,
-      relations,
-      visited: new Set(),
-    });
-
-    if (!path) return `NO PATHS from "${symbol}". The symbol may be a leaf node with no outgoing calls. Try graph_neighbors(symbol="${symbol}") to see all connections.`;
-    return prefixReadWarnings(renderPath(trimPaths([path], top_k)), freshness.warnings);
-  } finally {
-    db.close();
-  }
-}
-
-export function selectBestRoot(nodes) {
-  return [...nodes].sort((a, b) => {
-    const typeDelta = rootPriority(a.type) - rootPriority(b.type);
-    if (typeDelta !== 0) return typeDelta;
-
-    const confidenceDelta = (b.confidence ?? 0) - (a.confidence ?? 0);
-    if (confidenceDelta !== 0) return confidenceDelta;
-
-    const fileDelta = (a.file_path ?? '').length - (b.file_path ?? '').length;
-    if (fileDelta !== 0) return fileDelta;
-
-    return (a.start_line ?? 0) - (b.start_line ?? 0);
-  })[0];
-}
-
 function rootPriority(type) {
   return ROOT_TYPE_PRIORITY.get(type) ?? 999;
 }
@@ -120,13 +51,6 @@ function sortConnections(rows) {
 
     return (a.label ?? '').localeCompare(b.label ?? '');
   });
-}
-
-export function trimPaths(paths, topK) {
-  return paths.map((path) => ({
-    ...path,
-    children: trimPaths((path.children ?? []).slice(0, topK), topK),
-  }));
 }
 
 function collectPathNodeIds(path, out = new Set()) {

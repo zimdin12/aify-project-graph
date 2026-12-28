@@ -1,30 +1,9 @@
-// ⛔ A TYPESCRIPT HIERARCHY ANNOUNCED "clangd", ON THE TRUST BANNER.
-//
-// Found by a bounded audit of every site that BRANCHES on a language — 24 across 12 files, which is
-// a decidable population, unlike the ~250 files that merely MENTION cpp. project-e-manager's terminating
-// criterion: each such site must either DERIVE from the provider registry, or sit in a module that
-// is C++-only by construction and says so. "The class is closed" is an ABSENCE claim, and a probe
-// count never reaches one; an argument over a bounded population does.
-//
-// Two sites failed it, both on the trust surface:
-//   code_intel_hierarchy.js  — SEVEN hardcoded "clangd" in banners that serve every language
-//   lsp-evidence.js:573      — a parallel name list: pyright | tsserver | clangd
-//
-// ⚠ `tsserver` appears EXACTLY ONCE in the codebase, at that line. The registry says
-// `ts-langserver`. One backend, two names, and the banner used the one nothing else knows.
-//
-// ⚠ AND lsp-evidence.js:31 STATES THE PRINCIPLE IT BREAKS, 540 LINES ABOVE:
-//     "Language normalisation comes from the backend REGISTRY, never a parallel alias list here."
-// Normalisation was derived. The NAMES were not. A stated rule is not a guard.
-//
-// ⛔ ONE OF THE SEVEN IS MINE, WRITTEN HOURS EARLIER. The readiness-unknown banner I added last
-// night hardcodes "clangd" — added during the session spent removing exactly this class. The class
-// is not a thing other people did; it is what this surface does to whoever edits it next.
+// An answer names the language server that gave it. The names come from the registry in backends.js, never from a second
+// list: a TypeScript answer once said "clangd", and another place called ts-langserver "tsserver".
 import { describe, it, expect } from 'vitest';
 import { BACKENDS } from '../../../mcp/stdio/code-intel/backends.js';
 import { backendNameFor } from '../../../mcp/stdio/code-intel/provenance.js';
 import { backendForCollection } from '../../../mcp/stdio/query/lsp-evidence.js';
-import { buildHierarchyTrustLine } from '../../../mcp/stdio/query/verbs/code_intel_hierarchy.js';
 
 describe('trust banners name the backend that actually answered', () => {
   it('★★★ THE CENTRAL PIN: banner literals elsewhere match the registry', () => {
@@ -53,44 +32,6 @@ describe('trust banners name the backend that actually answered', () => {
     // `lang` to 'cpp', so an unlabelled collection claimed a C++ toolchain on a trust surface.
     expect(backendNameFor('zzq-not-a-language')).not.toContain('clangd');
     expect(backendNameFor(undefined)).not.toContain('clangd');
-  });
-
-  it('★★★ a TYPESCRIPT hierarchy banner does not say clangd', () => {
-    // The live defect, as the agent would read it.
-    const line = buildHierarchyTrustLine({
-      mode: 'indexed', indexReady: true, kind: 'callers', nodeCount: 3,
-      coverage: { complete: true }, language: 'typescript',
-    });
-    expect(line).toContain(BACKENDS.typescript.providerName);
-    expect(line).not.toContain('clangd');
-  });
-
-  it('★★★ POSITIVE CONTROL: a C++ hierarchy banner still names clangd', () => {
-    // ⛔ The direction this breaks in. If the fix stripped the engine name from everyone, the banner
-    // would lose information rather than gain accuracy.
-    const line = buildHierarchyTrustLine({
-      mode: 'indexed', indexReady: true, kind: 'callers', nodeCount: 3,
-      coverage: { complete: true }, language: 'cpp',
-    });
-    expect(line).toContain(BACKENDS.cpp.providerName);
-  });
-
-  it('★★ every hierarchy banner BRANCH carries the backend, not just the happy one', () => {
-    // Seven sites were hardcoded; a fix that reached only the one under test would leave six.
-    const cases = [
-      { mode: 'bounded', indexReady: null },
-      { mode: 'indexed', indexReady: true, nodeCount: 1 },
-      { mode: 'indexed', indexReady: true, coverage: { complete: false } },
-      { mode: 'indexed', indexReady: true, truncated: 3 },
-      { mode: 'indexed', indexReady: null },
-      { mode: 'indexed', indexReady: false },
-    ];
-    for (const c of cases) {
-      const line = buildHierarchyTrustLine({
-        kind: 'callers', nodeCount: 3, coverage: { complete: true }, language: 'typescript', ...c,
-      });
-      expect(line, `branch ${JSON.stringify(c)} still says clangd`).not.toContain('clangd');
-    }
   });
 
   it('★★★ a compile DB identifies the backend when no language was recorded', () => {

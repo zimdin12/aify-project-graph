@@ -4,254 +4,184 @@
     {
       "id": "indexing-and-freshness",
       "label": "Indexing and graph freshness",
-      "description": "graph_index runs ensureFresh (incremental unless force), then regenerates briefs, writes unresolved categorization and reports functionality.json anchor validation. ensureFresh resolves a relative repoRoot and forces a full rebuild when the indexed commit cannot be diffed.",
+      "description": "`apg index` and the git hooks run one refresh: ensureFresh brings the graph to HEAD, then the brief and the unresolved-link summary are written. ensureFresh parses only the files that changed and works out all links again; it builds everything when the indexed commit cannot be compared, the extractor or schema version moved, or the graph is not the one its manifest describes.",
       "anchors": {
         "symbols": [
-          "graphIndex",
+          "runIndexCmd",
+          "refreshGraph",
           "ensureFresh"
         ],
         "files": [
-          "mcp/stdio/query/verbs/index.js",
+          "scripts/lib/apg-index.mjs",
+          "scripts/lib/refresh-graph.mjs",
           "mcp/stdio/freshness/orchestrator.js"
         ]
       },
       "tests": [
-        "tests/unit/freshness/orchestrator.test.js"
+        "tests/unit/freshness/orchestrator.test.js",
+        "tests/integration/refresh-is-a-build.test.js"
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-09-18T22:29:27.796Z",
-        "by": "graph-lead (claims checked by an independent reviewer at 8da4353e; two updated at 43ba2975)",
+        "at": "2026-12-28T20:53:03.884Z",
+        "by": "maintainer, read against the code",
         "symbols": {
-          "mcp/stdio/query/verbs/index.js#graphIndex": "4f8c367dbeea4f94",
-          "mcp/stdio/freshness/orchestrator.js#ensureFresh": "42e088d4ff6a61de"
+          "scripts/lib/apg-index.mjs#runIndexCmd": "4475563f7feef162",
+          "scripts/lib/refresh-graph.mjs#refreshGraph": "fd8906287fe90b4b",
+          "mcp/stdio/freshness/orchestrator.js#ensureFresh": "22cf8e27ee703bb8"
         },
         "files": {
-          "mcp/stdio/query/verbs/index.js": "a4d22d6c4e62f92f",
-          "mcp/stdio/freshness/orchestrator.js": "95bca9ce240eaac4"
+          "scripts/lib/apg-index.mjs": "1d2655e1de4ae167",
+          "scripts/lib/refresh-graph.mjs": "a5ab74179b5a5b49",
+          "mcp/stdio/freshness/orchestrator.js": "3fb1cba5fba36374"
+        }
+      }
+    },
+    {
+      "id": "provider-worker",
+      "label": "Worker that answers the dashboard",
+      "description": "`apg provide` reads one JSON request per line, each with its own repository, and writes one answer per line. answerRequest checks the call and its arguments and hands it to its reader. The answer schema is docs/schemas/provider-answer.v1.schema.json.",
+      "anchors": {
+        "symbols": [
+          "runProvide",
+          "answerProviderRequest",
+          "answerRequest"
+        ],
+        "files": [
+          "scripts/lib/provider-worker.mjs",
+          "scripts/lib/provider-requests.mjs",
+          "scripts/lib/provider-readers.mjs"
+        ]
+      },
+      "tests": [
+        "tests/unit/scripts/provider-worker.test.js",
+        "tests/integration/code-intel/provider-worker.test.js"
+      ],
+      "depends_on": [
+        "indexing-and-freshness"
+      ],
+      "source": "llm",
+      "confirmed": {
+        "at": "2026-12-28T20:53:03.884Z",
+        "by": "maintainer, read against the code",
+        "symbols": {
+          "scripts/lib/provider-worker.mjs#runProvide": "889ebe069d363bd1",
+          "scripts/lib/provider-worker.mjs#answerProviderRequest": "0d16133b482be33f",
+          "scripts/lib/provider-requests.mjs#answerRequest": "64dde9438f3ff7ba"
+        },
+        "files": {
+          "scripts/lib/provider-worker.mjs": "5167acf1f7c92897",
+          "scripts/lib/provider-requests.mjs": "52c27635843925b8",
+          "scripts/lib/provider-readers.mjs": "9cbd3ad89c3349b3"
         }
       }
     },
     {
       "id": "symbol-lookup",
-      "label": "Symbol lookup and search",
-      "description": "graph_whereis refuses a limit below 1 and reports shown-of-population counts from one windowed query over declaration types. graph_lookup falls back from exact label to qname, then parent_class, for Class::method or Class.method. graph_search defaults to kind auto, which excludes only External stubs, caps limit at 100, and degrades semantic mode to lexical with a hint when embeddings, an embedder or strong matches are missing.",
+      "label": "Declarations by name",
+      "description": "`find` lists the indexed declarations of an exact name, in one file when asked. A name that is not there is answered with the files of the commit that hold the word and that nothing indexes.",
       "anchors": {
         "symbols": [
-          "graphWhereis",
-          "graphLookup",
-          "graphSearch"
+          "readDeclarations",
+          "parseLookupArgs",
+          "unreadFilesNote"
         ],
         "files": [
-          "mcp/stdio/query/verbs/whereis.js",
-          "mcp/stdio/query/verbs/lookup.js",
-          "mcp/stdio/query/verbs/search.js"
+          "scripts/lib/provider-lookups.mjs",
+          "mcp/stdio/query/unread-files.js"
         ]
       },
       "tests": [
-        "tests/unit/query/whereis-limit-floor.test.js",
-        "tests/unit/query/whereis-attests-population.test.js",
-        "tests/unit/query/class-qualified-lookup.test.js",
-        "tests/unit/query/semantic-search.test.js"
+        "tests/unit/scripts/provider-lookups.test.js",
+        "tests/unit/scripts/provider-miss-names-unread-files.test.js"
       ],
       "depends_on": [
         "indexing-and-freshness"
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-09-18T22:29:27.796Z",
-        "by": "graph-lead (claims checked by an independent reviewer at 8da4353e; two updated at 43ba2975)",
+        "at": "2026-12-28T20:53:03.884Z",
+        "by": "maintainer, read against the code",
         "symbols": {
-          "mcp/stdio/query/verbs/whereis.js#graphWhereis": "868fda113c518131",
-          "mcp/stdio/query/verbs/lookup.js#graphLookup": "5a75c456771d2880",
-          "mcp/stdio/query/verbs/search.js#graphSearch": "6b72686528d62da0"
+          "scripts/lib/provider-lookups.mjs#parseLookupArgs": "6d38100fc51606a2",
+          "mcp/stdio/query/unread-files.js#unreadFilesNote": "167ac315540b61b3"
         },
         "files": {
-          "mcp/stdio/query/verbs/whereis.js": "9a8a1e3a3a25db72",
-          "mcp/stdio/query/verbs/lookup.js": "56e66c73be91fd3b",
-          "mcp/stdio/query/verbs/search.js": "1d686c3398b0d116"
+          "scripts/lib/provider-lookups.mjs": "a58e8bed1c223f52",
+          "mcp/stdio/query/unread-files.js": "41c3c21ee2671832"
         }
       }
     },
     {
       "id": "callers-and-callees",
-      "label": "Callers and callees from the graph",
-      "description": "graph_callers walks execution-family edges into the target, fetching at most 100 edges (one extra row detects truncation) with the file filter applied in SQL before that cap; the recursive walk's guard stops it at depth 11. rankCallers puts LSP_VERIFIED edges first. graph_callees mirrors this outward. A call outside any function is a caller from its File node. An empty result carries buildAbsenceTrustLine: heuristic, not exhaustive, check with code_intel_references or rg.",
+      "label": "Callers of a function",
+      "description": "`callers` asks the language server for the calls it ties to the declaration, one entry per calling function. Calls the index ties to it by name alone, and call lines in the commit the index could not tie, are listed apart under sameName and said to be unchecked.",
       "anchors": {
         "symbols": [
-          "graphCallers",
-          "graphCallees",
-          "rankCallers",
-          "buildAbsenceTrustLine"
+          "readCallers",
+          "readIndexedCallers",
+          "callsInCommit"
         ],
         "files": [
-          "mcp/stdio/query/verbs/callers.js",
-          "mcp/stdio/query/verbs/callees.js",
-          "mcp/stdio/query/rank.js",
-          "mcp/stdio/query/lsp-evidence.js"
+          "scripts/lib/provider-callers.mjs",
+          "scripts/lib/provider-text-calls.mjs"
         ]
       },
       "tests": [
-        "tests/unit/query/caller-callee-chain.test.js",
-        "tests/unit/query/absence-names-its-population.test.js",
-        "tests/unit/query/absence-names-uncommitted-sources.test.js"
+        "tests/unit/scripts/provider-callers.test.js",
+        "tests/integration/code-intel/provider-callers-real.test.js"
       ],
       "depends_on": [
-        "indexing-and-freshness"
-      ],
-      "related_to": [
-        "live-code-intel",
-        "lsp-trust-spine"
+        "symbol-lookup",
+        "live-code-intel"
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-09-18T22:29:27.796Z",
-        "by": "graph-lead (claims checked by an independent reviewer at 8da4353e; two updated at 43ba2975)",
+        "at": "2026-12-28T20:53:03.884Z",
+        "by": "maintainer, read against the code",
         "symbols": {
-          "mcp/stdio/query/verbs/callers.js#graphCallers": "52e1ba460a4eea02",
-          "mcp/stdio/query/verbs/callees.js#graphCallees": "d6fb80ee5e1906e9",
-          "mcp/stdio/query/rank.js#rankCallers": "f2ed7cc3d33fd612",
-          "mcp/stdio/query/lsp-evidence.js#buildAbsenceTrustLine": "0f91576d5250c0de"
+          "scripts/lib/provider-callers.mjs#readCallers": "29e0bde5fa16a7cf",
+          "scripts/lib/provider-text-calls.mjs#callsInCommit": "3d027c5cf65be3d2"
         },
         "files": {
-          "mcp/stdio/query/verbs/callers.js": "5a88c506b0eb9fcb",
-          "mcp/stdio/query/verbs/callees.js": "66697de4903492e1",
-          "mcp/stdio/query/rank.js": "9e1e85fc94529ddd",
-          "mcp/stdio/query/lsp-evidence.js": "0be3f71bce874602"
+          "scripts/lib/provider-callers.mjs": "f2d3c34af4b132a6",
+          "scripts/lib/provider-text-calls.mjs": "fb5bc75292482be9"
         }
       }
     },
     {
-      "id": "change-impact",
-      "label": "Change impact and consequences",
-      "description": "graph_impact walks impact-family edges backwards (default depth 3, guard stops at 11), dedupes by edge keeping the shortest depth, and adds one hop of OVERRIDDEN_BY edges out of the target. graph_consequences on a symbol or file returns features, contracts, open tasks, tests_adjacent, last_touched and risk_flags (no_test_coverage, orphan_anchor); a task id returns only features, contracts and sibling tasks. findCompanionHeaders finds same-stem indexed headers of .cpp-family files.",
+      "id": "text-search",
+      "label": "Uses of a file and words in documents",
+      "description": "`uses` lists the lines of the commit that name a file, a use and not a proven call. `documents` lists the documents of the commit that hold every given word, without a rank. Neither reads the index.",
       "anchors": {
         "symbols": [
-          "graphImpact",
-          "graphConsequences",
-          "findCompanionHeaders"
+          "readUses",
+          "readDocuments"
         ],
         "files": [
-          "mcp/stdio/query/verbs/impact.js",
-          "mcp/stdio/query/verbs/consequences.js"
+          "scripts/lib/provider-uses.mjs",
+          "scripts/lib/provider-documents.mjs",
+          "mcp/stdio/query/file-uses.js",
+          "mcp/stdio/query/commit-text.js"
         ]
       },
       "tests": [
-        "tests/unit/query/consequences.test.js",
-        "tests/unit/query/impact-counts-edges-not-paths.test.js",
-        "tests/unit/query/companion-header-lookup-does-not-scan.test.js"
-      ],
-      "depends_on": [
-        "indexing-and-freshness"
-      ],
-      "related_to": [
-        "feature-overlay"
+        "tests/unit/scripts/provider-uses.test.js",
+        "tests/unit/scripts/provider-documents.test.js"
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-09-18T22:29:27.796Z",
-        "by": "graph-lead (claims checked by an independent reviewer at 8da4353e; two updated at 43ba2975)",
+        "at": "2026-12-28T20:53:03.884Z",
+        "by": "maintainer, read against the code",
         "symbols": {
-          "mcp/stdio/query/verbs/impact.js#graphImpact": "18cd755ac764560c",
-          "mcp/stdio/query/verbs/consequences.js#graphConsequences": "c41c856c38e2e54b",
-          "mcp/stdio/query/verbs/consequences.js#findCompanionHeaders": "fe42d93468b1191a"
+          "scripts/lib/provider-uses.mjs#readUses": "b9ee31a06b44463b",
+          "scripts/lib/provider-documents.mjs#readDocuments": "6af77fc98e427407"
         },
         "files": {
-          "mcp/stdio/query/verbs/impact.js": "3946e2f9baecbf1c",
-          "mcp/stdio/query/verbs/consequences.js": "21d603904d988686"
-        }
-      }
-    },
-    {
-      "id": "context-packets",
-      "label": "Context packets for a task, feature or symbol",
-      "description": "graph_packet resolves feature:<id> or task:<id>; a bare target is tried as feature id or label, task, then a symbol or file mapped to a feature, else a symbol pointer packet. It lists READ FIRST, CONTRACTS, TESTS and RISKS; feature packets add confirmation state. Without live=true it prints LIVE: skipped_under_budget; live=true runs graph_consequences within 2000 ms and adds LAST TOUCHED and CO-CONSUMER FILES; a feature:<id> target reports LIVE: unavailable.",
-      "anchors": {
-        "symbols": [
-          "graphPacket",
-          "buildFeaturePacket",
-          "buildTaskPacket",
-          "parseTarget",
-          "enrichLive"
-        ],
-        "files": [
-          "mcp/stdio/query/verbs/packet.js",
-          "mcp/stdio/query/verbs/packet-overlay.js",
-          "mcp/stdio/query/verbs/packet-input.js",
-          "mcp/stdio/query/verbs/packet-live.js"
-        ]
-      },
-      "tests": [
-        "tests/unit/query/packet-schema.test.js",
-        "tests/unit/query/packet-live.test.js",
-        "tests/unit/query/packet-budget.test.js",
-        "tests/unit/query/packet-confirmation.test.js"
-      ],
-      "depends_on": [
-        "feature-overlay"
-      ],
-      "related_to": [
-        "change-impact"
-      ],
-      "source": "llm",
-      "confirmed": {
-        "at": "2026-09-18T22:29:27.796Z",
-        "by": "graph-lead (claims checked by an independent reviewer at 8da4353e; two updated at 43ba2975)",
-        "symbols": {
-          "mcp/stdio/query/verbs/packet.js#graphPacket": "a54f7450e78dceee",
-          "mcp/stdio/query/verbs/packet-overlay.js#buildFeaturePacket": "1ab25a586a7959b0",
-          "mcp/stdio/query/verbs/packet-overlay.js#buildTaskPacket": "2c096386f3033a1b",
-          "mcp/stdio/query/verbs/packet-input.js#parseTarget": "7dd23a6a47fef5b3",
-          "mcp/stdio/query/verbs/packet-live.js#enrichLive": "9b6eee61cf7461bb"
-        },
-        "files": {
-          "mcp/stdio/query/verbs/packet.js": "162e73bb2953433f",
-          "mcp/stdio/query/verbs/packet-overlay.js": "934eb062f58ca91a",
-          "mcp/stdio/query/verbs/packet-input.js": "b18c999a1447cbd5",
-          "mcp/stdio/query/verbs/packet-live.js": "e8730bd008b19626"
-        }
-      }
-    },
-    {
-      "id": "health-and-trust",
-      "label": "Graph health and trust verdict",
-      "description": "graph_health returns indexed:false with trust 'missing' when graph.sqlite is absent. computeTrustLevel maps trust-relevant unresolved edges to weak (>2000), ok (>500) or strong. buildNextActions returns at most 3 steps, code-intel trust-spine problems first. inspectStorage reports the free-page ratio and offers compaction at 50 MB and 25% free. decideStaleRefusal refuses reads when the server runs outdated code, unless the delta has no executable files or APG_ALLOW_STALE_PROCESS=1.",
-      "anchors": {
-        "symbols": [
-          "graphHealth",
-          "computeTrustLevel",
-          "buildNextActions",
-          "inspectStorage",
-          "decideStaleRefusal"
-        ],
-        "files": [
-          "mcp/stdio/query/verbs/health.js",
-          "mcp/stdio/server-build.js"
-        ]
-      },
-      "tests": [
-        "tests/unit/query/health.test.js",
-        "tests/unit/query/health-next-actions.test.js",
-        "tests/unit/query/health-storage.test.js",
-        "tests/unit/query/server-build-identity.test.js"
-      ],
-      "depends_on": [
-        "indexing-and-freshness"
-      ],
-      "source": "llm",
-      "confirmed": {
-        "at": "2026-09-18T22:29:27.796Z",
-        "by": "graph-lead (claims checked by an independent reviewer at 8da4353e; two updated at 43ba2975)",
-        "symbols": {
-          "mcp/stdio/query/verbs/health.js#graphHealth": "7195b01495317759",
-          "mcp/stdio/query/verbs/health.js#computeTrustLevel": "4ab24d313f43cc13",
-          "mcp/stdio/query/verbs/health.js#buildNextActions": "7e21cfaf182d6190",
-          "mcp/stdio/query/verbs/health.js#inspectStorage": "3ab2512bdab2d810",
-          "mcp/stdio/server-build.js#decideStaleRefusal": "59573c6fe6703afa"
-        },
-        "files": {
-          "mcp/stdio/query/verbs/health.js": "44e0cabeac23392f",
-          "mcp/stdio/server-build.js": "99d6a3361723532d"
+          "scripts/lib/provider-uses.mjs": "01970c65e7df94e8",
+          "scripts/lib/provider-documents.mjs": "0f897598fe302726",
+          "mcp/stdio/query/file-uses.js": "7de82de51091a88a",
+          "mcp/stdio/query/commit-text.js": "87ea2b99d71dfde0"
         }
       }
     },
@@ -281,79 +211,74 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-09-18T22:29:27.796Z",
-        "by": "graph-lead (claims checked by an independent reviewer at 8da4353e; two updated at 43ba2975)",
+        "at": "2026-12-28T20:53:03.884Z",
+        "by": "maintainer, read against the code",
         "symbols": {
           "mcp/stdio/analysis/doc-links.js#detectDocLinks": "4629f73cfdffba35",
           "mcp/stdio/analysis/doc-links.js#resolveDocPath": "b996a3becfa70a77",
-          "mcp/stdio/analysis/doc-refs.js#detectDocRefs": "2b7a273eddee8119",
+          "mcp/stdio/analysis/doc-refs.js#detectDocRefs": "69ae2fa092a81834",
           "mcp/stdio/analysis/doc-refs.js#resolveSymbolChain": "4b2ef6b991abcf18"
         },
         "files": {
-          "mcp/stdio/analysis/doc-links.js": "4819199d5c76d20f",
-          "mcp/stdio/analysis/doc-refs.js": "f49767789b8820a6"
+          "mcp/stdio/analysis/doc-links.js": "8f871a045a90c1e0",
+          "mcp/stdio/analysis/doc-refs.js": "e3cc797f320c2d07"
         }
       }
     },
     {
       "id": "live-code-intel",
-      "label": "Live language-server code intel",
-      "description": "code_intel_references and code_intel_hierarchy query a live language server (clangd, typescript-language-server or pyright), choosing the given language, else the file extension, else cpp. getLiveSession keeps one session per language and project root, evicts dead clients and dedupes concurrent starts. References need file and line, and an empty answer is retried once. Hierarchy needs kind callers|callees|subtypes|supertypes and accepts file+line or a symbol resolved via the graph.",
+      "label": "Questions to a running language server",
+      "description": "readLive asks clangd, typescript-language-server or pyright for definitions, references and diagnostics of the files on disk. The file extension chooses the server. getLiveSession keeps one session per language and project root and joins starts that happen at once.",
       "anchors": {
         "symbols": [
+          "readLive",
           "codeIntelReferences",
-          "codeIntelHierarchy",
+          "codeIntelDefinitions",
           "getLiveSession",
           "inferLanguage"
         ],
         "files": [
+          "scripts/lib/provider-live.mjs",
           "mcp/stdio/query/verbs/code_intel_live.js",
-          "mcp/stdio/query/verbs/code_intel_hierarchy.js",
           "mcp/stdio/code-intel/live.js",
           "mcp/stdio/code-intel/backends.js"
         ]
       },
       "tests": [
         "tests/unit/code-intel/live-verbs.test.js",
-        "tests/unit/code-intel/hierarchy-verb.test.js",
         "tests/integration/code-intel/live-verbs-real.test.js"
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-09-18T22:29:27.796Z",
-        "by": "graph-lead (claims checked by an independent reviewer at 8da4353e; two updated at 43ba2975)",
+        "at": "2026-12-28T20:53:03.884Z",
+        "by": "maintainer, read against the code",
         "symbols": {
-          "mcp/stdio/query/verbs/code_intel_live.js#codeIntelReferences": "a7a937d0f7f0dcc7",
-          "mcp/stdio/query/verbs/code_intel_hierarchy.js#codeIntelHierarchy": "1f929c8edce15763",
-          "mcp/stdio/code-intel/live.js#getLiveSession": "7db492bae57f3ce9",
+          "scripts/lib/provider-live.mjs#readLive": "da2f30cfce953419",
+          "mcp/stdio/code-intel/live.js#getLiveSession": "c519e4e68a92390c",
           "mcp/stdio/code-intel/backends.js#inferLanguage": "782de1fae7272fb3"
         },
         "files": {
-          "mcp/stdio/query/verbs/code_intel_live.js": "1962d2f7317b322a",
-          "mcp/stdio/query/verbs/code_intel_hierarchy.js": "9d075f6713e3afde",
-          "mcp/stdio/code-intel/live.js": "522a9a4c7ea1a2f0",
-          "mcp/stdio/code-intel/backends.js": "b63b4004c5ac0c21"
+          "scripts/lib/provider-live.mjs": "eb5e005a42ee6557",
+          "mcp/stdio/query/verbs/code_intel_live.js": "c08aae67ff9189d5",
+          "mcp/stdio/code-intel/live.js": "dfb12d5648f40a25",
+          "mcp/stdio/code-intel/backends.js": "55d27a77d3cfdd61"
         }
       }
     },
     {
       "id": "lsp-trust-spine",
-      "label": "Collected LSP evidence (trust spine)",
-      "description": "graph_collect_code_intel runs a language-server collection (language explicit, else inferred from files, repo markers, then cpp; scope defaults to changed; operations default to definitions, references, diagnostics). splitCollectBudget holds 35% of a given budget back for the import when at least 5 s remains for collection. On a non-error result, importV02Collection writes records and LSP_VERIFIED edges into the graph. The response is a summary, not raw records.",
+      "label": "Collected language-server calls",
+      "description": "`apg code-intel collect <language> --import` asks a language server about a whole project and importV02Collection writes what it confirmed into the graph as LSP_VERIFIED links. A change to anything but Markdown makes them old.",
       "anchors": {
         "symbols": [
-          "graphCollectCodeIntel",
-          "splitCollectBudget",
           "importV02Collection"
         ],
         "files": [
-          "mcp/stdio/query/verbs/collect_code_intel.js",
+          "mcp/stdio/code-intel/cli/code-intel-cmd.js",
           "mcp/stdio/ingest/code-intel/importer.js"
         ]
       },
       "tests": [
-        "tests/unit/query/collect-code-intel.test.js",
-        "tests/unit/query/collect-budget-covers-import.test.js",
         "tests/unit/ingest/code-intel/importer-collections.test.js"
       ],
       "depends_on": [
@@ -365,16 +290,14 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-09-18T22:29:27.796Z",
-        "by": "graph-lead (claims checked by an independent reviewer at 8da4353e; two updated at 43ba2975)",
+        "at": "2026-12-28T20:53:03.884Z",
+        "by": "maintainer, read against the code",
         "symbols": {
-          "mcp/stdio/query/verbs/collect_code_intel.js#graphCollectCodeIntel": "1e40e4d41ecee7df",
-          "mcp/stdio/query/verbs/collect_code_intel.js#splitCollectBudget": "649a5018c902d1e9",
-          "mcp/stdio/ingest/code-intel/importer.js#importV02Collection": "aef3392dabaf7ef5"
+          "mcp/stdio/ingest/code-intel/importer.js#importV02Collection": "35181ff0165bf83d"
         },
         "files": {
-          "mcp/stdio/query/verbs/collect_code_intel.js": "5a6290e242638c7b",
-          "mcp/stdio/ingest/code-intel/importer.js": "d81bfad928a7bc8b"
+          "mcp/stdio/code-intel/cli/code-intel-cmd.js": "09e87f6ae106d6c7",
+          "mcp/stdio/ingest/code-intel/importer.js": "e45578dd043823db"
         }
       }
     },
@@ -407,18 +330,18 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-09-18T22:29:27.796Z",
-        "by": "graph-lead (claims checked by an independent reviewer at 8da4353e; two updated at 43ba2975)",
+        "at": "2026-12-28T20:53:03.884Z",
+        "by": "maintainer, read against the code",
         "symbols": {
-          "mcp/stdio/overlay/loader.js#loadFunctionality": "8d7f1faef643b4ec",
+          "mcp/stdio/overlay/loader.js#loadFunctionality": "136d19fb3f961a17",
           "mcp/stdio/overlay/confirmation.js#confirmFeature": "e65411f50f51ec83",
           "mcp/stdio/overlay/confirmation.js#confirmationStatus": "1dc703a3168fdabf",
           "mcp/stdio/overlay/confirmation.js#readAnchors": "35b01274b26dd821",
           "mcp/stdio/overlay/features-cmd.js#runFeaturesCmd": "716f72c2e74284ef"
         },
         "files": {
-          "mcp/stdio/overlay/loader.js": "55f5e1d9e24f600b",
-          "mcp/stdio/overlay/confirmation.js": "0ae299ea5f8a2ad1",
+          "mcp/stdio/overlay/loader.js": "30ed279f0cb4c99b",
+          "mcp/stdio/overlay/confirmation.js": "66f8106afc3b296f",
           "mcp/stdio/overlay/features-cmd.js": "770276e4b73107cd"
         }
       }
@@ -426,7 +349,7 @@
     {
       "id": "briefs",
       "label": "Precomputed orientation briefs",
-      "description": "generateBrief writes brief.md, brief.agent.md, brief.onboard.md, brief.plan.md and brief.json under .aify-graph, rewriting only files whose content changed. If a rebuild commits during assembly on both of its 2 attempts, it writes nothing and returns published:false, and graph_index then says in nextAction that the brief was not regenerated.",
+      "description": "generateBrief writes brief.md, brief.agent.md, brief.onboard.md, brief.plan.md and brief.json under .aify-graph, rewriting only files whose content changed. If a rebuild commits during assembly on both of its 2 attempts, it writes nothing and returns published:false, which `apg index` and the hook report as a failure.",
       "anchors": {
         "symbols": [
           "generateBrief",
@@ -451,31 +374,30 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-09-18T22:29:27.796Z",
-        "by": "graph-lead (claims checked by an independent reviewer at 8da4353e; two updated at 43ba2975)",
+        "at": "2026-12-28T20:53:03.884Z",
+        "by": "maintainer, read against the code",
         "symbols": {
           "mcp/stdio/brief/generator.js#generateBrief": "fba44b3a1cadad3d",
-          "mcp/stdio/brief/render.js#renderAgentMarkdown": "6dff8aace3ae4f15",
-          "mcp/stdio/brief/render.js#renderJson": "2e23d17ae28128c8"
+          "mcp/stdio/brief/render.js#renderAgentMarkdown": "7fbadebfd9558a83",
+          "mcp/stdio/brief/render.js#renderJson": "67dc7f5af5b1eee6"
         },
         "files": {
-          "mcp/stdio/brief/generator.js": "8e9d0bda268b2102",
-          "mcp/stdio/brief/render.js": "19ff4e18c3bbf1a4"
+          "mcp/stdio/brief/generator.js": "33c5777290334750",
+          "mcp/stdio/brief/render.js": "38c68297c622a957"
         }
       }
     },
     {
       "id": "dashboard",
-      "label": "Visual graph dashboard",
-      "description": "graph_dashboard starts one local HTTP server per repo root, bound to 127.0.0.1 on an ephemeral port unless one is given, and answers already_running for a repo that has one. It returns a freshness blocker instead of starting when reads are refused. The server exposes JSON endpoints including /api/graph, /api/graph-multilayer, /api/overlay, /api/impact/ and /api/search. stopAllDashboards shuts them all down.",
+      "label": "Graph viewer",
+      "description": "launch-dash.mjs shows a graph in a browser: one local HTTP server on 127.0.0.1 that answers only requests addressed to itself. Its JSON endpoints include /api/graph, /api/graph-multilayer, /api/overlay, /api/impact/ and /api/search.",
       "anchors": {
         "symbols": [
-          "graphDashboard",
-          "stopAllDashboards",
-          "startDashboard"
+          "startDashboard",
+          "hostIsOwn"
         ],
         "files": [
-          "mcp/stdio/query/verbs/dashboard.js",
+          "launch-dash.mjs",
           "mcp/stdio/dashboard/server.js"
         ]
       },
@@ -488,16 +410,15 @@
       ],
       "source": "llm",
       "confirmed": {
-        "at": "2026-09-18T22:29:27.796Z",
-        "by": "graph-lead (claims checked by an independent reviewer at 8da4353e; two updated at 43ba2975)",
+        "at": "2026-12-28T20:53:03.884Z",
+        "by": "maintainer, read against the code",
         "symbols": {
-          "mcp/stdio/query/verbs/dashboard.js#graphDashboard": "401130b265c106aa",
-          "mcp/stdio/query/verbs/dashboard.js#stopAllDashboards": "66beb819b0ec33f4",
-          "mcp/stdio/dashboard/server.js#startDashboard": "fdb49bc131a484bc"
+          "mcp/stdio/dashboard/server.js#startDashboard": "f08d9405b7427d60",
+          "mcp/stdio/dashboard/server.js#hostIsOwn": "187c1a428568893d"
         },
         "files": {
-          "mcp/stdio/query/verbs/dashboard.js": "cc711460b72d6642",
-          "mcp/stdio/dashboard/server.js": "6aae62eb9487375b"
+          "launch-dash.mjs": "80ca5c6269b9e94c",
+          "mcp/stdio/dashboard/server.js": "7ec373d3261ac7e3"
         }
       }
     }

@@ -24,7 +24,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
-import { graphHealth } from '../../../mcp/stdio/query/verbs/health.js';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
 import { orphanEdgeCounts } from '../../helpers/orphan-edges.js';
 
@@ -88,7 +87,7 @@ describe('an index that loses files must say so', () => {
     expect(manifest.status).toBe('ok');
   });
 
-  it('★★ graph_index does not name a DROPPED file as processed, and discloses in its own response', async () => {
+  it('★★ a refresh does not name a DROPPED file as processed, and discloses in its own response', async () => {
     // the field test on a 4.1 MB miniaudio.h, 2026-08-11: the file appeared in
     // `processedFiles`, `graph_whereis("ma_device_init")` returned NO MATCH, and the
     // response carried no disclosure at all. graph_health was correct — but this is the
@@ -111,23 +110,6 @@ describe('an index that loses files must say so', () => {
     // have to be told to go look somewhere else.
     expect(result.skippedFileCount).toBeGreaterThan(0);
     expect((result.skippedFiles ?? []).some((s) => s.file.includes('huge.js'))).toBe(true);
-  });
-
-  it('★★ graph_health refuses to let status:ok stand alone when the corpus has holes', async () => {
-    // The attestation is worthless if it stops at the manifest. This is the assertion
-    // that makes the fix reach an agent: the verb everyone is told to call first must
-    // say the corpus is incomplete, and say what that means for their results.
-    await writeFile(join(repoRoot, 'src', 'good.js'), 'export function good() { return 1; }\n');
-    await writeFile(join(repoRoot, 'src', 'huge.js'), `// ${'x'.repeat(1_100_000)}\nexport function huge() {}\n`);
-    await commitAll();
-
-    await ensureFresh({ repoRoot });
-    const health = await graphHealth({ repoRoot });
-    const text = typeof health === 'string' ? health : JSON.stringify(health);
-
-    expect(text).toMatch(/INCOMPLETE CORPUS/);
-    expect(text, 'must name the consequence, not just the count').toMatch(/no callers|not found/);
-    expect(text).toMatch(/huge\.js/);
   });
 
   it('★★★ a chunk ROLLBACK attests every file it lost, not just the one that threw', async () => {

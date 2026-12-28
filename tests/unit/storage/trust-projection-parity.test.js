@@ -27,7 +27,6 @@ import {
 import {
   classifyUnresolvedRef, CLASSIFIER_INPUT_FIELDS,
 } from '../../../mcp/stdio/freshness/unresolved-categorization.js';
-import { explainTrustExclusions } from '../../../mcp/stdio/freshness/unresolved-metrics.js';
 import { expectAbsentWithLiveMatcher } from '../../helpers/live-matcher.js';
 
 const CARRIER = join(process.cwd(), 'docs', 'evidence', 'unresolved-refs-migration',
@@ -116,19 +115,6 @@ describe('the trust projection reads exactly what the classifiers consume', () =
         if (disagreements.length >= 5) break;
       }
       expect(disagreements, 'the projection changed how rows classify').toEqual([]);
-    } finally { db.close(); }
-  });
-
-  it('⛔ and the DENOMINATOR it feeds is identical, which is what a reader acts on', () => {
-    const carrier = loadCarrier();
-    const db = openDb(dbPath);
-    try {
-      replaceUnresolvedRefs(db, carrier);
-      const fromFull = explainTrustExclusions(readUnresolvedRefs(db));
-      const fromNarrow = explainTrustExclusions(readTrustClassificationInputs(db));
-      expect(fromNarrow.total_unresolved).toBe(fromFull.total_unresolved);
-      expect(fromNarrow.trust_relevant).toBe(fromFull.trust_relevant);
-      expect(fromNarrow.excluded).toEqual(fromFull.excluded);
     } finally { db.close(); }
   });
 

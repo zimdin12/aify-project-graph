@@ -9,14 +9,14 @@
 import { rangeFromLsp } from '../../code-intel/lsp-records.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL, fileURLToPath } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { getLiveSession, usingSessions } from '../../code-intel/live.js';
 import { closeOtherFiles, openIfNeeded } from '../../code-intel/open-files.js';
 import { computeCoverage, coverageCause } from '../../code-intel/coverage.js';
 import { liveProvenanceFor } from '../../code-intel/provenance.js';
 import { shapeScanAppliesTo } from '../../code-intel/shape-detectors.js';
 import { liveLanguageFor, unmappedFileMessage } from '../../code-intel/backends.js';
-import { toRepoRelative, uriToRepoRelativeSafe } from '../../ingest/code-intel/paths.js';
+import { uriToRepoRelativeSafe } from '../../ingest/code-intel/paths.js';
 import { selectCppPrewarmFiles } from '../../code-intel/prewarm/cpp.js';
 import { openExistingDb } from '../../storage/db.js';
 import { applyEvidenceContract, negotiateEvidenceContract, DEFAULT_EVIDENCE_CONTRACT_VERSION } from '../evidence-contract-negotiation.js';
@@ -374,7 +374,7 @@ function buildReferencesEvidenceInner({ freshness, callsiteCount, defCount, resu
       ready: false, degraded: true, cause: 'stale_index', confidence: 'low',
       exhaustive: false,
       scope: 'live_session',
-      fallback: 'the LIVE language-server session has not confirmed its index for this query — this is NOT the graph being behind HEAD (graph_health reports that separately). '
+      fallback: 'the LIVE language-server session has not confirmed its index for this query — this is NOT the graph being behind HEAD. '
         + 'Results already returned are still real; only COMPLETENESS is unattested. Raise waitForReadyMs or pass warmupFiles[] and retry before treating any absence as safe.',
       warnings
     };
@@ -699,22 +699,6 @@ function classifyUri(uri, projectRoot) {
 
 function uriToRel(uri, projectRoot) {
   return uriToRepoRelativeSafe(uri, projectRoot).path;
-}
-
-/**
- * Locations that are not real source positions, dropped with a count rather than silently.
- * A directory has no line to point at, so it cannot be a reference or a definition; leaving it in
- * inflates `telemetry.references` and the callsite count — numbers someone will quote.
- */
-function dropNonLocations(entries, projectRoot) {
-  const kept = [];
-  let dropped = 0;
-  for (const e of entries) {
-    const c = classifyUri(e.__uri ?? '', projectRoot);
-    if (c.isDirectory) { dropped += 1; continue; }
-    kept.push(e);
-  }
-  return { kept, dropped };
 }
 
 /** Diagnostics for a bounded set of files. */
@@ -1104,43 +1088,4 @@ export const codeIntelDefinitions = usingSessions(async function codeIntelDefini
       prewarmSkipped: prewarm.stats.skipped, prewarmSource: prewarm.stats.source
     }
   });
-});
-
-/** Hover (type + docstring) at a position. Pass warmupFiles[] when the symbol is declared in another TU. */
-export const codeIntelHover = usingSessions(async function codeIntelHover({ repoRoot, language, file, line, col, warmupFiles = [], warmupMs, prewarmCap, waitForReadyMs = 0, spawn }) {
-  const startedAt = Date.now();
-  if (!repoRoot || !file || !line) return errorResponse('invalid_request', 'repoRoot, file and line are all required — pass file (repo-relative) and line (1-based)');
-  const lang = liveLanguageFor({ language, file });
-  if (!lang) return errorResponse('language_unsupported', unmappedFileMessage(file));
-  let session;
-  try { session = await getLiveSession({ language: lang, projectRoot: repoRoot, spawn }); }
-  catch (err) { return errorResponse(err.code || 'internal_error', err.message); }
-  const prewarm = planAutoPrewarm(session, file, warmupFiles, prewarmCap);
-  const callerProvided = Array.isArray(warmupFiles) ? warmupFiles.filter(f => f && f !== file) : [];
-  const batch = [file, ...callerProvided, ...prewarm.addedFiles.filter(f => f !== file && !callerProvided.includes(f))];
-  await batchWarmup(session, batch, warmupMs);
-  const freshness = await awaitFreshness(session, waitForReadyMs);
-  const uri = await openIfNeeded(session, file);
-  const pos = { line: line - 1, character: (col || 1) - 1 };
-  const hov = await session.client.hover(uri, pos);
-  if (!hov) return markNoValueAdded({ status: 'ok', freshness, warmedFiles: batch.length, hover: null, telemetry: { operation: 'hover', hover: 0, warmedFiles: batch.length, latencyMs: latencyMs(startedAt), freshness } });
-  const content = typeof hov.contents === 'string' ? hov.contents : (hov.contents?.value ?? '');
-  return { status: 'ok', freshness, warmedFiles: batch.length, hover: { content, range: rangeFromLsp(hov.range), provenance: liveProvenanceFor(session.language), confidence: 'high' }, telemetry: { operation: 'hover', hover: 1, warmedFiles: batch.length, latencyMs: latencyMs(startedAt), freshness } };
-});
-
-/** Symbol outline for one file. */
-export const codeIntelSymbols = usingSessions(async function codeIntelSymbols({ repoRoot, language, file, spawn }) {
-  if (!repoRoot || !file) return errorResponse('invalid_request', 'repoRoot and file are required — file must be repo-relative');
-  const lang = liveLanguageFor({ language, file });
-  if (!lang) return errorResponse('language_unsupported', unmappedFileMessage(file));
-  let session;
-  try { session = await getLiveSession({ language: lang, projectRoot: repoRoot, spawn }); }
-  catch (err) { return errorResponse(err.code || 'internal_error', err.message); }
-  const uri = await openIfNeeded(session, file);
-  const syms = (await session.client.documentSymbol(uri)) || [];
-  return {
-    status: 'ok',
-    file,
-    symbols: syms.map(s => ({ name: s.name, kind: s.kind, range: rangeFromLsp(s.range), selectionRange: rangeFromLsp(s.selectionRange || s.range) }))
-  };
 });

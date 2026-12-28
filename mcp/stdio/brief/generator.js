@@ -31,9 +31,8 @@ import { extractTooling, detectFromPackageJson, documentRecency, recentActivity,
 import { buildDocumentView } from './document-view.js';
 import { renderMarkdown, renderAgentMarkdown, renderOnboardAgentMarkdown, renderPlanAgentMarkdown, renderJson } from './render.js';
 import { openDb } from '../storage/db.js';
-import { computeTrustLevel } from '../query/verbs/health.js';
 import { getDirtyFilesSync } from '../freshness/git.js';
-import { getUnresolvedCounts } from '../freshness/unresolved-metrics.js';
+import { computeTrustLevel, getUnresolvedCounts } from '../freshness/unresolved-metrics.js';
 import { ATTESTATION, classifyAttestation, readGraphPublication } from '../storage/publication-schema.js';
 import { loadFunctionality, validateAnchors, hasOverlay, featuresForFile, validateFeatureEdges } from '../overlay/loader.js';
 import { loadIntelligenceOverlays, summarizeArchitectureLayers } from '../intelligence/overlays.js';
@@ -462,7 +461,7 @@ function trust(snapshot, entries, subs, hubsArr, overlayHealth, brokenFeatureEdg
   if (snapshot.generationState && snapshot.generationState !== 'attested') {
     addFirst(`publication ${snapshot.generationState} — this graph's contents could not be `
       + 'verified against the manifest describing it, so the trust figure is unattested',
-      'graph_index({ force: true }) to publish a generation this brief can be checked against');
+      'apg index to publish a generation this brief can be checked against');
   }
 
   // The reader's eye lands on the first issue, so that is the one the single tip explains. An issue

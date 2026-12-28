@@ -28,7 +28,6 @@ describe('the hook payload refreshes everything a reader depends on', () => {
     const { tmpdir } = await import('node:os');
     const { execFileSync } = await import('node:child_process');
     const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
-    const { graphHealth } = await import('../../../mcp/stdio/query/verbs/health.js');
 
     const repo = await mkdtemp(join(tmpdir(), 'apg-hook-payload-'));
     try {
@@ -48,15 +47,12 @@ describe('the hook payload refreshes everything a reader depends on', () => {
 
       execFileSync(process.execPath, [join(REPO, 'scripts', 'reindex.mjs'), repo, 'test'], { stdio: 'ignore' });
 
-      const health = await graphHealth({ repoRoot: repo });
-      const text = typeof health === 'string' ? health : JSON.stringify(health);
-
-      // The graph caught up...
-      expect(text, 'the hook must refresh the graph').not.toMatch(/stale: indexed/);
-      // ...and so did BOTH derived artifacts. These are the fields that exist because
-      // they can diverge; a hook that moved only the graph would light them up.
-      expect(text).not.toMatch(/briefStaleVsManifest":\s*true/);
-      expect(text).not.toMatch(/unresolvedCategorizationStaleVsManifest":\s*true/);
+      // The graph caught up, and so did both files that are made from it.
+      const read = async (name) => JSON.parse(await readFile(join(repo, '.aify-graph', name), 'utf8'));
+      const manifest = await read('manifest.json');
+      expect(manifest.commit).toBe(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim());
+      expect((await read('brief.json')).graph_indexed_at).toBe(manifest.indexedAt);
+      expect((await read('unresolved-categorization.json')).graph_indexed_at).toBe(manifest.indexedAt);
 
       // And the brief really is on disk, not merely un-flagged.
       const brief = await readFile(join(repo, '.aify-graph', 'brief.agent.md'), 'utf8');

@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { ensureFresh } from '../../freshness/orchestrator.js';
 import { WorktreeState } from '../../freshness/worktree-state.js';
 import { loadManifest } from '../../freshness/manifest.js';
-import { openExistingDb, captureExistingSnapshot } from '../../storage/db.js';
+import { captureExistingSnapshot } from '../../storage/db.js';
 import { ATTESTATION, classifyAttestation, readGraphPublication } from '../../storage/publication-schema.js';
 import { SCHEMA_VERSION } from '../../storage/schema.js';
 import { staleProcessWarning, staleProcessBlocker } from '../../server-build.js';
@@ -29,97 +29,6 @@ export function commitsBehindHead(repoRoot, indexedCommit, head) {
   } catch {
     return null;
   }
-}
-
-// Build the loud staleness caveat appended to a NOT-FOUND result when the index
-// is behind HEAD. Ties the absence to staleness so agents don't read a stale
-// "not found" as proof a symbol doesn't exist. Kept to two lines. Returns ''
-// when the index is fresh (no caveat → no noise on the happy path).
-export function staleNotFoundCaveat(freshness) {
-  if (!freshness) return '';
-  // ⛔ THE UNKNOWN GETS ITS OWN CAVEAT, and it is NOT the stale one. `stale === null` means the git
-  // query that would have established staleness never ran, so this verb cannot say the index is
-  // behind — and equally cannot let a not-found stand unqualified. Falling through to `return ''`
-  // here (what `!freshness.stale` used to do, since `!null` is true) hands the reader a bare
-  // "not found" backed by a check that did not happen.
-  if (freshness.stale === null || freshness.stale === undefined) {
-    return [
-      'NOTE: index staleness could NOT be determined (the git query failed), so this "not found" is',
-      'not proof the symbol does not exist. Run graph_health() to see why, then graph_index().',
-    ].join('\n');
-  }
-  const uncommitted = uncommittedSourceClause(freshness);
-  if (!freshness.stale) return uncommitted;
-  const n = freshness.commitsBehind;
-  const behind = n != null
-    ? `${n} commit${n === 1 ? '' : 's'} behind HEAD`
-    : 'behind HEAD';
-  return [
-    `NOTE: index is ${behind} — this symbol may be newly added but not yet indexed.`,
-    'Run graph_index() and retry; a "not found" here is NOT proof the symbol does not exist.',
-    // Both facts, never one standing in for the other: a repo can be behind HEAD AND hold
-    // uncommitted sources, and they are fixed by different actions.
-    uncommitted,
-  ].filter(Boolean).join('\n');
-}
-
-/**
- * The uncommitted-source half of a not-found caveat.
- *
- * ⛔ THE GAP THIS CLOSES, MEASURED 2026-09-03. A `graph_callers` for a symbol that does not resolve
- * returns `NO MATCH for "X". Try graph_search(...)` and NOTHING else — the freshness warnings that
- * every non-empty result carries are dropped on the absence path in callers/callees/impact, which
- * return the caveat directly without prefixReadWarnings. Verified against running code with a
- * positive control: the same repo, same dirty tree, queried for a symbol that EXISTS, returned
- * "SNAPSHOT WARNINGS - working tree has 1 modified tracked file"; the not-found returned none.
- *
- * So an agent that writes a file and asks about a symbol in it is told the symbol does not exist,
- * with no hint that its own uncommitted work is outside the snapshot. Grep would have found it —
- * this is one of the few places the graph is strictly WORSE than the tool it competes with, which
- * is why it earns its bytes.
- *
- * ⚠ ONLY ON AN ABSENCE. This is not a staleness warning and must not become one: the 592-untracked
- * field report is what taught this repo that a warning on every read is noise. It is silent unless
- * a not-found is being returned AND uncommitted SOURCE files exist to explain it.
- *
- * ⛔ SILENT ON UNKNOWN, not reassuring. `uncommittedSources === null` means the tree was never
- * observed; saying nothing is honest, and the stale===null branch above already tells the reader
- * that a check did not happen.
- */
-export function uncommittedSourceClause(freshness) {
-  const files = freshness.uncommittedSources;
-  // ⛔ null IS A MEASUREMENT THAT FAILED, AND IT USED TO READ AS SILENCE. A mutant that made an
-  // unobserved tree report `[]` instead of `null` SURVIVED the first version of this test file,
-  // because both produced the same empty string — the distinction the producer works to preserve
-  // died one function later.
-  //
-  // ⚠ AND THE SILENCE WAS WRONG ON ITS OWN TERMS. `git status` and `git rev-parse HEAD` fail
-  // INDEPENDENTLY: status can break on an index.lock while HEAD answers fine. Then `stale` is a
-  // measured `false`, the staleness branch above stays quiet, and the "dirty state unknown" warning
-  // does not reach this path either — warnings are dropped on a not-found. A reader got a bare
-  // NO MATCH backed by a check that never ran, which is the same defect this whole clause exists
-  // to remove, one level further in.
-  //
-  // `undefined` stays silent: that is a caller who never set the field, not a failed observation.
-  if (files === null) {
-    return 'NOTE: the working tree could not be read (the git query failed), so uncommitted files '
-      + 'cannot be ruled out as the reason this was not found. Run graph_health() to see why.';
-  }
-  if (!Array.isArray(files) || files.length === 0) return '';
-  const SHOWN = 3;
-  const shown = files.slice(0, SHOWN).map((f) => `${f.path} (${f.why})`).join(', ');
-  const more = files.length > SHOWN ? `, +${files.length - SHOWN} more` : '';
-  // ⛔ THIS WAS 359 BYTES AND I MEASURED IT ONLY AFTER SHIPPING IT. Against a 96-byte NO MATCH the
-  // caveat was 78.9% of the answer, and 41-46% of an empty-set answer — next to the 445-byte
-  // warning wall this project already had to tear out, whose lesson was that a caveat everyone
-  // skims protects nobody. I had argued at length that it was TRUE and never asked what it COST.
-  //
-  // ⇒ Three things are load-bearing and all three survive: WHICH files (the part that turns a doubt
-  // into something checkable), their state, and a remedy that can change the answer. What went is
-  // the sentence explaining the mechanism — an agent does not need to know why an untracked file is
-  // not indexed, only that it is not. Compressed to four words.
-  return `NOT COVERED: ${shown}${more} — uncommitted, so not indexed. `
-    + 'Commit or graph_index({force:true}) before treating this as absent.';
 }
 
 // How many uncommitted source files this will open before it stops looking.
@@ -256,7 +165,7 @@ export function uncommittedMentionClause(freshness, symbol, repoRoot, readFile =
   const shown = hits.slice(0, SHOWN).map((f) => `${f.path} (${f.why})`).join(', ');
   const more = hits.length > SHOWN ? `, +${hits.length - SHOWN} more` : '';
   return `MAY BE INCOMPLETE: ${shown}${more} — uncommitted, so not indexed, and `
-    + `mentions "${matched}". Commit or graph_index({force:true}) to include it.`;
+    + `mentions "${matched}". Commit it, then apg index, to include it.`;
 }
 
 // ⛔ A BLOCKER RETURNED AS A STRING IS INDISTINGUISHABLE FROM DATA, AND A CONSUMER WILL LAUNDER IT.
@@ -280,11 +189,6 @@ export const FRESHNESS_BLOCKER_BANNERS = Object.freeze([
   // is how a refusal becomes data again.
   'GRAPH UNATTESTED DURING REBUILD',
 ]);
-
-export function isFreshnessBlockerText(value) {
-  return typeof value === 'string'
-    && FRESHNESS_BLOCKER_BANNERS.some((banner) => value.includes(banner));
-}
 
 // ⚠ EACH STATE KEEPS ITS OWN WORDING, because each says something different about what the reader
 // would have been handed. Collapsing them would tell a reader with a torn publication that their
@@ -326,7 +230,7 @@ function buildIncompleteMessage({ verbName, alreadyIndexedFiles = null, pendingF
   return [
     `${FRESHNESS_BLOCKER_BANNERS[0]} — ${verbName} is deferred to avoid mutating the graph during a read.`,
     scope,
-    'Run graph_index(force=true) before relying on live cross-file graph answers on this repo.',
+    'Run apg index before relying on live cross-file graph answers on this repo.',
     'Until then, use briefs/static artifacts for orientation and verify in source files.',
   ].join('\n');
 }
@@ -335,7 +239,7 @@ function buildSchemaMismatchMessage({ verbName, schemaVersion }) {
   return [
     `${FRESHNESS_BLOCKER_BANNERS[1]} — ${verbName} only reads completed snapshots and will not auto-migrate them.`,
     `Graph schema=${schemaVersion ?? 1}, runtime schema=${SCHEMA_VERSION}.`,
-    'Run graph_index(force=true) to rebuild this repo on the current schema.',
+    'Run apg index to rebuild this repo on the current schema.',
   ].join('\n');
 }
 
@@ -566,7 +470,7 @@ export async function inspectReadFreshness({ repoRoot, verbName, observed = null
       ? `${commitsBehind} commit${commitsBehind === 1 ? '' : 's'} behind`
       : 'behind';
     warnings.push(
-      `graph snapshot is stale (${behind} HEAD): indexed ${manifest.commit.slice(0, 7)}, HEAD ${head.slice(0, 7)} — run graph_index() to refresh.`,
+      `graph snapshot is stale (${behind} HEAD): indexed ${manifest.commit.slice(0, 7)}, HEAD ${head.slice(0, 7)} — run apg index to refresh it.`,
     );
   }
   // The stale-read guard must key on TRACKED modifications. Field report: on a
@@ -640,21 +544,6 @@ export function uncommittedSourceFiles(worktree) {
     }
   }
   return out;
-}
-
-export async function ensureFreshForReadVerb({ repoRoot, verbName }) {
-  const { blocker } = await inspectReadFreshness({ repoRoot, verbName });
-  return blocker;
-}
-
-export function prefixReadWarnings(text, warnings = []) {
-  if (!warnings || warnings.length === 0) return text;
-  return [
-    'SNAPSHOT WARNINGS',
-    ...warnings.map((warning) => `- ${warning}`),
-    '',
-    text,
-  ].join('\n');
 }
 
 export function attachReadWarnings(payload, warnings = []) {

@@ -37,10 +37,8 @@ describe('what refuses, and what deliberately does not', () => {
     expect(b).toMatch(/STALE SERVER PROCESS/);
     expect(b, 'the count is named, not just the fact').toMatch(/3 executable file/);
     expect(b, 'and a sample so the reader can judge').toMatch(/a\.js/);
-    expect(b, 'graph_health must stay reachable or the refusal is a dead end')
-      .toMatch(/graph_health\(\) still answers/);
     expect(b, 'and the door out is named').toMatch(/APG_ALLOW_STALE_PROCESS=1/);
-    expect(b, 'and that switching repos does not help').toMatch(/One process serves EVERY repository/);
+    expect(b, 'and that switching repos does not help').toMatch(/It answers for every repository/);
   });
 
   it('★★★⛔ THE OVER-CORRECTION GUARD: a DOCS-ONLY delta must NOT refuse', () => {

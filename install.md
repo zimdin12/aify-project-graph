@@ -1,7 +1,7 @@
 # Install
 
-These steps are for an agent or a person. They set up the graph for [aify-dashboard](https://github.com/zimdin12/aify-dashboard),
-which is how agents ask it. aify-dashboard and aify-env must already run on the computer.
+These steps are for an agent or a person. They set up the graph for aify-dashboard, which is
+how agents ask it and is not public. aify-dashboard and aify-env must already run on the computer.
 
 ## 1. Get the code
 

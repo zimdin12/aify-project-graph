@@ -149,7 +149,7 @@ describe('the stale warning is actionable by whoever reads it', () => {
     //   · the matcher must match a forbidden canary before it is trusted (liveness).
     const routes = [
       { name: 'docs-only (behaviourally current)', files: ['docs/notes.md'] },
-      { name: 'executable delta', files: ['mcp/stdio/query/verbs/health.js'] },
+      { name: 'executable delta', files: ['mcp/stdio/query/verbs/path.js'] },
       { name: 'delta uncomputable', files: null },
     ];
     const INABILITY_TO_RESTART =

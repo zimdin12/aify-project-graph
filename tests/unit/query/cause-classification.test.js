@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { classifyCause, pinsStickyDegraded, UNRECOGNISED_CAUSE_CLASS } from '../../../mcp/stdio/query/cause-classification.js';
+import { classifyCause, pinsStickyDegraded } from '../../../mcp/stdio/query/cause-classification.js';
 
 // Step 5 of the reviewer's evidence-contract migration: "migrate sticky telemetry to named
 // cause classification, not either boolean."
@@ -48,8 +48,7 @@ describe('classifyCause — four classes, because three could not express the vo
     // A new cause added without touching the classifier PINS and surfaces, rather than being
     // silently classified as harmless. The opposite default makes every future cause invisible to
     // the tracker, which is the fail-open shape this codebase keeps removing.
-    expect(classifyCause('some_cause_invented_next_year')).toBe(UNRECOGNISED_CAUSE_CLASS);
-    expect(UNRECOGNISED_CAUSE_CLASS).toBe('transient');
+    expect(classifyCause('some_cause_invented_next_year')).toBe('transient');
   });
 });
 

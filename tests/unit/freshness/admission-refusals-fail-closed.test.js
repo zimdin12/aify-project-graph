@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classifyUnresolvedRef } from '../../../mcp/stdio/freshness/unresolved-categorization.js';
-import { countTrustRelevantDirtyEdges, explainTrustExclusions } from '../../../mcp/stdio/freshness/unresolved-metrics.js';
+import { countTrustRelevantDirtyEdges } from '../../../mcp/stdio/freshness/unresolved-metrics.js';
 
 // ⛔⛔ A BLANKET `Boolean(refusedReason)` BUCKET KILLED THE TRUST SIGNAL, AND THE COMMIT THAT SHIPPED
 // IT CLAIMED THE DENOMINATOR WAS UNCHANGED.
@@ -61,22 +61,5 @@ describe('admission refusals are classified fail-closed', () => {
     // Calling it external-by-design would have told a reader the graph is fine when it is not.
     const verdict = classifyUnresolvedRef(ref('fragment-shape-not-minted', { target: '(((', relation: 'CALLS' }));
     expect(verdict).not.toBe('external-by-design:admission-refused-local-name');
-  });
-
-  it('⛔ the excluded population is published under its OWN name, not a family total', () => {
-    // explainTrustExclusions collapsed every `external-by-design:*` bucket into one row, so an
-    // admission refusal was indistinguishable from an npm package — and the claim that the count was
-    // published was false for the named population.
-    const explained = explainTrustExclusions([
-      ref('references-bare-local-name'),
-      ref('references-bare-local-name'),
-      ref('relation-not-admitted:IMPORTS', { target: 'node:fs', relation: 'IMPORTS' }),
-    ]);
-    const named = explained.excluded.find((e) => e.reason === 'external-by-design:admission-refused-local-name');
-    expect(named, 'the reader must be able to see which exclusion this was').toBeTruthy();
-    expect(named.count).toBe(2);
-    // ⭐ CONTROL: the other families still report under their summary name, so no existing reader
-    // loses a row it was already consuming.
-    expect(explained.excluded.some((e) => e.reason === 'external-by-design')).toBe(true);
   });
 });

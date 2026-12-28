@@ -4,8 +4,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { codeIntelReferences, codeIntelSymbols } from '../../../mcp/stdio/query/verbs/code_intel_live.js';
-import { codeIntelHierarchy } from '../../../mcp/stdio/query/verbs/code_intel_hierarchy.js';
+import { codeIntelDefinitions, codeIntelReferences } from '../../../mcp/stdio/query/verbs/code_intel_live.js';
 import { _resetSessions, shutdownAllSessions } from '../../../mcp/stdio/code-intel/live.js';
 import { createTsLangServerProvider, tsSpawnFor } from '../../../mcp/stdio/code-intel/providers/ts-langserver.js';
 
@@ -26,14 +25,6 @@ function writeFixture() {
 d('typescript-language-server (real) — live verbs', () => {
   beforeAll(() => { _resetSessions(); writeFixture(); });
   afterAll(async () => { await shutdownAllSessions(); _resetSessions(); });
-
-  it('codeIntelSymbols returns the file outline (language inferred from .ts)', async () => {
-    const r = await codeIntelSymbols({ repoRoot: repo, file: 'src/math.ts' });
-    expect(r.status).toBe('ok');
-    const names = (r.symbols || []).map((s) => s.name || s.qname);
-    expect(names).toContain('add');
-    expect(names).toContain('double');
-  });
 
   it('codeIntelReferences resolves cross-file callers + is exhaustive WITH a tsconfig', async () => {
     // `add` is defined at math.ts:1, identifier at col 17.
@@ -59,19 +50,12 @@ d('typescript-language-server (real) — live verbs', () => {
     const before = fs.readFileSync(main, 'utf8');
     const uses = async () => (await codeIntelReferences({ repoRoot: repo, file: 'src/math.ts', line: 1, col: 17, waitForReadyMs: 6000 })).referenceLocations
       .filter(({ file }) => file === 'src/main.ts').map(({ range }) => range.start.line);
-    await codeIntelSymbols({ repoRoot: repo, file: 'src/main.ts' });
+    await codeIntelDefinitions({ repoRoot: repo, file: 'src/main.ts', line: 2, col: 13 });
     const asked = await uses();
     fs.writeFileSync(main, `// moved\n${before}`);
     try { expect(await uses()).toEqual(asked.map((line) => line + 1)); } finally { fs.writeFileSync(main, before); }
     expect(asked.length).toBeGreaterThan(0);
   }, 60000);
-
-  it('codeIntelHierarchy (callers) builds a call tree for a TS symbol', async () => {
-    const r = await codeIntelHierarchy({ repoRoot: repo, file: 'src/math.ts', line: 1, col: 17, kind: 'callers', depth: 1 });
-    expect(r.status).toBe('ok');
-    // tsserver advertises callHierarchy; a root must resolve (not a false "no root").
-    expect(r.tree).not.toBeNull();
-  }, 30000);
 });
 
 d('typescript-language-server (real) — collection → importable records', () => {

@@ -3,9 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { codeIntelReferences } from '../../../mcp/stdio/query/verbs/code_intel_live.js';
-import { codeIntelHierarchy } from '../../../mcp/stdio/query/verbs/code_intel_hierarchy.js';
 import { shutdownAllSessions } from '../../../mcp/stdio/code-intel/live.js';
-import { canInterpretEvidence } from '../../../mcp/stdio/query/evidence-contract.js';
 import { DEPRECATED_EVIDENCE_FIELDS } from '../../../mcp/stdio/query/evidence-contract.js';
 
 // ⭐ CONTROL 3 OF THE STEP 7.5 GATE, AND THE ONLY ONE THAT COULD NOT BE FAKED BY A UNIT TEST.
@@ -62,30 +60,6 @@ describe('negotiated contract, driven through the real references verb', () => {
     }
   });
 
-  it('⭐⭐ CONTROL 3 — a v1 READER REFUSES the real v2 payload rather than reading it as healthy', async () => {
-    // This is the hazard the whole migration is about, exercised end to end. An old reader asking
-    // "is this clean?" of a contract-2 payload would find `degraded` absent, `!undefined === true`,
-    // and conclude HEALTHY — the dangerous direction. The version is what lets it refuse instead.
-    const r = await refs(tmpRepo(), 2);
-    const payload = r.evidence;
-
-    expect(payload).not.toHaveProperty('degraded');          // the field an old reader would test
-    expect(canInterpretEvidence(payload.contractVersion, 1)).toBe(false);   // so it must refuse
-
-    // ⛔ AND THE NAIVE READ IS SHOWN TO BE WRONG IN THE SAME PASS. Without the version check, this
-    // is exactly what an old client concludes from the same bytes.
-    const naiveVerdict = !payload.degraded;                  // "no degradation recorded => clean"
-    expect(naiveVerdict, 'the unguarded read really does say healthy').toBe(true);
-  });
-
-  it('⭐ NEGATIVE CONTROL — the same v1 reader ACCEPTS a real v1 payload', async () => {
-    // Without this, "refuses" could just mean the reader refuses everything, and control 3 would
-    // pass against a guard that is useless rather than one that discriminates.
-    const r = await refs(tmpRepo(), 1);
-    expect(canInterpretEvidence(r.evidence.contractVersion, 1)).toBe(true);
-    expect(r.evidence).toHaveProperty('degraded');
-  });
-
   it('⛔ CONTROL 4 — an unsupported version REFUSES the request, with no best-effort payload', async () => {
     for (const bad of [0, -1, 3, '2']) {
       const r = await refs(tmpRepo(), bad);
@@ -94,34 +68,5 @@ describe('negotiated contract, driven through the real references verb', () => {
       expect(r, 'a refusal must not also return evidence').not.toHaveProperty('evidence');
       if (repo) { fs.rmSync(repo, { recursive: true, force: true }); repo = null; }
     }
-  });
-});
-
-describe('⭐ CONTROL 5 — both verbs negotiate through the SAME owner and cannot drift', () => {
-  it('the hierarchy verb refuses the identical set the references verb refuses', async () => {
-    // Two verbs with two copies of "which contracts do I accept" is precisely how the two
-    // compile-DB directory allowlists drifted apart and cost a real repository its caller sets.
-    // Asserted by BEHAVIOUR on both entry points, not by reading that they import the same file.
-    const root = tmpRepo();
-    for (const bad of [0, 3, '2']) {
-      const h = await codeIntelHierarchy({
-        repoRoot: root, language: 'cpp', kind: 'callers', file: 'src/clean.cpp', line: 1, col: 6,
-        spawn: spawnCfg, acceptEvidenceContractVersion: bad,
-      });
-      expect(h.status, `hierarchy requested=${JSON.stringify(bad)}`).toBe('error');
-      expect(h.errors[0].code).toBe('unsupported_evidence_contract_version');
-    }
-  });
-
-  it('and ACCEPTS the identical set it accepts — the positive half', async () => {
-    const root = tmpRepo();
-    const h = await codeIntelHierarchy({
-      repoRoot: root, language: 'cpp', kind: 'callers', file: 'src/clean.cpp', line: 1, col: 6,
-      spawn: spawnCfg, acceptEvidenceContractVersion: 2,
-    });
-    // The verb may legitimately fail for hierarchy-specific reasons against a fake server; what
-    // must NOT happen is a contract refusal, and if evidence comes back it must be contract 2.
-    expect(h.errors?.[0]?.code).not.toBe('unsupported_evidence_contract_version');
-    if (h.evidence) expect(h.evidence.contractVersion).toBe(2);
   });
 });

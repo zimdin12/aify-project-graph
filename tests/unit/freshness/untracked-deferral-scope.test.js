@@ -19,10 +19,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
-const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 let repo = null;
 afterEach(() => { if (repo) { rmSync(repo, { recursive: true, force: true }); repo = null; } });
 
@@ -45,19 +43,19 @@ async function hasSymbol(dir, label) {
 
 describe('the untracked deferral is scoped to files the graph does NOT already hold', () => {
   it('★★★ an edit to an ALREADY-INDEXED untracked file is still picked up', async () => {
-    const { graphIndex } = await import('../../../mcp/stdio/query/verbs/index.js');
+    const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
     repo = makeRepo();
 
     // A full rebuild DOES include untracked files, so this is how such a file gets into the graph.
     writeFileSync(join(repo, 'src', 'note.js'), 'export function scopeOriginal(){return 1;}\n');
-    await graphIndex({ repoRoot: repo, force: true });
+    await ensureFresh({ repoRoot: repo, force: true });
     expect(await hasSymbol(repo, 'scopeOriginal'),
       'precondition: force:true must index the untracked file, or this proves nothing').toBe(true);
 
     // Edit it while it is STILL untracked, then run an INCREMENTAL index.
     writeFileSync(join(repo, 'src', 'note.js'),
       'export function scopeOriginal(){return 1;}\nexport function scopeAfterEdit(){return 2;}\n');
-    await graphIndex({ repoRoot: repo, force: false });
+    await ensureFresh({ repoRoot: repo, force: false });
 
     expect(await hasSymbol(repo, 'scopeAfterEdit'),
       'the graph is answering with content that no longer matches disk, and reporting itself fresh')
@@ -67,13 +65,13 @@ describe('the untracked deferral is scoped to files the graph does NOT already h
   it('⛔ but a BRAND-NEW untracked file is still deferred — the churn the deferral exists to avoid', async () => {
     // The guard against "fixing" the above by deleting the deferral. Scratch files, build output and
     // half-written experiments must stay out until they are committed.
-    const { graphIndex } = await import('../../../mcp/stdio/query/verbs/index.js');
+    const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
     repo = makeRepo();
-    await graphIndex({ repoRoot: repo, force: false });
+    await ensureFresh({ repoRoot: repo, force: false });
     expect(await hasSymbol(repo, 'baseFn'), 'control: the graph was built at all').toBe(true);
 
     writeFileSync(join(repo, 'src', 'scratch.js'), 'export function scopeScratch(){return 3;}\n');
-    await graphIndex({ repoRoot: repo, force: false });
+    await ensureFresh({ repoRoot: repo, force: false });
 
     expect(await hasSymbol(repo, 'scopeScratch'),
       'a brand-new untracked file must NOT be dragged in by an incremental run').toBe(false);
@@ -87,7 +85,7 @@ describe('the untracked deferral is scoped to files the graph does NOT already h
     ['a document', 'SCRATCH.md', '# Scratch\n'],
     ['an entry point', 'main.js', 'export function scratchMain(){}\n'],
   ])('leaves %s of a new untracked file out at the next commits, and reads it once it is committed', async (_what, path, text) => {
-    const { graphIndex } = await import('../../../mcp/stdio/query/verbs/index.js');
+    const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
     const { openExistingDb } = await import('../../../mcp/stdio/storage/db.js');
     const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: 'pipe' });
     const paths = () => {
@@ -99,7 +97,7 @@ describe('the untracked deferral is scoped to files the graph does NOT already h
       writeFileSync(join(repo, 'src', `${name}.js`), `const app = require('express')();\napp.get('/${name}', ${name});\nfunction ${name}(){}\n`);
       git('add', `src/${name}.js`);
       git('commit', '-qm', name);
-      await graphIndex({ repoRoot: repo, force: false });
+      await ensureFresh({ repoRoot: repo, force: false });
       return paths();
     };
 
@@ -107,7 +105,7 @@ describe('the untracked deferral is scoped to files the graph does NOT already h
     writeFileSync(join(repo, 'package.json'), '{ "dependencies": { "express": "4" } }\n');
     git('add', '-A');
     git('commit', '-qm', 'express');
-    await graphIndex({ repoRoot: repo, force: false });
+    await ensureFresh({ repoRoot: repo, force: false });
 
     mkdirSync(join(repo, path, '..'), { recursive: true });
     writeFileSync(join(repo, path), text);
@@ -119,12 +117,12 @@ describe('the untracked deferral is scoped to files the graph does NOT already h
 
     git('add', '-A');
     git('commit', '-qm', 'no longer scratch');
-    await graphIndex({ repoRoot: repo, force: false });
+    await ensureFresh({ repoRoot: repo, force: false });
     expect(paths()).toContain(path);
   }, 120_000);
 
   it('keeps the committed build targets and exactly their links beside an untracked copy of them', async () => {
-    const { graphIndex } = await import('../../../mcp/stdio/query/verbs/index.js');
+    const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
     const { openExistingDb } = await import('../../../mcp/stdio/storage/db.js');
     const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: 'pipe' });
     const build = () => {
@@ -142,7 +140,7 @@ describe('the untracked deferral is scoped to files the graph does NOT already h
     writeFileSync(join(repo, 'app', 'CMakeLists.txt'), CMAKE);
     git('add', '-A');
     git('commit', '-qm', 'build');
-    await graphIndex({ repoRoot: repo, force: false });
+    await ensureFresh({ repoRoot: repo, force: false });
     const before = build();
     expect(before).toEqual({
       targets: ['app in app/CMakeLists.txt', 'app_test in app/CMakeLists.txt', 'core in app/CMakeLists.txt'],
@@ -157,7 +155,7 @@ describe('the untracked deferral is scoped to files the graph does NOT already h
       writeFileSync(join(repo, 'src', `${name}.js`), `export function ${name}(){}\n`);
       git('add', `src/${name}.js`);
       git('commit', '-qm', name);
-      await graphIndex({ repoRoot: repo, force: false });
+      await ensureFresh({ repoRoot: repo, force: false });
       expect(await hasSymbol(repo, name), 'control: the refresh ran').toBe(true);
       expect(build()).toEqual(before);
     }

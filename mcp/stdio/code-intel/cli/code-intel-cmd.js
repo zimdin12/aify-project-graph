@@ -135,16 +135,11 @@ export async function runCodeIntelCmd(args, deps = {}) {
     process.stdout.write('  collect <language> [--scope changed|files|all] [--files ...] [--project-root <dir>] [--since <ref>] [--operations a,b,c] [--json | --import]\n');
     process.stdout.write('  analyze <language> --files <files...> [--mode clang-tidy|compile] [--project-root <dir>] [--timeout-ms <ms>] [--json]\n');
     process.stdout.write('  doctor [<language>]\n');
-    process.stdout.write('  serve-lsp <language>   thin LSP relay — spawns the language server (e.g. clangd) and pipes stdio. For host integrations (Claude .lsp.json, Pi .pi-lsp.json).\n');
     return 0;
   }
   if (sub === 'collect') return cmdCollect(args.slice(1), deps);
   if (sub === 'analyze') return cmdAnalyze(args.slice(1));
   if (sub === 'doctor') return runDoctor(args.slice(1));
-  if (sub === 'serve-lsp') {
-    const { runServeLsp } = await import('./serve-lsp.js');
-    return runServeLsp(args.slice(1));
-  }
   process.stderr.write(`apg code-intel: unknown subcommand '${sub}'\n`);
   return 2;
 }
