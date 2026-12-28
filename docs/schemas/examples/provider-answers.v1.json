@@ -1,6 +1,6 @@
 {
   "generator": "node scripts/provider-examples.mjs",
-  "head": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+  "head": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
   "answers": {
     "stamp": {
       "ok": true,
@@ -16,7 +16,7 @@
             "stamp": {
               "hash": "ee4d13a4ff79f1d7cc27fa9cbe316b44e016e55d30feb8baae2c8bbcd0184d53",
               "stampVersion": "apg-symbol-shape-1",
-              "commit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba"
+              "commit": "a0502526a9d87c88f02fff8ddf73d01120f12e03"
             }
           },
           {
@@ -25,9 +25,9 @@
               "kind": "file"
             },
             "stamp": {
-              "hash": "d7f7770f93fd162b205db5a7bd08b062a001778757093159d83af67c8b2b7eca",
+              "hash": "16584dc120c5e4739a7041c4b80df678bc0c8fea3d4072d431d0894e42db2855",
               "stampVersion": "apg-file-structural-1",
-              "commit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba"
+              "commit": "a0502526a9d87c88f02fff8ddf73d01120f12e03"
             }
           },
           {
@@ -36,12 +36,12 @@
               "kind": "file"
             },
             "refused": "gone",
-            "reason": "scripts/no-such-file.mjs is not present in commit 83c7ea0746dd, spelled exactly"
+            "reason": "scripts/no-such-file.mjs is not present in commit a0502526a9d8, spelled exactly"
           }
         ]
       },
       "provenance": {
-        "providerCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "providerCommit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "exhaustive": false,
         "provenance": "apg tree-sitter extraction of the commit (git show), not a full build"
       }
@@ -76,64 +76,9 @@
         ]
       },
       "provenance": {
-        "providerCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "providerCommit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "exhaustive": false,
         "provenance": "apg tree-sitter extraction of the commit (git show), not a full build"
-      }
-    },
-    "impact": {
-      "ok": true,
-      "value": {
-        "formatVersion": 1,
-        "indexCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
-        "head": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
-        "stale": false,
-        "staleBecause": [],
-        "watchRevision": "example",
-        "generation": 1,
-        "status": "partial",
-        "reached": [
-          {
-            "changeId": "resolver",
-            "watchId": "resolver-file",
-            "nodes": [
-              {
-                "id": "a6a289671e6432c0629281dfcf1af0b229bd3e51",
-                "kind": "Function",
-                "name": "resolveAnchor",
-                "qname": "scripts.lib.anchor-resolver.resolveAnchor",
-                "path": "scripts/lib/anchor-resolver.mjs",
-                "lineRange": [
-                  203,
-                  341
-                ],
-                "anchor": {
-                  "kind": "symbol",
-                  "path": "scripts/lib/anchor-resolver.mjs",
-                  "name": "resolveAnchor"
-                }
-              }
-            ],
-            "steps": []
-          }
-        ],
-        "unresolved": [],
-        "truncated": true,
-        "cutBy": [
-          "depth"
-        ],
-        "limits": {
-          "depth": 3,
-          "visitedNodes": 2000,
-          "examinedEdges": 8000,
-          "paths": 100,
-          "bytes": 262144
-        }
-      },
-      "provenance": {
-        "providerCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
-        "exhaustive": false,
-        "provenance": "Possible impact from one read-only index snapshot. A file seeds all indexed declarations, not just changed lines. No path does not prove unaffected."
       }
     },
     "uses": {
@@ -141,7 +86,7 @@
       "value": {
         "formatVersion": 1,
         "file": "scripts/lib/anchor-resolver.mjs",
-        "commit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "commit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "language": "javascript",
         "users": [
           {
@@ -188,7 +133,7 @@
         ]
       },
       "provenance": {
-        "providerCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "providerCommit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "exhaustive": false,
         "provenance": "apg text search of the commit, no index: lines that name the file; a use, not a proven call, and not every use"
       }
@@ -197,7 +142,7 @@
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "commit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "commit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "languages": [
           {
             "name": "JavaScript",
@@ -205,7 +150,7 @@
               ".js",
               ".mjs"
             ],
-            "files": 1062,
+            "files": 1054,
             "level": "full",
             "reads": {
               "uses": true,
@@ -351,7 +296,7 @@
           }
         ],
         "notCode": {
-          "files": 485
+          "files": 418
         },
         "notJudged": {
           "files": 6,
@@ -365,7 +310,7 @@
         "frameworks": []
       },
       "provenance": {
-        "providerCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "providerCommit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "exhaustive": false,
         "provenance": "apg file list of the commit, by file extension; frameworks by the files on disk"
       }
@@ -374,13 +319,13 @@
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
-        "head": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "indexCommit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
+        "head": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "stale": false,
         "staleBecause": [],
         "matched": {
-          "nodes": 42,
-          "edges": 99,
+          "nodes": 43,
+          "edges": 104,
           "dropped": {
             "external": 13
           }
@@ -506,7 +451,7 @@
         ]
       },
       "provenance": {
-        "providerCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "providerCommit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "exhaustive": false,
         "provenance": "apg graph index, read-only (tree-sitter extraction; an edge is compiler-resolved only where its resolution says compiler)"
       }
@@ -515,8 +460,8 @@
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
-        "head": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "indexCommit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
+        "head": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "stale": false,
         "staleBecause": [],
         "definitions": [
@@ -555,7 +500,7 @@
         ]
       },
       "provenance": {
-        "providerCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "providerCommit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "exhaustive": false,
         "provenance": "apg graph index, read-only (tree-sitter extraction; an edge is compiler-resolved only where its resolution says compiler); exact indexed declarations, not repository absence"
       }
@@ -564,8 +509,8 @@
       "ok": true,
       "value": {
         "formatVersion": 1,
-        "indexCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
-        "head": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "indexCommit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
+        "head": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "stale": false,
         "staleBecause": [],
         "target": {
@@ -808,9 +753,44 @@
         "truncated": true,
         "otherUses": 15,
         "sameName": {
-          "matched": 0,
-          "files": 0,
-          "links": [],
+          "matched": 19,
+          "files": 3,
+          "links": [
+            {
+              "path": "scripts/lib/anchor.mjs",
+              "line": 123,
+              "text": "const resolved = resolveAnchor(source, anchor);",
+              "anchor": {
+                "kind": "symbol",
+                "path": "scripts/lib/anchor.mjs",
+                "name": "applyAnchor"
+              }
+            },
+            {
+              "path": "tests/unit/scripts/anchor-addressability.test.js",
+              "line": 96,
+              "text": "const r = resolveAnchor(readFileSync(join(REPO, s.file), 'utf8'), s.from);",
+              "anchor": null
+            },
+            {
+              "path": "tests/unit/scripts/anchor-addressability.test.js",
+              "line": 110,
+              "text": "tally[resolveAnchor(readFileSync(join(REPO, s.file), 'utf8'), s.from).state]++;",
+              "anchor": null
+            },
+            {
+              "path": "tests/unit/scripts/anchor-addressability.test.js",
+              "line": 124,
+              "text": "const r = resolveAnchor(SRC, 'const target = TWICE;');",
+              "anchor": null
+            },
+            {
+              "path": "tests/unit/scripts/anchor-addressability.test.js",
+              "line": 134,
+              "text": "const r = resolveAnchor(SRC, 'const nothing = HERE;');",
+              "anchor": null
+            }
+          ],
           "note": "These lines call something of this name. Nothing checked that it is this one."
         },
         "checkedBy": {
@@ -819,7 +799,7 @@
         }
       },
       "provenance": {
-        "providerCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "providerCommit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "exhaustive": false,
         "provenance": "apg live language server over the working tree, for the declaration the index holds at the commit; calls tied to it by name alone are listed apart, unchecked; not repository absence"
       }
@@ -875,7 +855,7 @@
         }
       },
       "provenance": {
-        "providerCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "providerCommit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "exhaustive": false,
         "provenance": "apg live language server over the working tree, not the commit (locations are compiler-resolved; the set is a floor, never complete)"
       }
@@ -925,16 +905,16 @@
         }
       },
       "provenance": {
-        "providerCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "providerCommit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "exhaustive": false,
         "provenance": "apg live language server over the working tree, not the commit (locations are compiler-resolved; the set is a floor, never complete)"
       }
     },
     "refusal": {
       "ok": false,
-      "problem": "\"signals\" is not a call this provider answers (it answers: stamp, resolve, impact, uses, languages, subgraph, find, callers, references, definitions)",
+      "problem": "\"signals\" is not a call this provider answers (it answers: stamp, resolve, uses, languages, subgraph, find, callers, references, definitions)",
       "provenance": {
-        "providerCommit": "83c7ea0746dd4a5b782fe4415ce6c319440f65ba",
+        "providerCommit": "a0502526a9d87c88f02fff8ddf73d01120f12e03",
         "exhaustive": false,
         "provenance": "apg tree-sitter extraction of the commit (git show), not a full build"
       }
