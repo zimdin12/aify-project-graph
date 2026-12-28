@@ -195,12 +195,12 @@ and whether the 3D and multilayer views are accepted as lost.
    purpose. When the writer goes, the surviving read-path test asserts the table stays unwritten, so a
    writer cannot be added back quietly to a table the design calls inert.
 5. **Retire `graph_lookup` and `graph_summary`,** superseded by `whereis` and `whereis(expand)`. They are
-   registered in `mcp/stdio/tools/schema.js`, so they answer `tools/call` today: this is a surface change (schema
+   registered in the old server's tool list (removed December 2026), so they answer `tools/call` today: this is a surface change (schema
    entries, imports, two files, the hidden set), not a cleanup of dead code.
-6. **Doc fixes apg owns, independent of the split.** `mcp/stdio/tools/schema.js`'s header says 42 declarations (43);
-   `mcp/stdio/hidden-tools.js` says 14 full-only (16); the plugin manifest (removed on 2026-12-28) says 0.3.0 against package.json's 0.9.0;
+6. **Doc fixes apg owns, independent of the split.** That tool list's header says 42 declarations (43);
+   its list of hidden tools says 14 full-only (16); the plugin manifest (removed on 2026-12-28) says 0.3.0 against package.json's 0.9.0;
    the Claude install doc and the marketplace entry claim Claude Code gets `full` when its manifest passes no
-   toolset, so it gets the default 16 (which stays the right answer); `mcp/stdio/tools/schema.js`:315 says nothing reads
+   toolset, so it gets the default 16 (which stays the right answer); the tool list's line 315 says nothing reads
    diff-overlay.json, but `mcp/stdio/dashboard/server.js`:513 does.
 
 ## What moves out, so it is not planned twice

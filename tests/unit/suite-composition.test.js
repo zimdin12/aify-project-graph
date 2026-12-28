@@ -179,10 +179,7 @@ const KNOWN_SOURCE_CONTRACT = new Set([
   //   that need a particular graph state to reach. A behavioural version would drive the misses
   //   it can construct and silently pass on the ones it cannot, which is the false-completeness
   //   this suite exists to refuse. It found SIX violations on its first run, five unreported.
-  // ⚠ NOT fully source-only in fact: the profile it checks against comes from the REAL server
-  //   over stdio, not from a copy of the constant, so a listing change is caught behaviourally.
-  //   The classifier cannot see that half; recording it here rather than arguing with it.
-  'unit/query/remedy-names-a-reachable-verb.test.js',
+  //   (That test went with the old server; the entries below rest on the same argument.)
   'unit/query/packet-route-inventory.test.js',
   //   ↳ ⚠ THE ARGUMENT THAT PUT THIS HERE WAS WRONG, AND THE ENTRY SURVIVES ON A SMALLER
   //     ONE. It read: "an INVENTORY cannot be behavioural by construction — its purpose is
@@ -197,7 +194,7 @@ const KNOWN_SOURCE_CONTRACT = new Set([
   //     never mentions the renderer, and its header now states that limit and the open
   //     obligation instead of claiming coverage of the branch case.
   'unit/query/every-absence-names-its-unmodelled-constructs.test.js',
-  //   ↳ ⚠ ADDED 2026-09-02, on the same narrow argument as remedy-names-a-reachable-verb:
+  //   ↳ ⚠ ADDED 2026-09-02, on the same narrow argument as the 2026-08-19 one:
   //     THE ARTIFACT UNDER TEST IS THE SET OF CALL SITES. The claim is "every consumer of
   //     buildAbsenceTrustLine passes a language", and its population includes the consumer
   //     nobody has written yet — which is the whole point, since the clause shipped on
@@ -213,7 +210,7 @@ const KNOWN_SOURCE_CONTRACT = new Set([
   //     literal, so a COVERAGE CONTROL asserts matched sites === total invocations. Without
   //     it, `buildAbsenceTrustLine(opts)` would be unenrolled and reported green.
   'unit/scripts/audit-preconditions-still-hold.test.js',
-  //   ↳ ⚠ ADDED 2026-09-29, on the same narrow argument as remedy-names-a-reachable-verb and
+  //   ↳ ⚠ ADDED 2026-09-29, on the same narrow argument as the 2026-08-19 one and
   //     every-absence-names-its-unmodelled-constructs: THE ARTIFACT UNDER TEST IS THE SET OF
   //     `await load(...)` CALL SITES inside three hand-run audits. The claim is "every module these
   //     audits load still exists and still exports every symbol they destructure", and the population
