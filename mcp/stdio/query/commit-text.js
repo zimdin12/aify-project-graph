@@ -28,9 +28,16 @@ export function openCommit(repoRoot, commit) {
   };
   return {
     paths: () => new Set(git('ls-tree', '-r', '-z', '--name-only', commit).split('\0').filter(Boolean)),
+    /** Every regular file with the id of its text: no link, whose text is another path, and no submodule. A Map. */
+    regularFiles: () => new Map(git('ls-tree', '-r', '-z', commit).split('\0').filter((entry) => /^100\d+ blob /u.test(entry))
+      .map((entry) => [entry.slice(entry.indexOf('\t') + 1), /^\d+ blob ([0-9a-f]+)/u.exec(entry)[1]])),
+    /** The branch the checkout is on now, or null when it is on none. */
+    branch: () => git('branch', '--show-current').trim() || null,
     read: (path) => git('show', `${commit}:${path}`),
     /** The text of many files, read by one git: a Map from path to text. */
     readAll: (paths) => new Map(paths.length === 0 ? [] : blobs(paths.map((path) => `${commit}:${path}`)).map((text, i) => [paths[i], text])),
+    /** The same for `[path, id]` pairs of `regularFiles`. */
+    readFiles: (files) => new Map(files.length === 0 ? [] : blobs(files.map(([, id]) => id)).map((text, i) => [files[i][0], text])),
     /** The lines holding any of `literals`, in files matching `globs`: `[{ path, line, text, indented }]`, text trimmed. */
     grep: (literals, globs, ...flags) => {
       const out = git('grep', '-I', '-n', '-z', '-F', ...flags, ...literals.flatMap((literal) => ['-e', literal]), commit, '--', ...globs);

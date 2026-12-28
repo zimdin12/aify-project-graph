@@ -9,6 +9,7 @@ import { readSubgraph } from './provider-subgraph.mjs';
 import { readDeclarations } from './provider-lookups.mjs';
 import { readCallers } from './provider-callers.mjs';
 import { readUses } from './provider-uses.mjs';
+import { readDocuments } from './provider-documents.mjs';
 import { readLanguages } from './provider-languages.mjs';
 import { readLive, READY_WAIT_MS } from './provider-live.mjs';
 
@@ -46,6 +47,7 @@ export function providerReaders({ repoRoot, head, invoke = invokeLive }) {
     resolveItem: (item) => resolveAnchor({ item, deps: instruments }),
     readSubgraph: (request) => readSubgraph({ repoRoot, request, head }),
     readUses: (request) => readUses({ repoRoot, request, head }),
+    readDocuments: (request) => readDocuments({ repoRoot, request, head }),
     readLanguages: () => readLanguages({ repoRoot, head }),
     readLookup: (call, request) => (call === 'callers' ? readCallers({ repoRoot, request, head, invoke }) : readDeclarations({ repoRoot, request, head })),
     readLive: (call, args) => readLive({ call, args, repoRoot, guardPath: guardRepositoryFile, invoke }),
