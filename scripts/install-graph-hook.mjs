@@ -12,6 +12,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
 
 export const AIFY_HOOK_MARKER = 'aify-project-graph post-commit reindex';
+const BLOCK_OPENS = `# >>> ${AIFY_HOOK_MARKER} >>>`;
+const BLOCK_CLOSES = `# <<< ${AIFY_HOOK_MARKER} <<<`;
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REINDEX = join(HERE, 'reindex.mjs');
 
@@ -23,7 +25,7 @@ export const AIFY_HOOKS = ['post-commit', 'post-merge', 'post-checkout', 'post-r
 function aifyBlock(reindexPath, hook) {
   const invoke = `node "${reindexPath}" "$(git rev-parse --show-toplevel)" "${hook}" >/dev/null 2>&1 &`;
   const lines = [
-    `# >>> ${AIFY_HOOK_MARKER} >>>`,
+    BLOCK_OPENS,
     '# Auto-refresh the code graph when HEAD moves (best-effort, backgrounded).',
   ];
   if (hook === 'post-checkout') {
@@ -35,26 +37,35 @@ function aifyBlock(reindexPath, hook) {
   } else {
     lines.push(invoke);
   }
-  lines.push(`# <<< ${AIFY_HOOK_MARKER} <<<`);
+  lines.push(BLOCK_CLOSES);
   return lines.join('\n');
 }
 
-// Strip a previously-installed aify block (between the BEGIN/END markers) so a
-// re-install replaces rather than duplicates it.
-function stripAifyBlock(body) {
-  const begin = `# >>> ${AIFY_HOOK_MARKER} >>>`;
-  const end = `# <<< ${AIFY_HOOK_MARKER} <<<`;
-  const out = [];
-  let skipping = false;
-  // Normalize CRLF→LF so an existing CRLF hook doesn't leave stray \r on lines
-  // (and so the rewritten /bin/sh hook stays pure-LF, which sh requires).
-  for (const line of body.replace(/\r\n/g, '\n').split('\n')) {
-    if (line.includes(begin)) { skipping = true; continue; }
-    if (line.includes(end)) { skipping = false; continue; }
-    if (!skipping) out.push(line);
+/**
+ * A hook file without our block, or null when it holds none. Only whole marker lines in pairs are taken for a block: with
+ * one of them missing nobody can say where our lines end, so nothing is changed and the reader is told.
+ * CRLF becomes LF, which /bin/sh needs.
+ */
+function withoutAifyBlock(path) {
+  if (!existsSync(path)) return null;
+  const lines = readFileSync(path, 'utf8').replace(/\r\n/g, '\n').split('\n');
+  const rest = [];
+  let inside = false;
+  let blocks = 0;
+  for (const line of lines) {
+    const opens = line === BLOCK_OPENS;
+    if (opens || line === BLOCK_CLOSES) {
+      if (opens === inside) throw brokenBlock(path);
+      inside = opens;
+      blocks += opens ? 1 : 0;
+    } else if (!inside) rest.push(line);
   }
-  return out.join('\n');
+  if (inside) throw brokenBlock(path);
+  return blocks > 0 ? rest.join('\n') : null;
 }
+
+const brokenBlock = (path) => new HookInstallRefused(`${path} has only one of the two marker lines around our block, so it is not `
+  + `clear where our lines end. No hook was changed. Take our lines out of that file by hand, then run this again. The markers are "${BLOCK_OPENS}" and "${BLOCK_CLOSES}".`);
 
 /**
  * Where git reads this repository's hooks, asked of git rather than assumed.
@@ -88,46 +99,44 @@ export class HookInstallRefused extends Error {
 
 /**
  * ⛔ A CONFIGURED HOOKS DIRECTORY IS REFUSED BY DEFAULT. It is often tracked and shared by everyone who clones the
- * repository, and these hooks carry this machine's absolute reindex path. Pass `intoHooksPath` to write there anyway.
+ * repository, or by several repositories, and these hooks carry this machine's absolute reindex path. Pass
+ * `intoHooksPath` to change it anyway, in either direction.
  */
-export function installGraphHook(targetRepoRoot = process.cwd(), reindexPath = REINDEX, { intoHooksPath = false } = {}) {
+function hooksToChange(targetRepoRoot, intoHooksPath) {
   const where = hooksLocation(targetRepoRoot);
-  if (where === null) throw new HookInstallRefused(`${targetRepoRoot} is not a git repository git can read, so there is no hook to install`);
+  if (where === null) throw new HookInstallRefused(`${targetRepoRoot} is not a git repository git can read, so it has no hooks to change`);
   if (where.configured && !intoHooksPath) {
     throw new HookInstallRefused(
-      `git reads this repository's hooks from ${where.dir} (core.hooksPath), not from its own hooks directory, so `
-      + 'hooks put in its own directory would never run. Writing into the configured directory would put this machine\'s '
-      + 'reindex path into it, and it is often tracked. Re-run with --into-hooks-path to write there anyway, or '
-      + 'refresh the index on commit some other way.',
+      `git reads this repository's hooks from ${where.dir} (core.hooksPath), not from its own hooks directory. That directory is often `
+      + 'tracked, or shared by several repositories, and a hook of ours in it holds this machine\'s reindex path. Re-run with '
+      + '--into-hooks-path to change it anyway, or refresh the index on commit some other way.',
     );
   }
-  const hooksDir = where.dir;
-  if (!existsSync(hooksDir)) mkdirSync(hooksDir, { recursive: true });
-  const written = [];
-  for (const hook of AIFY_HOOKS) {
-    const hookPath = join(hooksDir, hook);
-    let body = existsSync(hookPath) ? readFileSync(hookPath, 'utf8') : '#!/bin/sh\n';
-    body = stripAifyBlock(body).replace(/\n+$/, '') + '\n';
-    if (!body.startsWith('#!')) body = '#!/bin/sh\n' + body;
-    body += '\n' + aifyBlock(reindexPath, hook) + '\n';
-    writeFileSync(hookPath, body, 'utf8');
-    try { chmodSync(hookPath, 0o755); } catch { /* windows: chmod is a noop */ }
-    written.push(hookPath);
+  return AIFY_HOOKS.map((hook) => ({ hook, path: join(where.dir, hook) }));
+}
+
+export function installGraphHook(targetRepoRoot = process.cwd(), reindexPath = REINDEX, { intoHooksPath = false } = {}) {
+  // Every file is read before the first is written, so a refusal leaves all of them as they were.
+  const hooks = hooksToChange(targetRepoRoot, intoHooksPath).map(({ hook, path }) => ({ hook, path,
+    others: withoutAifyBlock(path) ?? (existsSync(path) ? readFileSync(path, 'utf8').replace(/\r\n/g, '\n') : '#!/bin/sh\n') }));
+  for (const { hook, path, others } of hooks) {
+    const body = `${others.startsWith('#!') ? '' : '#!/bin/sh\n'}${others.replace(/\n+$/, '')}\n\n${aifyBlock(reindexPath, hook)}\n`;
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, body, 'utf8');
+    try { chmodSync(path, 0o755); } catch { /* windows: chmod is a noop */ }
   }
-  return written;
+  return hooks.map(({ path }) => path);
 }
 
 /** Takes our block out of every hook git runs here. A hook that held nothing else goes; the others keep their lines. */
-export function removeGraphHook(targetRepoRoot = process.cwd()) {
-  const where = hooksLocation(targetRepoRoot);
-  if (where === null) throw new HookInstallRefused(`${targetRepoRoot} is not a git repository git can read, so there is no hook to remove`);
-  const ours = AIFY_HOOKS.map((hook) => join(where.dir, hook)).filter((path) => existsSync(path) && readFileSync(path, 'utf8').includes(AIFY_HOOK_MARKER));
-  for (const path of ours) {
-    const rest = stripAifyBlock(readFileSync(path, 'utf8')).replace(/\n+$/, '\n');
-    if (rest.trim() === '#!/bin/sh') rmSync(path);
-    else writeFileSync(path, rest, 'utf8');
+export function removeGraphHook(targetRepoRoot = process.cwd(), { intoHooksPath = false } = {}) {
+  const ours = hooksToChange(targetRepoRoot, intoHooksPath).map(({ path }) => ({ path, others: withoutAifyBlock(path) }))
+    .filter(({ others }) => others !== null);
+  for (const { path, others } of ours) {
+    if (others.trim() === '#!/bin/sh') rmSync(path);
+    else writeFileSync(path, others.replace(/\n+$/, '\n'), 'utf8');
   }
-  return ours;
+  return ours.map(({ path }) => path);
 }
 
 // CLI entry
@@ -137,7 +146,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const target = args.find((a) => !a.startsWith('--')) || process.cwd();
   const remove = args.includes('--remove');
   try {
-    const paths = remove ? removeGraphHook(target) : installGraphHook(target, REINDEX, { intoHooksPath });
+    const paths = remove ? removeGraphHook(target, { intoHooksPath }) : installGraphHook(target, REINDEX, { intoHooksPath });
     console.log(`${remove ? 'Removed' : 'Installed'} ${paths.length} aify reindex hooks:`);
     for (const p of paths) console.log(`  ${p}`);
   } catch (error) {

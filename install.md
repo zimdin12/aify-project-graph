@@ -28,8 +28,9 @@ In `~/.aify/config.json`, set the absolute path of the clone, and check that you
 { "plugins": { "aify-dashboard": { "providerCheckout": "/absolute/path/to/aify-project-graph" } } }
 ```
 
-aify-env starts the worker (`apg provide`) when the dashboard first asks, and ends it when no question waits. So an update
-of the clone is used from the next question on. An aify-env from before 22 December 2026 keeps its worker, and that one keeps
+aify-env starts the worker (`apg provide`) when the dashboard first asks, and ends it when no question waits and no
+language server is reading. The next worker uses what the clone holds then, so an update needs no restart, but questions that
+follow closely can still get the old code. An aify-env from before 22 December 2026 keeps its worker, and that one keeps
 the code it started with: restart it after an update.
 
 ## 3. Give each project a graph
