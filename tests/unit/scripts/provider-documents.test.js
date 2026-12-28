@@ -92,6 +92,7 @@ describe('which documents hold the words', () => {
     // Judged as if "-" had not been asked. If it were part of the search in order, five of them would take minutes here.
     expect(together('-', 'prices')['docs/table.md']).toBe(true);
     expect(together('--', '---')['docs/table.md']).toBe(true);
+    expect(together('-', '#')['docs/table.md'], 'only punctuation asked: the # stands above the dashes').toBe(true);
   });
 
   it('shows the first heading and the place where the words stand together', () => {
