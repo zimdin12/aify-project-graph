@@ -15,7 +15,11 @@ const validate = new Ajv2020({ allErrors: true, strict: false })
 const FILES = {
   'README.md': '\uFEFF# The game\n\nThe Camera follows the craft. A camera zoom.\n',
   'AGENTS.md': 'No heading here. See godot/sim/launch_law.gd for the law.\n',
-  'NOTES.md': 'camera: not a document by its name\n',
+  'DECISIONS.md': '# Decisions\nThe pendulum was asked for first.\n\nThen the pendulum again, and further down nothing.\n\nThe winch and the pendulum share a barrel.\n\nA barrel.\n',
+  'CHANGELOG.md': 'camera: what changed\n',
+  '.hidden.md': 'camera\n',
+  'docs/CHANGELOG.md': 'the sextant\n',
+  'docs/numbers.md': 'At 300 and 230 there is no match.\n\nThe v30 build runs 30fps, 1.30 and 30.\n',
   'src/README.md': 'camera: not at the top level\n',
   'docs/design/camera.md': '---\ntitle: x\n---\n```\n# not a heading\n```\n## How the *camera* moves\n\nzoom, then the camera\nzoom again\n',
   'docs/wrapped.md': '# Wrapped\nThe launch\r\n  law holds.\n',
@@ -64,18 +68,30 @@ afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
 describe('which documents hold the words', () => {
   it('lists every current document in order of path, and says what was searched and what was left out', () => {
     expect(find('camera')).toMatchObject({
-      commit: head, branch: 'trunk', searched: 10, matched: 3, truncated: false,
-      leftOut: [{ path: 'docs/archive', documents: 1 }, { path: 'docs/evidence', documents: 2 }],
+      commit: head, branch: 'trunk', searched: 13, matched: 3, truncated: false,
+      leftOut: [{ path: 'CHANGELOG.md', documents: 1 }, { path: 'docs/archive', documents: 1 }, { path: 'docs/evidence', documents: 2 }],
     });
     expect(paths('camera')).toEqual(['README.md', 'docs/decisions.tsv', 'docs/design/camera.md']);
     expect(paths('gyroscope'), 'a folder named evidence further down is current').toEqual(['docs/design/evidence/current.md']);
+  });
+
+  it('reads every document at the top level, and names the change log there as left out', () => {
+    expect(paths('pendulum')).toEqual(['DECISIONS.md']);
+    expect(paths('sextant'), 'a change log further down is read').toEqual(['docs/CHANGELOG.md']);
+  });
+
+  it('takes a number as a whole and every other word also inside a longer one', () => {
+    expect(find('30').files.map(({ path, counts, line }) => [path, counts, line])).toEqual([['docs/numbers.md', [4], 3]]);
+    expect(find('build', '30').files[0], 'the same rule where the words stand together').toMatchObject({ counts: [1, 4], together: false });
+    expect(paths('v3')).toEqual(['docs/numbers.md']);
+    expect(paths('23'), 'only inside 230').toEqual([]);
   });
 
   it('wants every word, in any order, without regard to case and inside longer words', () => {
     expect(paths('ZOOM', 'camera')).toEqual(['README.md', 'docs/decisions.tsv', 'docs/design/camera.md']);
     expect(paths('zoom', 'gyroscope')).toEqual([]);
     expect(paths('kaamer', 'ÕHK', '🚀')).toEqual(['docs/letters.md']);
-    expect(find('nowhere-at-all')).toMatchObject({ searched: 10, matched: 0, truncated: false, files: [] });
+    expect(find('nowhere-at-all')).toMatchObject({ searched: 13, matched: 0, truncated: false, files: [] });
   });
 
   it('counts each word, in the order asked', () => {
@@ -101,6 +117,26 @@ describe('which documents hold the words', () => {
     expect(table).toMatchObject({ path: 'docs/decisions.tsv', heading: null });
     expect(design).toMatchObject({ heading: 'How the *camera* moves', together: true, line: 9 });
     expect(find('law').files[0]).toMatchObject({ path: 'AGENTS.md', heading: null, line: 1 });
+  });
+
+  it('shows the shortest stretch with the most different words where they never stand together', () => {
+    const [{ together, line, text }] = find('pendulum', 'barrel', 'winch').files;
+    expect({ together, line }).toEqual({ together: false, line: 6 });
+    expect(text).toContain('The winch and the pendulum share a barrel.');
+    expect(find('nothing', 'pendulum').files[0].line, 'the nearer of two').toBe(4);
+  });
+
+  it('shows the most words that fit, where no excerpt can show them all', () => {
+    writeFileSync(join(root, 'docs/far.md'), `alpha\n${'x '.repeat(150)}\nbeta gamma\n${'x '.repeat(150)}\nalpha beta\n${'x '.repeat(150)}\ngamma, delta and beta\n`);
+    git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'far');
+    const before = head;
+    head = git('rev-parse', 'HEAD');
+    try {
+      const [{ line, text }] = find('alpha', 'beta', 'gamma', 'delta').files;
+      expect(line).toBe(7);
+      expect(text).toContain('gamma, delta and beta');
+    } finally { head = before; }
   });
 
   it.each(['a+b (c)', '[d]', '--all', '$HOME', '*.md', '.^x|y', '\\n', 'a-b/c', '../', ':(top)', '-e'])('takes %s as text, never as a pattern, an option or a path', (word) => {

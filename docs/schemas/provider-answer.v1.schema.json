@@ -92,7 +92,7 @@
       }
     },
     "documents": {
-      "description": "Which documents of one commit hold every word asked for, without a rank. Searched are readme, agents, claude, changelog, contributing, design and architecture *.md at the top level, and every .md and .tsv under docs/. Folders of dependencies and build output, hidden files and folders, links and submodules hold none. Uncommitted text is not seen.",
+      "description": "Which documents of one commit hold every word asked for, without a rank. Searched are every .md at the top level and every .md and .tsv under docs/, but for those that leftOut names. Markdown in other folders is not searched. Folders of dependencies and build output, hidden files and folders, links and submodules hold none. Uncommitted text is not seen.",
       "type": "object",
       "required": ["formatVersion", "commit", "branch", "searched", "leftOut", "matched", "truncated", "files"],
       "additionalProperties": false,
@@ -102,11 +102,11 @@
         "branch": { "description": "The branch the checkout is on, null when it is on none.", "type": ["string", "null"], "minLength": 1 },
         "searched": { "description": "How many documents were read. With 0 files this says what the 0 is worth.", "$ref": "#/$defs/count" },
         "leftOut": {
-          "description": "docs/archive and docs/evidence, where the commit has them: how many documents there were not read.",
-          "type": "array", "maxItems": 2,
+          "description": "Documents that were not read, because they don't say what is current: docs/archive, docs/evidence and the change log at the top level, where the commit has them. path is a folder or a file, documents how many it holds.",
+          "type": "array",
           "items": {
             "type": "object", "required": ["path", "documents"], "additionalProperties": false,
-            "properties": { "path": { "enum": ["docs/archive", "docs/evidence"] }, "documents": { "type": "integer", "minimum": 1 } }
+            "properties": { "path": { "type": "string", "minLength": 1 }, "documents": { "type": "integer", "minimum": 1 } }
           }
         },
         "matched": { "description": "How many documents hold every word.", "$ref": "#/$defs/count" },
@@ -119,9 +119,9 @@
             "properties": {
               "path": { "type": "string", "minLength": 1 },
               "heading": { "description": "The first Markdown heading, null without one.", "type": ["string", "null"], "minLength": 1, "maxLength": 200 },
-              "counts": { "description": "How often each word occurs, in the order asked, without regard to case and also inside longer words.", "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "integer", "minimum": 1 } },
+              "counts": { "description": "How often each word occurs, in the order asked, without regard to case and also inside longer words. A word of digits only counts where no other digit touches it: 30 is not in 300.", "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "integer", "minimum": 1 } },
               "together": { "description": "Whether the words stand somewhere in the order asked with only white space and punctuation between them, over at most one line break. Always true for one word. Words without a letter or digit are not judged here, only counted.", "type": "boolean" },
-              "line": { "description": "Where text was taken: the first place where the words stand together, else the first match of the first word.", "type": "integer", "minimum": 1 },
+              "line": { "description": "Where text was taken: the first place where the words stand together, else the shortest stretch text can show that holds the most different words.", "type": "integer", "minimum": 1 },
               "text": { "description": "What stands around that place, on one line. An ellipsis marks a cut.", "type": "string", "minLength": 1, "maxLength": 200 }
             }
           }
