@@ -1,24 +1,24 @@
  The full suite in 16 separate vitest runs, at most 4 workers each. Every test file on disk ran in exactly one.
 
-   run 1: 39 files, 304 passed, 0 skipped, exit 0, 62 s
-   run 2: 39 files, 432 passed, 1 skipped, exit 0, 25 s
-   run 3: 39 files, 334 passed, 0 skipped, exit 0, 75 s
-   run 4: 39 files, 267 passed, 2 skipped, exit 0, 24 s
-   run 5: 39 files, 296 passed, 1 skipped, exit 0, 44 s
-   run 6: 39 files, 411 passed, 0 skipped, exit 0, 15 s
-   run 7: 39 files, 295 passed, 0 skipped, exit 0, 18 s
-   run 8: 39 files, 209 passed, 0 skipped, exit 0, 26 s
-   run 9: 39 files, 312 passed, 0 skipped, exit 0, 36 s
-   run 10: 39 files, 285 passed, 0 skipped, exit 0, 48 s
-   run 11: 39 files, 311 passed, 0 skipped, exit 0, 32 s
-   run 12: 39 files, 223 passed, 0 skipped, exit 0, 28 s
-   run 13: 39 files, 455 passed, 0 skipped, exit 0, 17 s
-   run 14: 39 files, 388 passed, 0 skipped, exit 0, 51 s
-   run 15: 34 files, 332 passed, 0 skipped, exit 0, 25 s
-   run 16: 17 files, 111 passed, 0 skipped, exit 0, 183 s
+   run 1: 36 files, 393 passed, 0 skipped, exit 0, 56 s
+   run 2: 36 files, 301 passed, 1 skipped, exit 0, 26 s
+   run 3: 36 files, 300 passed, 1 skipped, exit 0, 76 s
+   run 4: 36 files, 213 passed, 1 skipped, exit 0, 31 s
+   run 5: 36 files, 331 passed, 1 skipped, exit 0, 54 s
+   run 6: 36 files, 352 passed, 0 skipped, exit 0, 23 s
+   run 7: 36 files, 262 passed, 0 skipped, exit 0, 25 s
+   run 8: 36 files, 198 passed, 0 skipped, exit 0, 34 s
+   run 9: 36 files, 291 passed, 0 skipped, exit 0, 43 s
+   run 10: 36 files, 272 passed, 0 skipped, exit 0, 45 s
+   run 11: 36 files, 292 passed, 0 skipped, exit 0, 40 s
+   run 12: 36 files, 204 passed, 0 skipped, exit 0, 36 s
+   run 13: 36 files, 382 passed, 0 skipped, exit 0, 16 s
+   run 14: 36 files, 414 passed, 0 skipped, exit 0, 68 s
+   run 15: 31 files, 272 passed, 0 skipped, exit 0, 28 s
+   run 16: 17 files, 111 passed, 0 skipped, exit 0, 207 s
 
- Test Files  597 passed (597)
-      Tests  4965 passed | 4 skipped
+ Test Files  552 passed (552)
+      Tests  4588 passed | 4 skipped
 
 SKIPPED TESTS (4) — a skip is not a pass:
   [skipped] tests/unit/code-intel/coverage-first-party-gate.test.js > compile-DB coverage requires first-party coverage keeps the foreign-toolchain verdict when the DB is also foreign
@@ -26,6 +26,6 @@ SKIPPED TESTS (4) — a skip is not a pass:
   [skipped] tests/unit/eval/regression-invariants.test.js > invariant: target_rollup-style filenames survive ignore-prefix logic (regression for commit 27f4d86) bare filenames without a directory prefix are not in scope for the 27f4d86 fix
   [skipped] tests/unit/graph-identity-differential.test.js > graphIdentity refuses rather than reporting a partial identity ★★ SYMLINK — fails CLOSED, because stat() would have followed it out of the population
 
-SUITE FOR COMMIT 5207bfd2b1d859e742204646d7348af4e1b7856b
-FINISHED 2026-12-28T20:04:37.236Z
+SUITE FOR COMMIT c5419bfc7e23d194ac7b2fcee23f300444c789b5
+FINISHED 2026-12-28T20:55:53.751Z
 VITEST_EXIT=0
