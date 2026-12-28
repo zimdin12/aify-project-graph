@@ -191,10 +191,10 @@ describe('a file that waits for a commit', () => {
       'routes/web.php': "<?php\nRoute::get('/orders', [OrderController::class, 'index'])->middleware('scratch');\n",
       'app/Http/Kernel.php': "<?php\nclass Kernel { protected $routeMiddleware = ['scratch' => \\App\\Http\\Middleware\\Scratch::class]; }\n",
     });
-    const targets = async (waiting) => (await plugin.enrich({ repoRoot: root, result: { nodes: [], edges: [], refs: [] }, waiting })).refs.map((ref) => ref.target).join(' ');
-    expect(await targets(new Set()), 'control: a committed alias is followed').toMatch(/Scratch/);
-    const waiting = await targets(new Set(['app/Http/Kernel.php']));
-    expect(waiting, 'the route itself stays').toMatch(/OrderController/);
-    expect(waiting).not.toMatch(/Scratch/);
+    const refs = async (waiting) => (await plugin.enrich({ repoRoot: root, result: { nodes: [], edges: [], refs: [] }, waiting }))
+      .refs.map((ref) => `${ref.relation} ${ref.target}`).sort();
+    expect(await refs(new Set()), 'control: a committed alias is followed')
+      .toEqual(['INVOKES OrderController.index', 'PASSES_THROUGH OrderController.index', 'PASSES_THROUGH Scratch.handle']);
+    expect(await refs(new Set(['app/Http/Kernel.php']))).toEqual(['INVOKES OrderController.index']);
   });
 });
