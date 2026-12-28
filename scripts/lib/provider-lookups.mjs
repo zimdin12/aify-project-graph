@@ -85,17 +85,32 @@ function firstPerCaller(edges) {
 /** The anchor when `callers` takes it as a question. A call outside every function has only its file, and ends the walk. */
 export const askable = (anchor) => (parseLookupArgs('callers', { anchor }).ok ? anchor : null);
 
+/**
+ * The definition, when two places are one C++ method: declared in its class and defined outside it (`void Motor::start() {}`),
+ * with the same class and parameters. Two bodies are two methods, whatever their files are: a function or an unnamed namespace
+ * can have a class of the same name for itself.
+ */
+function definitionOfOne(db, rows) {
+  const read = rows.map((row) => ({ row, extra: JSON.parse(row.extra || '{}') }));
+  const declared = read.filter(({ extra }) => extra.site_kind === 'declaration');
+  const defined = read.filter(({ extra }) => extra.site_kind === 'definition' && extra.written_qualifier?.length > 0);
+  if (declared.length !== 1 || defined.length !== 1) return null;
+  return identityNodeIds(db, defined[0].row).includes(declared[0].row.id) ? defined[0].row : null;
+}
+
 function findIndexedCallers(db, request) {
   // The window count establishes ambiguity even when the requested candidate page has only one row.
-  const { rows: targets, withheld: withheldTargets } = declarations(db, request, request.limit);
-  const population = targets[0]?.__population ?? 0;
+  const { rows, withheld: withheldTargets } = declarations(db, request, Math.max(request.limit, 2));
+  const population = rows[0]?.__population ?? 0;
+  const definition = population === 2 ? definitionOfOne(db, rows) : null;
+  const targets = rows.slice(0, request.limit);
   if (population === 0) return refuse(`${request.symbol} has no matching indexed declaration`, 'not_in_index');
   const view = new GraphView(db, null);
-  if (population > 1) {
+  if (population > 1 && !definition) {
     return { ...refuse(`${request.symbol} names ${population} indexed declarations; choose a symbol anchor from the candidates`, 'ambiguous_anchor'),
       candidates: targets.map((t) => nodeEntry(view, t)), matched: population, truncated: population > targets.length };
   }
-  const target = targets[0];
+  const target = definition ?? targets[0];
   // #26: a call to a C++ method declared in its class binds to the out-of-class definition, so an anchor at the
   // declaration asks of every node of that identity, and each calling function is reported once (its strongest edge).
   const identity = identityNodeIds(db, target);
