@@ -30,6 +30,10 @@ const FILES = {
   'src/gear.h': 'inline int turn(int a) { return a; }\n',
   'src/use.cpp': '#include "gear.h"\nint go() { return turn(2); }\n',
   'src/goal.php': '<?php\nfunction goal() {}\nfunction play() { goal(); }\ngoal();\n',
+  'game/law.gd': 'class_name Law\nstatic func law_of(loadout: Dictionary) -> String:\n\treturn "law_of(none)"\n\nfunc _on_pressed() -> void:\n\tpass\n',
+  'game/session.gd': 'const Law = preload("res://law.gd")\nvar first := Law.law_of({})\n\nfunc fly(loadout) -> void:\n\tvar law := Law.law_of(loadout) # law_of(again)\n\tif law == "law_of(text)": return\n\tprint(a_law_of(loadout), law_of_all(loadout))\n\tnext.connect(Law.law_of)\n',
+  'game/menu.tscn': '[gd_scene format=3]\n\n[connection signal="pressed" from="Go" to="." method="_on_pressed"]\n',
+  'tools/run.sh': 'build() {\n  echo hi\n}\nbuild\n',
   'src/twins.js': 'export class Left { run() {} }\nexport class Right { run() {} }\n',
 };
 /** A reference as the live handler returns it: `length` characters from `col`, 1-based. */
@@ -51,7 +55,7 @@ async function ask(args, ...answers) {
 
 beforeAll(async () => {
   repoRoot = mkdtempSync(join(tmpdir(), 'apg-provider-callers-'));
-  mkdirSync(join(repoRoot, 'src'));
+  for (const dir of ['src', 'game', 'tools']) mkdirSync(join(repoRoot, dir));
   writeFileSync(join(repoRoot, '.gitignore'), '.aify-graph/\n');
   for (const [path, text] of Object.entries(FILES)) writeFileSync(join(repoRoot, path), text);
   git('init', '-q');
@@ -113,6 +117,27 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     const none = { status: 'error', errors: [{ code: 'language_unsupported', message: 'no server' }] };
     const { links } = (await ask({ symbol: 'goal' }, none)).value.sameName;
     expect(links.map(({ line, anchor }) => [line, anchor]).sort()).toEqual([[3, { kind: 'symbol', path: 'src/goal.php', name: 'play' }], [4, null]]);
+  });
+
+  it('★★★ Godot: calls the index does not read are taken from the text, each with the function it stands in', async () => {
+    const { value } = await ask({ symbol: 'law_of' });
+    expect([value.callers, value.checkedBy.languageServer]).toEqual([[], false]);
+    expect(value.sameName).toMatchObject({ matched: 2, files: 1, links: [
+      { path: 'game/session.gd', line: 2, text: 'var first := Law.law_of({})', anchor: null },
+      { path: 'game/session.gd', line: 5, text: 'var law := Law.law_of(loadout) # law_of(again)', anchor: { kind: 'symbol', path: 'game/session.gd', name: 'fly' } },
+    ] });
+    expect(value.sameName.note).toMatch(/reads no calls in GDScript.*nothing checked/u);
+  });
+
+  it('★★★ Godot: a scene that connects a signal to a function calls it', async () => {
+    const { value } = await ask({ symbol: '_on_pressed' });
+    expect(value.sameName.links.map(({ path, line }) => [path, line])).toEqual([['game/menu.tscn', 3]]);
+  });
+
+  it('★★★ a language whose calls nobody reads says that its 0 means nothing', async () => {
+    const { value } = await ask({ symbol: 'build' });
+    expect(value.sameName).toMatchObject({ matched: 0, links: [] });
+    expect(value.sameName.note).toMatch(/reads no calls in Shell, so a 0 here says nothing/u);
   });
 
   it('beside callers a server confirmed, five same-name calls are shown and all are counted', async () => {

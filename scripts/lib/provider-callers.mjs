@@ -3,7 +3,8 @@
 //   args    { symbol, file?, limit? } or { anchor, limit? }
 //   answer  callers   calls the language server ties to this declaration, one entry per calling function, with a line
 //           sameName  calls the index ties to it by its name alone, not checked: five of them beside checked callers, and as
-//                     many as the limit allows where no server answered, because they are all there is to go on
+//                     many as the limit allows where no server answered, because they are all there is to go on. For a
+//                     language whose calls the index does not read they come from the text (provider-text-calls.mjs)
 //           checkedBy whether the language server answered, and what stopped it
 //
 // The index alone is not enough: a call on an object it cannot type binds to any project function of that name. On
@@ -18,6 +19,7 @@ import { isLoading, readingDoubt, readLive, LIVE_BOUNDS, READY_WAIT_MS } from '.
 import { guardRepositoryFile } from './provider-paths.mjs';
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
 import { GraphView, nodeEntry } from './provider-subgraph.mjs';
+import { callsFromText } from './provider-text-calls.mjs';
 
 const SAME_NAME_SHOWN = 5;
 const TEXT_SHOWN = 160;
@@ -34,7 +36,8 @@ export async function readCallers({ repoRoot, request, head, invoke }) {
   const confirmed = mergeCallers(answer.callers.map((caller) => collectedCaller(caller, linesOf)), callersAt(asked.calls, { target: answer.target, repoRoot, head, linesOf }));
   // A link is settled when its line was answered as any use, or when its function is already named as a caller.
   const checked = new Set(asked.references.map(({ path, range }) => `${path}:${range?.start.line}`));
-  const unchecked = links.filter(({ path, line, fromId }) => !checked.has(`${path}:${line}`) && !confirmed.some(({ from }) => from.id === fromId));
+  const fromText = callsFromText({ repoRoot, head, target: answer.target });
+  const unchecked = fromText?.links ?? links.filter(({ path, line, fromId }) => !checked.has(`${path}:${line}`) && !confirmed.some(({ from }) => from.id === fromId));
   return { ok: true, value: {
     ...answer,
     callers: confirmed.slice(0, request.limit),
@@ -44,8 +47,8 @@ export async function readCallers({ repoRoot, request, head, invoke }) {
     sameName: {
       matched: unchecked.length,
       files: new Set(unchecked.map(({ path }) => path)).size,
-      links: unchecked.slice(0, asked.answered ? SAME_NAME_SHOWN : request.limit).map(({ path, line, anchor }) => ({ path, line, text: textAt(linesOf, path, line), anchor })),
-      note: SAME_NAME_NOTE,
+      links: unchecked.slice(0, asked.answered ? SAME_NAME_SHOWN : request.limit).map(({ path, line, anchor, text }) => ({ path, line, text: (text ?? textAt(linesOf, path, line)).slice(0, TEXT_SHOWN), anchor })),
+      note: fromText?.note ?? SAME_NAME_NOTE,
     },
     checkedBy: { languageServer: asked.answered, problem: asked.problem },
   } };
