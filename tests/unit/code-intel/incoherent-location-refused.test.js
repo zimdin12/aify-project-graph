@@ -65,6 +65,9 @@ function buildRepo() {
 // this host's MSVC headers proved only that this host has MSVC headers.
 let externalDir;
 let externalUri;
+// The captured directory exists only where that compiler is installed. Anywhere else its URI is a path that cannot be read,
+// which is refused for another reason.
+let directoryUri;
 
 async function collectWith(repoRoot, mode) {
   const provider = createCppClangdProvider({
@@ -76,6 +79,7 @@ async function collectWith(repoRoot, mode) {
         APG_FAKE_CLANGD_MODE: mode,
         APG_FAKE_EXTERNAL_URI: externalUri,
         APG_FAKE_EXTERNAL_LINE: '0',
+        APG_FAKE_DIRECTORY_URI: directoryUri,
         // The mixed frame's VALID sibling, pointed at the file this harness actually created.
         // Its captured URI was a hardcoded absolute path that nothing creates; the test passed
         // only while a LEAKED temp directory from an older run happened to still exist, and it
@@ -98,6 +102,8 @@ describe('an internally incoherent LSP location is refused, not recorded', () =>
     // characters 5..16 on line 0 are exactly `alphaCaller`
     writeFileSync(join(externalDir, 'external.cpp'), ['void alphaCaller() {', '  return;', '}', ''].join('\n'), 'utf8');
     externalUri = pathToFileURL(join(externalDir, 'external.cpp')).toString();
+    mkdirSync(join(externalDir, 'include'));
+    directoryUri = pathToFileURL(join(externalDir, 'include')).toString();
   });
   afterEach(() => {
     try { rmSync(repo, { recursive: true, force: true }); } catch { /* windows handle */ }
@@ -125,7 +131,7 @@ describe('an internally incoherent LSP location is refused, not recorded', () =>
   it('⛔ a DIRECTORY uri paired with an identifier range is REFUSED, with a typed reason', async () => {
     const result = await collectWith(repo, 'invalid_directory');
     const defs = definitionRecords(result);
-    const admittedDirectory = defs.filter((r) => /MSVC[\\/][^\\/]+[\\/]include$/.test(String(r.file)));
+    const admittedDirectory = defs.filter((r) => /[\\/]include$/.test(String(r.file)));
     expect(admittedDirectory, 'a directory was admitted as a definition site').toEqual([]);
   });
 

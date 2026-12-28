@@ -24,7 +24,7 @@
 // exports a tool entry — a claim about who may write a name, enforced rather than commented.
 import { describe, it, expect, afterEach } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -33,7 +33,6 @@ import { EDGE_CLASSES, ownedEdgesPredicate } from '../../mcp/stdio/storage/edge-
 import { openDb } from '../../mcp/stdio/storage/db.js';
 
 const MCP = fileURLToPath(new URL('../../mcp', import.meta.url));
-const SEP = String.fromCharCode(92);
 
 function walk(dir, out = []) {
   for (const e of readdirSync(dir)) {
@@ -53,7 +52,7 @@ const strip = (src) => src
   .filter((l) => !/^\s*(\/\/|\*)/.test(l))
   .join('\n');
 
-const rel = (p) => p.slice(p.indexOf(`mcp${SEP}`)).split(SEP).join('/');
+const rel = (p) => `mcp/${relative(MCP, p).split(sep).join('/')}`;
 const filesContaining = (needle) => walk(MCP)
   .filter((f) => strip(readFileSync(f, 'utf8')).includes(needle))
   .map(rel);
