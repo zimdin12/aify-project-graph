@@ -19,6 +19,11 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ### Changed
 
+- **A callers question no longer leaves out calls the index could not tie to the function.** The index files such a call, most
+  often one with a qualified name in C++, as a call to something outside the project, and the answer said that nothing calls
+  the name. On one C++ project without a language server that was 6 of 60 functions, now 1. The calls are read by the parser
+  from the files of the commit that hold the name, each with the function it stands in, whenever no server read everything
+  or a server found no use.
 - **A callers question about a Godot function lists the calls the text shows.** The index reads no calls in Godot files, and
   the answer said that no line calls the name. On one game that was wrong for 18 of 20 functions. Now each line is given
   with the function it stands in, scenes that connect a signal included, and the answer says that nothing checked them. For

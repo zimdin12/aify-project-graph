@@ -29,6 +29,17 @@ const FILES = {
   'src/aaa.js': "export function aaa(s) {\n  return s.split('-');\n}\n",
   'src/gear.h': 'inline int turn(int a) { return a; }\n',
   'src/use.cpp': '#include "gear.h"\nint go() { return turn(2); }\n',
+  'src/fit.cpp': 'namespace shop::tools {\nint fit(int a) { return a; }\n}\n',
+  // The index files these calls as calls to something outside the project: it cannot tie the written name to the function.
+  'src/order.cpp': '#include "fit.h"\nint order(int a) {\n  // shop::tools::fit(0)\n  log("shop::tools::fit(1)");\n  return shop::tools::fit(2) + shop::tools::fit(3);\n}\nint first = shop::tools::fit(4);\n',
+  'src/library.cpp': `int inside() { return shop::tools::fit(5); }\n${'// padding\n'.repeat(100_000)}`,
+  'src/tools.php': '<?php\nnamespace Shop\\Tools;\nfunction fit_order($a) { return $a; }\n',
+  'src/desk.php': '<?php\nnamespace Shop;\nfunction desk() {\n  refit_order(1);\n  return \\Shop\\Tools\\fit_order(4);\n}\n',
+  // Two of one name, so the index ties a call on an object to neither.
+  'src/pace.js': 'export function pace() {}\n',
+  'src/heart.js': 'export function pace() {}\n',
+  'src/stroll.ts': "import * as far from 'far';\nexport function stroll() { return far.pace(2); }\n",
+  'src/slow.ts': "import { pace } from './pace.js';\nexport class Slow extends pace {}\n",
   'src/goal.php': '<?php\nfunction goal() {}\nfunction play() { goal(); }\ngoal();\n',
   'game/law.gd': 'class_name Law\nstatic func law_of(loadout: Dictionary) -> String:\n\treturn "law_of(none)"\n\nfunc _on_pressed() -> void:\n\tpass\n',
   'game/session.gd': 'const Law = preload("res://law.gd")\nvar first := Law.law_of({})\n\nfunc fly(loadout) -> void:\n\tvar law := Law.law_of(loadout) # law_of(again)\n\tif law == "law_of(text)": return\n\tprint(a_law_of(loadout), law_of_all(loadout), Law.law_of)\n\tnext.connect(Law.law_of)\n\t# Law.law_of(loadout) comes later\n',
@@ -120,6 +131,69 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     const none = { status: 'error', errors: [{ code: 'language_unsupported', message: 'no server' }] };
     const { links } = (await ask({ symbol: 'goal' }, none)).value.sameName;
     expect(links.map(({ line, anchor }) => [line, anchor]).sort()).toEqual([[3, { kind: 'symbol', path: 'src/goal.php', name: 'play' }], [4, null]]);
+  });
+
+  describe('a call the index could not tie to the function', () => {
+    const anchor = { kind: 'symbol', path: 'src/fit.cpp', name: 'fit' };
+    const CALLS = [['src/order.cpp', 5, { kind: 'symbol', path: 'src/order.cpp', name: 'order' }], ['src/order.cpp', 7, null]];
+    const listed = ({ value }) => value.sameName.links.map((link) => [link.path, link.line, link.anchor]);
+
+    it('★★★ is listed, once a line, with the function it stands in, when no server answers', async () => {
+      const db = openExistingDb(join(repoRoot, '.aify-graph/graph.sqlite'), { readonly: true });
+      try { expect(db.all("SELECT 1 FROM edges e JOIN nodes n ON n.id = e.to_id WHERE n.label = 'fit' AND n.type = 'Function' AND e.relation = 'CALLS'"), 'CONTROL: the index has no link').toEqual([]); } finally { db.close(); }
+      const asked = await ask({ anchor }, { status: 'error', error: 'no clangd' });
+      expect(asked.value.checkedBy.languageServer).toBe(false);
+      expect(listed(asked)).toEqual(CALLS);
+      expect(asked.value.sameName.note).toMatch(/Nothing checked that it is this one/u);
+    });
+
+    it('★★★ in PHP too, where a backslash stands before the name', async () => {
+      const asked = await ask({ symbol: 'fit_order' });
+      expect(listed(asked)).toEqual([['src/desk.php', 5, { kind: 'symbol', path: 'src/desk.php', name: 'desk' }]]);
+    });
+
+    it('★★★ a file that holds the name and is not read is named, so nobody takes the list for all', async () => {
+      const { value } = await ask({ anchor }, { status: 'error', error: 'no clangd' });
+      expect(value.sameName.note).toMatch(/Not read, though the name is in the text: src\/library\.cpp \(too large\)\. Calls there are missing/u);
+      expect((await ask({ symbol: 'fit_order' })).value.sameName.note).toMatch(/is this one\.$/u);
+    });
+
+    it('★★★ is listed when a ready server found no use, also where an earlier collection confirmed another call', async () => {
+      const db = openExistingDb(join(repoRoot, '.aify-graph/graph.sqlite'), { readonly: false });
+      const ids = db.get("SELECT (SELECT id FROM nodes WHERE label = 'order' AND type = 'Function') AS caller, (SELECT id FROM nodes WHERE label = 'fit' AND type = 'Function') AS target");
+      try {
+        db.run("INSERT INTO edges (from_id, to_id, relation, source_file, source_line, provenance) VALUES ($caller, $target, 'CALLS', 'src/order.cpp', 5, 'LSP_VERIFIED')", ids);
+        const asked = await ask({ anchor }, serverSays([]));
+        expect(asked.value.callers.map(({ from }) => from.name)).toEqual(['order']);
+        expect(listed(asked)).toEqual([CALLS[1]]);
+      } finally {
+        db.run("DELETE FROM edges WHERE from_id = $caller AND to_id = $target AND provenance = 'LSP_VERIFIED'", ids);
+        db.close();
+      }
+    });
+
+    it('★★★ is listed when a server that is ready found no use', async () => {
+      const asked = await ask({ anchor }, serverSays([]));
+      expect([asked.value.checkedBy.languageServer, asked.value.callers]).toEqual([true, []]);
+      expect(listed(asked)).toEqual(CALLS);
+    });
+
+    it('★★★ is missing when git cannot read the commit, and the answer says so and keeps the rest', async () => {
+      const { value } = await answerRequest({ request: { call: 'callers', args: { symbol: 'split' } }, ...providerReaders({ repoRoot, head: 'no-such-commit', invoke: async () => ({ status: 'error', error: 'no server' }) }), head: 'no-such-commit' });
+      expect(value.sameName.links.length).toBeGreaterThan(0);
+      expect(value.sameName.note).toMatch(/Only the index's links.*git grep failed.*calls may be missing/u);
+    });
+
+    it('is listed from a language that shares the target\'s server, and an import or a base class is no call', async () => {
+      const asked = await ask({ symbol: 'pace', file: 'src/pace.js' }, { status: 'error', error: 'no server' });
+      expect(listed(asked)).toEqual([['src/stroll.ts', 2, { kind: 'symbol', path: 'src/stroll.ts', name: 'stroll' }]]);
+    });
+
+    it('is not listed again when the server named it, or its function', async () => {
+      const asked = await ask({ anchor }, serverSays([at('src/order.cpp', 5, 23, 3)], LOADING));
+      expect(asked.value.callers.map(({ from }) => from.name)).toEqual(['order']);
+      expect(listed(asked)).toEqual([CALLS[1]]);
+    });
   });
 
   it('★★★ Godot: calls the index does not read are taken from the text, each with the function it stands in', async () => {

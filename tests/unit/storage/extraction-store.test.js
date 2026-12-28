@@ -10,7 +10,7 @@ const READ = { nodes: [{ id: 'n', label: 'größe' }], edges: [], refs: [{ targe
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'apg-extractions-'));
   db = openDb(join(dir, 'graph.sqlite'));
-  store = new ExtractionStore(db, 'v1');
+  store = ExtractionStore.create(db, 'v1');
   store.write('a.js', 'text', READ);
 });
 afterEach(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
@@ -31,4 +31,10 @@ it('forgets the files that are gone', () => {
   store.write('b.js', 'text', READ);
   store.keepOnly(['b.js']);
   expect([store.read('a.js', 'text'), store.read('b.js', 'text')]).toEqual([null, READ]);
+});
+
+it('is read where a build kept one, and its absence is no error', () => {
+  expect(ExtractionStore.existing(db, 'v1').read('a.js', 'text')).toEqual(READ);
+  db.exec('DROP TABLE file_extractions');
+  expect(ExtractionStore.existing(db, 'v1')).toBeNull();
 });

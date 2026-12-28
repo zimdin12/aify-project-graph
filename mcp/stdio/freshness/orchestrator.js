@@ -120,6 +120,8 @@ import { writeDocLinkMissSidecar } from './doc-link-miss-sidecar.js';
 // 0.9.0: impact requires per-file parse coverage, including unchanged files in older indexes.
 export const EXTRACTOR_VERSION = '0.9.0';
 export const PARSER_BUNDLE_VERSION = '2026.04.16';
+/** What was read from a file holds for this extractor with these parsers only. */
+export const EXTRACTION_VERSION = `${EXTRACTOR_VERSION}/${PARSER_BUNDLE_VERSION}`;
 // Plugin-emitted node types that the per-file extraction loop must NOT reap.
 // They're attributed to non-source files (a Route to routes/web.php, a
 // BuildTarget to CMakeLists.txt) that the loop would otherwise delete-then-not-
@@ -372,7 +374,7 @@ export async function ensureFresh({
       // ⭐ A REFRESH IS A BUILD THAT DOES NOT PARSE WHAT IT HAS PARSED. Which links a change can move depends on every
       // name in the project, so none is carried over: a refresh once did, by rules, and lost links for good. The search
       // table goes first: its trigger scans all of it for each node that is deleted.
-      const store = new ExtractionStore(db, `${EXTRACTOR_VERSION}/${PARSER_BUNDLE_VERSION}`);
+      const store = ExtractionStore.create(db, EXTRACTION_VERSION);
       if (force) store.clear();
       const verifiedBefore = countVerifiedLinks(db);
       db.exec('DELETE FROM nodes_fts; DELETE FROM edges; DELETE FROM nodes;');

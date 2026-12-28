@@ -3,8 +3,8 @@
 //   args    { symbol, file?, limit? } or { anchor, limit? }
 //   answer  callers   calls the language server ties to this declaration, one entry per calling function, with a line
 //           sameName  calls the index ties to it by its name alone, not checked: five of them beside checked callers, and as
-//                     many as the limit allows where no server answered, because they are all there is to go on. For a
-//                     language whose calls the index does not read they come from the text (provider-text-calls.mjs)
+//                     many as the limit allows where no server answered, because they are all there is to go on. Then the
+//                     calls the commit holds and the index could not tie are among them (provider-text-calls.mjs)
 //           checkedBy whether the language server answered, and what stopped it
 //
 // The index alone is not enough: a call on an object it cannot type binds to any project function of that name. On
@@ -19,13 +19,12 @@ import { isLoading, readingDoubt, readLive, LIVE_BOUNDS, READY_WAIT_MS } from '.
 import { guardRepositoryFile } from './provider-paths.mjs';
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
 import { GraphView, nodeEntry } from './provider-subgraph.mjs';
-import { callsFromText } from './provider-text-calls.mjs';
+import { callsInCommit, SAME_NAME_NOTE } from './provider-text-calls.mjs';
 
 const SAME_NAME_SHOWN = 5;
 const TEXT_SHOWN = 160;
 /** How many files with a possible call are opened for the server in one question. */
 const FILES_OPENED = 30;
-const SAME_NAME_NOTE = 'These lines call something of this name. Nothing checked that it is this one.';
 
 export async function readCallers({ repoRoot, request, head, invoke }) {
   const indexed = readIndexedCallers({ repoRoot, request, head });
@@ -34,10 +33,11 @@ export async function readCallers({ repoRoot, request, head, invoke }) {
   const linesOf = workingTreeLines(repoRoot);
   const asked = await askLanguageServer({ target: answer.target, links, repoRoot, linesOf, invoke });
   const confirmed = mergeCallers(answer.callers.map((caller) => collectedCaller(caller, linesOf)), callersAt(asked.calls, { target: answer.target, repoRoot, head, linesOf }));
-  // A link is settled when its line was answered as any use, or when its function is already named as a caller.
-  const checked = new Set(asked.references.map(({ path, range }) => `${path}:${range?.start.line}`));
-  const fromText = callsFromText({ repoRoot, head, target: answer.target });
-  const unchecked = fromText?.links ?? links.filter(({ path, line, fromId }) => !checked.has(`${path}:${line}`) && !confirmed.some(({ from }) => from.id === fromId));
+  // Beside calls named by a server that read everything, the index's links are enough to show what it did not confirm. Otherwise,
+  // and where it named none, every call counts. What an earlier collection confirmed says nothing about the others.
+  const settled = asked.answered && !asked.problem && asked.calls.length > 0;
+  const inCommit = settled ? { links: [], note: SAME_NAME_NOTE } : callsInCommit({ repoRoot, head, target: answer.target });
+  const unchecked = unsettled([...links, ...inCommit.links], { confirmed, references: asked.references });
   return { ok: true, value: {
     ...answer,
     callers: confirmed.slice(0, request.limit),
@@ -48,11 +48,25 @@ export async function readCallers({ repoRoot, request, head, invoke }) {
       matched: unchecked.length,
       files: new Set(unchecked.map(({ path }) => path)).size,
       links: unchecked.slice(0, asked.answered ? SAME_NAME_SHOWN : request.limit).map(({ path, line, anchor, text }) => ({ path, line, text: (text ?? textAt(linesOf, path, line)).slice(0, TEXT_SHOWN), anchor })),
-      note: fromText?.note ?? SAME_NAME_NOTE,
+      note: inCommit.note,
     },
     checkedBy: { languageServer: asked.answered, problem: asked.problem },
   } };
 }
+
+/** Each line once. One is settled when the server answered it as any use, or when its function is already named as a caller. */
+function unsettled(links, { confirmed, references }) {
+  const seen = new Set(references.map(({ path, range }) => `${path}:${range?.start.line}`));
+  const named = new Set(confirmed.map(({ from }) => keyOf(from.anchor)));
+  return links.filter(({ path, line, anchor }) => {
+    const at = `${path}:${line}`;
+    if (seen.has(at) || (anchor && named.has(keyOf(anchor)))) return false;
+    seen.add(at);
+    return true;
+  });
+}
+
+const keyOf = (anchor) => anchor && JSON.stringify([anchor.path, anchor.name ?? null]);
 
 /** What the language server says uses the target: every use, and those that are calls. `problem` says why it could not. */
 async function askLanguageServer({ target, links, repoRoot, linesOf, invoke }) {
