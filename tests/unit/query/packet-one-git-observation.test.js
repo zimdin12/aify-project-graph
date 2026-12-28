@@ -16,14 +16,15 @@ vi.mock('node:child_process', async (original) => {
   const child = await original();
   return {
     ...child,
-    execFileSync: (command, args = [], options = {}) => {
+    execFileSync: (command, given = [], options = {}) => {
+      const args = given.filter((arg) => arg !== '--no-optional-locks');
       const at = args[0] === '-C' ? args[1] : options?.cwd;
       if (command === 'git' && seen.root && at === seen.root) {
         const rest = args[0] === '-C' ? args.slice(2) : args;
         if (rest[0] === 'rev-parse' && rest.at(-1) === 'HEAD') seen.reads.push('head');
         if (rest[0] === 'status' && !rest.includes('--untracked-files=no')) seen.reads.push('status');
       }
-      return child.execFileSync(command, args, options);
+      return child.execFileSync(command, given, options);
     },
   };
 });
