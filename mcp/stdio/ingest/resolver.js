@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { posix } from 'node:path';
 import { resolveImportSpecifier, probeWithExtensions } from './import-resolution.js';
 import { COMMON_NAMES } from './denylist.js';
 // The parameter-list normaliser the query layer uses to split overloads, so binding and lookup agree on one method.
@@ -240,6 +241,9 @@ function buildResolvers(db) {
     WHERE type IN ('File', 'Directory')
       AND (file_path = ? OR file_path LIKE ?)
   `);
+
+  // The plus sign keeps SQLite on the few nodes of the path instead of every File node.
+  const findFile = db.raw.prepare("SELECT * FROM nodes WHERE file_path = ? AND +type = 'File'");
 
   // Audit 2026-06-12 W3 (graphify 6dc23db): the symbol a file `export default`s,
   // so a renamed default import binds to it regardless of the local alias.
@@ -483,6 +487,9 @@ function buildResolvers(db) {
         pendingByLabel.get(label) ?? [],
       );
     },
+    findFile(path) {
+      return normalizeRows(findFile.all(path))[0] ?? null;
+    },
     findByFilePathSuffix(target) {
       // Mirror the pending-node case: nodes the ingest just added that
       // haven't been committed to SQLite yet.
@@ -663,6 +670,16 @@ function phpClassDeclaredBy(match, ref, resolvers) {
   return declared.length === 1 ? declared[0] : null;
 }
 
+/**
+ * The file a C or C++ include names from the folder of the including file, where a compiler looks first. By name alone
+ * `#include "gate.h"` in gate.cpp also fits gate.cpp itself, because the two files have the same module name.
+ */
+function includedFromItsOwnFolder(ref, resolvers) {
+  if (ref.relation !== 'IMPORTS' || refLanguageFamily(ref) !== 'c_cpp') return null;
+  const path = posix.join(posix.dirname(ref.source_file), normalizeExternalTarget(ref.target));
+  return resolvers.findFile(path);
+}
+
 function resolveTarget(ref, resolvers, importContext = null) {
   // L5 shader bridge: LOADS_SHADER refs target a shader filename (usually a
   // bare basename like "cas.comp.glsl" loaded via ShaderCompiler::loadFile).
@@ -678,6 +695,9 @@ function resolveTarget(ref, resolvers, importContext = null) {
     if (filePathMatch) return { node: filePathMatch, provenance: pickProvenance(filePathMatches, 'INFERRED') };
     return null;
   }
+
+  const beside = includedFromItsOwnFolder(ref, resolvers);
+  if (beside) return { node: beside, provenance: 'EXTRACTED' };
 
   const memberTarget = splitMemberTarget(ref.target);
   const targetCandidates = lookupCandidates(ref.target, {

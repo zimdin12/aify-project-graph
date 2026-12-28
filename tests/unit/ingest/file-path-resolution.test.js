@@ -5,10 +5,12 @@
 
 import { describe, expect, it } from 'vitest';
 import { resolveRefs } from '../../../mcp/stdio/ingest/resolver.js';
-import { openDb } from '../../../mcp/stdio/storage/db.js';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { openDb, openExistingDb } from '../../../mcp/stdio/storage/db.js';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
 
 function withTempDb(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'apg-resolver-'));
@@ -132,4 +134,43 @@ describe('resolver — file-path suffix matching for IMPORTS', () => {
       expect(edges[0].to_id).toBe('target-file');
     });
   });
+});
+
+describe('a C++ include of a header that has the name of its own file', () => {
+  const SOURCES = {
+    // Two folders with a same.h each: by name alone, same.cpp fits its own include as well.
+    'a/same.h': 'int one();\n',
+    'a/same.cpp': '#include "same.h"\nint one() { return 1; }\n',
+    'b/same.h': 'int two();\n',
+    'b/same.cpp': '#include "same.h"\nint two() { return 2; }\n',
+    'b/deep/up.cpp': '#include "../same.h"\nint up() { return two(); }\n',
+    // Not beside the including file, so the search by path still finds it.
+    'app/main.cpp': '#include "lib/only.h"\nint main() { return only(); }\n',
+    'src/lib/only.h': 'int only();\n',
+  };
+
+  it('is linked to the header beside it, not to the file itself', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'apg-include-'));
+    const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: 'pipe' });
+    try {
+      for (const [path, text] of Object.entries(SOURCES)) {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), text);
+      }
+      git('init', '-q');
+      git('add', '-A');
+      git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'sources');
+      await ensureFresh({ repoRoot: root });
+      const db = openExistingDb(join(root, '.aify-graph', 'graph.sqlite'));
+      const links = db.all(`SELECT e.source_file AS path, t.type, t.file_path AS target FROM edges e JOIN nodes t ON t.id = e.to_id
+        WHERE e.relation = 'IMPORTS' ORDER BY 1`);
+      db.close();
+      expect(links).toEqual([
+        { path: 'a/same.cpp', type: 'File', target: 'a/same.h' },
+        { path: 'app/main.cpp', type: 'File', target: 'src/lib/only.h' },
+        { path: 'b/deep/up.cpp', type: 'File', target: 'b/same.h' },
+        { path: 'b/same.cpp', type: 'File', target: 'b/same.h' },
+      ]);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  }, 60_000);
 });
