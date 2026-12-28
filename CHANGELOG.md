@@ -19,6 +19,11 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ### Changed
 
+- **A callers question for a C++ method by its name alone is answered.** The line in the header and the body in the source file
+  are one method, but the question was refused as naming two declarations. On two C++ projects that was 1,017 of 2,227
+  refused names. Overloads, methods of two classes and free functions of one name are still refused, with the candidates.
+- **A callers question for a C++ constructor or destructor names its calls.** The language server was asked at the class name
+  that stands before it, and the declarations of the class were listed as calls.
 - **A callers question no longer leaves out calls the index could not tie to the function.** The index files such a call, most
   often one with a qualified name in C++, as a call to something outside the project, and the answer said that nothing calls
   the name. On one C++ project without a language server that was 6 of 60 functions, now 1. The calls are read by the parser

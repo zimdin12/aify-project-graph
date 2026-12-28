@@ -1,6 +1,8 @@
 // Structured exact-name definitions, and what the index holds about one function's callers, from the attested index.
+import { extname } from 'node:path';
 import { unreadFilesNote } from '../../mcp/stdio/query/unread-files.js';
 import { identityNodeIds } from '../../mcp/stdio/query/verbs/symbol_lookup.js';
+import { cppExtensions } from '../../mcp/stdio/language-registry.js';
 import { EXECUTION_FAMILY, CALL_FAMILY, IMPORT_FAMILY, SEARCH_TYPES } from '../../mcp/stdio/storage/taxonomy.js';
 import { GraphView, nodeEntry, resolutionOf, SUBGRAPH_HOW } from './provider-subgraph.mjs';
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
@@ -85,17 +87,30 @@ function firstPerCaller(edges) {
 /** The anchor when `callers` takes it as a question. A call outside every function has only its file, and ends the walk. */
 export const askable = (anchor) => (parseLookupArgs('callers', { anchor }).ok ? anchor : null);
 
+/**
+ * The definition, when two declarations are one C++ method: its line in a header and its body in a source file, of the same
+ * class with the same parameters. A free function is not taken for one: a source file can have one of its own under the same name.
+ */
+function definitionOfOne(db, rows) {
+  const inFiles = (role) => rows.filter(({ type, file_path: path }) => type === 'Method' && cppExtensions(role).includes(extname(path).toLowerCase()));
+  const [declared, defined] = [inFiles('header'), inFiles('source')];
+  if (declared.length !== 1 || defined.length !== 1) return null;
+  return identityNodeIds(db, defined[0]).includes(declared[0].id) ? defined[0] : null;
+}
+
 function findIndexedCallers(db, request) {
   // The window count establishes ambiguity even when the requested candidate page has only one row.
-  const { rows: targets, withheld: withheldTargets } = declarations(db, request, request.limit);
-  const population = targets[0]?.__population ?? 0;
+  const { rows, withheld: withheldTargets } = declarations(db, request, Math.max(request.limit, 2));
+  const population = rows[0]?.__population ?? 0;
+  const definition = population === 2 ? definitionOfOne(db, rows) : null;
+  const targets = rows.slice(0, request.limit);
   if (population === 0) return refuse(`${request.symbol} has no matching indexed declaration`, 'not_in_index');
   const view = new GraphView(db, null);
-  if (population > 1) {
+  if (population > 1 && !definition) {
     return { ...refuse(`${request.symbol} names ${population} indexed declarations; choose a symbol anchor from the candidates`, 'ambiguous_anchor'),
       candidates: targets.map((t) => nodeEntry(view, t)), matched: population, truncated: population > targets.length };
   }
-  const target = targets[0];
+  const target = definition ?? targets[0];
   // #26: a call to a C++ method declared in its class binds to the out-of-class definition, so an anchor at the
   // declaration asks of every node of that identity, and each calling function is reported once (its strongest edge).
   const identity = identityNodeIds(db, target);
