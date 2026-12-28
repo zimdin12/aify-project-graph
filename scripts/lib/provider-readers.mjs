@@ -5,7 +5,6 @@ import { isAbsolute } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { resolveAnchor } from './anchor-resolver.mjs';
 import { makeInstruments } from './provider-runtime.mjs';
-import { readImpact } from './provider-impact.mjs';
 import { readSubgraph } from './provider-subgraph.mjs';
 import { readDeclarations } from './provider-lookups.mjs';
 import { readCallers } from './provider-callers.mjs';
@@ -45,7 +44,6 @@ export function providerReaders({ repoRoot, head, invoke = invokeLive }) {
   const instruments = makeInstruments(repoRoot, { at: head });
   return {
     resolveItem: (item) => resolveAnchor({ item, deps: instruments }),
-    readImpact: (request) => readImpact({ repoRoot, request, head }),
     readSubgraph: (request) => readSubgraph({ repoRoot, request, head }),
     readUses: (request) => readUses({ repoRoot, request, head }),
     readLanguages: () => readLanguages({ repoRoot, head }),
