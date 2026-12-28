@@ -29,6 +29,8 @@ const FILES = {
   'docs/design/evidence/current.md': 'the gyroscope\n',
   'docs/node_modules/x/readme.md': 'camera\n',
   'docs/.hidden/x.md': 'camera\n',
+  'docs/.draft.md': 'camera\n',
+  'docs/table.md': `# Prices\n| a |\n|${'-'.repeat(80)}|\n| b |\n`,
   'docs/picture.txt': 'camera\n',
 };
 
@@ -62,7 +64,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
 describe('which documents hold the words', () => {
   it('lists every current document in order of path, and says what was searched and what was left out', () => {
     expect(find('camera')).toMatchObject({
-      commit: head, branch: 'trunk', searched: 9, matched: 3, truncated: false,
+      commit: head, branch: 'trunk', searched: 10, matched: 3, truncated: false,
       leftOut: [{ path: 'docs/archive', documents: 1 }, { path: 'docs/evidence', documents: 2 }],
     });
     expect(paths('camera')).toEqual(['README.md', 'docs/decisions.tsv', 'docs/design/camera.md']);
@@ -73,7 +75,7 @@ describe('which documents hold the words', () => {
     expect(paths('ZOOM', 'camera')).toEqual(['README.md', 'docs/decisions.tsv', 'docs/design/camera.md']);
     expect(paths('zoom', 'gyroscope')).toEqual([]);
     expect(paths('kaamer', 'ÕHK', '🚀')).toEqual(['docs/letters.md']);
-    expect(find('nowhere-at-all')).toMatchObject({ searched: 9, matched: 0, truncated: false, files: [] });
+    expect(find('nowhere-at-all')).toMatchObject({ searched: 10, matched: 0, truncated: false, files: [] });
   });
 
   it('counts each word, in the order asked', () => {
@@ -87,6 +89,9 @@ describe('which documents hold the words', () => {
     expect(together('launch', 'law')).toEqual({ 'AGENTS.md': true, 'docs/apart.md': false, 'docs/wrapped.md': true });
     expect(together('law', 'launch')).toEqual({ 'AGENTS.md': false, 'docs/apart.md': true, 'docs/wrapped.md': false });
     expect(together('gyroscope')).toEqual({ 'docs/design/evidence/current.md': true });
+    // Judged as if "-" had not been asked. If it were part of the search in order, five of them would take minutes here.
+    expect(together('-', 'prices')['docs/table.md']).toBe(true);
+    expect(together('--', '---')['docs/table.md']).toBe(true);
   });
 
   it('shows the first heading and the place where the words stand together', () => {
@@ -103,6 +108,8 @@ describe('which documents hold the words', () => {
 
   it('answers from the commit, not from the working tree, and names no branch when there is none', () => {
     writeFileSync(join(root, 'docs/wrapped.md'), 'uncommittedword\n');
+    git('tag', 'trunk');
+    expect(find('uncommittedword').branch, 'a tag of the same name').toBe('trunk');
     git('switch', '-q', '--detach');
     try {
       expect(find('uncommittedword')).toMatchObject({ branch: null, matched: 0 });
@@ -114,7 +121,7 @@ describe('which documents hold the words', () => {
 describe('limits', () => {
   it('keeps the match in an excerpt of at most 200 characters, also for the longest word', () => {
     const word = 'w'.repeat(DOCUMENTS_LIMITS.wordLength);
-    writeFileSync(join(root, 'docs/long.md'), `${'🚀'.repeat(300)}needle${'x '.repeat(400)}\n${'y'.repeat(300)}${word}${'y'.repeat(300)}\n`);
+    writeFileSync(join(root, 'docs/long.md'), `${'🚀'.repeat(300)}needle${'x '.repeat(400)}\nstart${' '.repeat(734)}${'🚀'.repeat(9)}\n${'y'.repeat(300)}${word}${'y'.repeat(300)}\n`);
     git('add', '-A');
     git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'long');
     const before = head;
@@ -124,8 +131,9 @@ describe('limits', () => {
       expect(text).toMatch(/^….*needle.*…$/u);
       expect(text.length).toBeLessThanOrEqual(200);
       expect(text.isWellFormed()).toBe(true);
+      expect(find('start ').files[0].text.isWellFormed()).toBe(true);
       const long = find(word).files[0];
-      expect(long.line).toBe(2);
+      expect(long.line).toBe(3);
       expect(long.text.length).toBe(200);
       expect(long.text).toContain('w'.repeat(190));
     } finally { head = before; }

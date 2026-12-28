@@ -15,8 +15,8 @@ const BEFORE_MATCH = 60;
 
 const TOP_LEVEL = /^(?:readme|agents|claude|changelog|contributing|design|architecture)[^/]*\.md$/iu;
 const UNDER_DOCS = /^docs\/.*\.(?:md|tsv)$/iu;
-/** Dependencies, build output and hidden folders. */
-const NO_DOCUMENTS = /(?:^|\/)(?:node_modules|dist|build|target|vendor|\.[^/]*)\//u;
+/** Dependencies, build output, and whatever is hidden. */
+const NO_DOCUMENTS = /(?:^|\/)(?:\.|(?:node_modules|dist|build|target|vendor)\/)/u;
 /** Dated proof and retired designs: documents, but not what is current. */
 const LEFT_OUT = ['docs/archive', 'docs/evidence'];
 
@@ -54,7 +54,10 @@ function searchFor(words) {
   const each = literals.map((literal) => new RegExp(literal, 'giu'));
   // At least one character that is no letter or digit, and at most one line break.
   const gap = '(?=[^\\p{L}\\p{N}])[^\\p{L}\\p{N}\\n]*(?:\\n[^\\p{L}\\p{N}\\n]*)?';
-  const inOrder = new RegExp(literals.join(gap), 'iu');
+  // Only words with a letter or digit. A word such as "-" also fits into the gap, and over a table's rule of eighty dashes
+  // the search would then try every way to share them out, for minutes.
+  const spoken = literals.filter((_, i) => /[\p{L}\p{N}]/u.test(words[i]));
+  const inOrder = new RegExp((spoken.length > 0 ? spoken : literals.slice(0, 1)).join(gap), 'iu');
   return (path, source) => {
     const text = source.replace(/^\uFEFF/u, '');
     const counts = [];
@@ -75,7 +78,8 @@ function excerpt(text, at, size) {
   const { text: length } = DOCUMENTS_LIMITS;
   const start = Math.max(0, at - Math.max(0, Math.min(BEFORE_MATCH, length - size - 2)));
   const end = start + 4 * length;
-  const shown = oneLine(text.slice(start, end)).replace(/^[\uDC00-\uDFFF]/u, '').trim();
+  // Without half a character at either end.
+  const shown = oneLine(text.slice(start, end).replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/gu, '')).trim();
   return cut(`${start > 0 ? '…' : ''}${shown}${end < text.length ? '…' : ''}`, length);
 }
 

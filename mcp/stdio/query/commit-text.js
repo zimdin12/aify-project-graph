@@ -32,7 +32,7 @@ export function openCommit(repoRoot, commit) {
     regularFiles: () => new Map(git('ls-tree', '-r', '-z', commit).split('\0').filter((entry) => /^100\d+ blob /u.test(entry))
       .map((entry) => [entry.slice(entry.indexOf('\t') + 1), /^\d+ blob ([0-9a-f]+)/u.exec(entry)[1]])),
     /** The branch the checkout is on now, or null when it is on none. */
-    branch: () => { const name = git('rev-parse', '--abbrev-ref', 'HEAD').trim(); return name === 'HEAD' ? null : name; },
+    branch: () => git('branch', '--show-current').trim() || null,
     read: (path) => git('show', `${commit}:${path}`),
     /** The text of many files, read by one git: a Map from path to text. */
     readAll: (paths) => new Map(paths.length === 0 ? [] : blobs(paths.map((path) => `${commit}:${path}`)).map((text, i) => [paths[i], text])),
