@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bumpGraphGeneration } from '../../../mcp/stdio/storage/publication-schema.js';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
-import { inspectReadFreshness, isFreshnessBlockerText } from '../../../mcp/stdio/query/verbs/read_freshness.js';
+import { inspectReadFreshness } from '../../../mcp/stdio/query/verbs/read_freshness.js';
 import { SCHEMA_VERSION } from '../../../mcp/stdio/storage/schema.js';
 import { expectAbsentWithLiveMatcher } from '../../helpers/live-matcher.js';
 
@@ -144,15 +144,5 @@ describe('a rebuild over a graph we cannot attest', () => {
       f.blocker,
       'a torn publication must not be reported as a legacy graph',
     );
-  });
-
-  it('⛔ the refusal is recognisable to isFreshnessBlockerText — a refusal must not read as data', () => {
-    // graph_packet filed an unparsed refusal as a FINDING once and printed "STATUS: known to graph"
-    // for a symbol that did not exist. A new blocker without its banner reopens that exact hole.
-    seedFiles(3, { attested: false });
-    writeManifest('indexing', { generation: undefined });
-    return inspectReadFreshness({ repoRoot: repo, verbName: 'graph_callers' }).then((f) => {
-      expect(isFreshnessBlockerText(f.blocker)).toBe(true);
-    });
   });
 });

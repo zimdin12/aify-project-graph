@@ -10,7 +10,6 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { codeIntelAnalyze } from '../../../mcp/stdio/query/verbs/code_intel_analyze.js';
-import { graphCollectCodeIntel } from '../../../mcp/stdio/query/verbs/collect_code_intel.js';
 
 const roots = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
@@ -42,16 +41,6 @@ function countingSpawn() {
   return { spawn, calls };
 }
 
-// A collector that records each request and answers with a failed collection, so nothing is imported afterwards.
-function countingCollect() {
-  const calls = [];
-  const collect = async (req) => {
-    calls.push(req);
-    return { schema_version: '0.2', status: 'error', provider: 'stub', errors: [{ code: 'stub', message: 'not run' }], records: [] };
-  };
-  return { collect, calls };
-}
-
 const codeOf = (out) => out?.errors?.[0]?.code;
 
 describe('code_intel_analyze given a .rs file', () => {
@@ -68,34 +57,5 @@ describe('code_intel_analyze given a .rs file', () => {
     const out = await codeIntelAnalyze({ repoRoot: repo(), files: ['src/a.cpp'], spawn });
     expect(calls.length, JSON.stringify(out)).toBe(1);
     expect(calls[0][0]).toBe('clang-tidy');
-  });
-});
-
-describe('graph_collect_code_intel given a .rs file', () => {
-  it('★★★⛔ answers language_unsupported and never reaches the collector', async () => {
-    const { collect, calls } = countingCollect();
-    const out = await graphCollectCodeIntel({ repoRoot: repo(), scope: 'files', files: ['src/lib.rs'] }, { collect });
-    expect(codeOf(out), JSON.stringify(out)).toBe('language_unsupported');
-    expect(out.errors[0].message).toMatch(/\.rs/u);
-    expect(calls).toEqual([]);
-  });
-
-  it('★★ CONTROL: a .cpp file reaches the collector as cpp', async () => {
-    const { collect, calls } = countingCollect();
-    await graphCollectCodeIntel({ repoRoot: repo(), scope: 'files', files: ['src/a.cpp'] }, { collect });
-    expect(calls.map((r) => r.language)).toEqual(['cpp']);
-  });
-
-  it('★★ CONTROL: a mixed list (a .rs file and a .cpp file) still reaches the collector as cpp', async () => {
-    // The refusal is for a list in which NO file maps to a language; one that does keeps the earlier behaviour.
-    const { collect, calls } = countingCollect();
-    await graphCollectCodeIntel({ repoRoot: repo(), scope: 'files', files: ['src/lib.rs', 'src/a.cpp'] }, { collect });
-    expect(calls.map((r) => r.language)).toEqual(['cpp']);
-  });
-
-  it('★★ CONTROL: with no files, the repo-marker default still selects cpp', async () => {
-    const { collect, calls } = countingCollect();
-    await graphCollectCodeIntel({ repoRoot: repo(), scope: 'all' }, { collect });
-    expect(calls.map((r) => r.language)).toEqual(['cpp']);
   });
 });

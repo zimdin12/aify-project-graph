@@ -179,39 +179,9 @@ const KNOWN_SOURCE_CONTRACT = new Set([
   //   that need a particular graph state to reach. A behavioural version would drive the misses
   //   it can construct and silently pass on the ones it cannot, which is the false-completeness
   //   this suite exists to refuse. It found SIX violations on its first run, five unreported.
-  //   (That test went with the old server; the entries below rest on the same argument.)
-  'unit/query/packet-route-inventory.test.js',
-  //   ↳ ⚠ THE ARGUMENT THAT PUT THIS HERE WAS WRONG, AND THE ENTRY SURVIVES ON A SMALLER
-  //     ONE. It read: "an INVENTORY cannot be behavioural by construction — its purpose is
-  //     to catch a route nobody has written a fixture for." That defended a claim the file
-  //     could not keep. review, hermes session added a disclosure-less branch INSIDE
-  //     graphPacket and the route arm passed, because the check is function-level and that
-  //     function calls the renderer elsewhere. A source-contract test whose contract is
-  //     false is the worst case this list can hold: it retires a doubt it never earned.
-  //     ⇒ The route-level guarantee is now BEHAVIOURAL — packet-seal.test.js plus the seal
-  //     in packet.js, with the whole suite running APG_PACKET_SEAL_STRICT=1. What remains
-  //     here is a cheap authoring-time smoke test for a wholly new listing function that
-  //     never mentions the renderer, and its header now states that limit and the open
-  //     obligation instead of claiming coverage of the branch case.
-  'unit/query/every-absence-names-its-unmodelled-constructs.test.js',
-  //   ↳ ⚠ ADDED 2026-09-02, on the same narrow argument as the 2026-08-19 one:
-  //     THE ARTIFACT UNDER TEST IS THE SET OF CALL SITES. The claim is "every consumer of
-  //     buildAbsenceTrustLine passes a language", and its population includes the consumer
-  //     nobody has written yet — which is the whole point, since the clause shipped on
-  //     graph_callers and four existing verbs were missed. Code that does not exist cannot
-  //     be executed, so an enrolment gate has no runtime surface by construction.
-  //   ⚠ A behavioural version was BUILT and kept, not skipped:
-  //     integration/m2-cpp-absence-names-unmodelled-constructs.test.js drives graph_callers,
-  //     graph_callees, graph_impact and graph_trace on a real indexed C++ fixture. It cannot
-  //     reach graph_neighbors — every symbol in the fixture has edges — which is exactly the
-  //     "drive the misses it can construct and silently pass on the ones it cannot" failure
-  //     this list's 2026-08-19 entry describes. The two halves cover different gaps.
-  //   ⚠ Its own blind spot is STATED and gated: the matcher only reads an inline object
-  //     literal, so a COVERAGE CONTROL asserts matched sites === total invocations. Without
-  //     it, `buildAbsenceTrustLine(opts)` would be unenrolled and reported green.
+  //   (That test went with the old server; the entry below rests on the same argument.)
   'unit/scripts/audit-preconditions-still-hold.test.js',
-  //   ↳ ⚠ ADDED 2026-09-29, on the same narrow argument as the 2026-08-19 one and
-  //     every-absence-names-its-unmodelled-constructs: THE ARTIFACT UNDER TEST IS THE SET OF
+  //   ↳ ⚠ ADDED 2026-09-29, on the same narrow argument as the 2026-08-19 one: THE ARTIFACT UNDER TEST IS THE SET OF
   //     `await load(...)` CALL SITES inside three hand-run audits. The claim is "every module these
   //     audits load still exists and still exports every symbol they destructure", and the population
   //     has to be WHAT THE AUDIT ACTUALLY WRITES.

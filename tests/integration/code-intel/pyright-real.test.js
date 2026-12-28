@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { codeIntelReferences, codeIntelSymbols } from '../../../mcp/stdio/query/verbs/code_intel_live.js';
+import { codeIntelReferences } from '../../../mcp/stdio/query/verbs/code_intel_live.js';
 import { _resetSessions, shutdownAllSessions } from '../../../mcp/stdio/code-intel/live.js';
 import { providerReaders } from '../../../scripts/lib/provider-readers.mjs';
 import { createPyrightProvider, pythonSpawnFor } from '../../../mcp/stdio/code-intel/providers/pyright.js';
@@ -23,14 +23,6 @@ function writeFixture() {
 d('pyright (real) — live verbs', () => {
   beforeAll(() => { _resetSessions(); writeFixture(); });
   afterAll(async () => { await shutdownAllSessions(); _resetSessions(); });
-
-  it('codeIntelSymbols returns the outline (language inferred from .py)', async () => {
-    const r = await codeIntelSymbols({ repoRoot: repo, file: 'calc.py' });
-    expect(r.status).toBe('ok');
-    const names = (r.symbols || []).map((s) => s.name || s.qname);
-    expect(names).toContain('add');
-    expect(names).toContain('double');
-  }, 30000);
 
   it('codeIntelReferences resolves callers but is NEVER exhaustive (Python dynamic dispatch)', async () => {
     const r = await codeIntelReferences({ repoRoot: repo, file: 'calc.py', line: 1, col: 5, waitForReadyMs: 6000 });

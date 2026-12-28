@@ -47,7 +47,7 @@ export function lostVerifiedLinks(before, after, commit) {
   const stillConfirmed = Object.keys(after).filter((language) => !languages.includes(language)).sort();
   const lost = languages.map((language) => `${language} (${before[language]} before, ${after[language] ?? 0} now)`).join(', ');
   const kept = stillConfirmed.length ? ` The links of ${stillConfirmed.join(', ')} stay confirmed.` : '';
-  const hint = `run graph_collect_code_intel for ${languages.join(', ')}: files changed since the last collection, so [lsp✓] links went: ${lost}. Callers they confirmed are heuristic-only until then.${kept}`;
+  const hint = `run apg code-intel collect for ${languages.join(', ')}: files changed since the last collection, so [lsp✓] links went: ${lost}. Callers they confirmed are heuristic-only until then.${kept}`;
   console.warn(`[aify-project-graph] this build DROPPED LSP-verified links (HEAD is ${String(commit).slice(0, 7)}): ${hint}`);
   return { languages, stillConfirmed, before, after, currentCommit: commit, hint };
 }

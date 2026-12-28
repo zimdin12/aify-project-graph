@@ -314,7 +314,7 @@ export function renderUnresolvedCategorizationReport(output) {
     lines.push('');
     lines.push(
       `  → fixable = tree-sitter saw a plain call/reference but couldn't bind it to a definition. ` +
-      `Run graph_collect_code_intel to let the LSP (clangd/tsserver/pyright) resolve them into real edges; ` +
+      `Run apg code-intel collect to let the LSP (clangd/tsserver/pyright) resolve them into real edges; ` +
       `residue is genuinely cross-TU / dynamic and expected.`,
     );
   }

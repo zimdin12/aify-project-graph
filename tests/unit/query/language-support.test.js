@@ -153,9 +153,7 @@ describe('building a graph', () => {
     + 'CSS (1 file), GDScript (1 file), GLSL (1 file), Go (1 file), Java (1 file), PHP (1 file), Ruby (1 file), 3 more. Support could be added.';
   it('ends with one line that names the languages not read, and those read in part', () => { expect(unreadLanguagesNotice(root)).toBe(line); });
   it('says so when the commit cannot be read', () => { expect(unreadLanguagesNotice(join(root, 'absent'))).toMatch(/^Languages not checked/u); });
-  it('reaches the reader of graph_index, of apg index and of the hook log', async () => {
-    const { graphIndex } = await import('../../../mcp/stdio/query/verbs/index.js');
-    expect((await graphIndex({ repoRoot: root })).notRead).toBe(line);
+  it('reaches the reader of apg index and of the hook log', async () => {
     expect(spawnSync(process.execPath, [cli, 'index', root], { encoding: 'utf8', timeout: 60000 }).stdout).toContain(line);
     spawnSync(process.execPath, [fileURLToPath(new URL('../../../scripts/reindex.mjs', import.meta.url)), root, 'test'], { timeout: 60000 });
     expect(readFileSync(join(root, '.aify-graph/hook.log'), 'utf8')).toContain(line);

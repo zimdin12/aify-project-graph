@@ -11,12 +11,12 @@ vi.mock('node:child_process', () => ({
   execFileSync,
 }));
 
-import { getDirtyFileEntries, getDirtyFiles } from '../../../mcp/stdio/freshness/git.js';
+import { getDirtyFileEntries } from '../../../mcp/stdio/freshness/git.js';
 
 /** What `git status -z` prints: the lines, each ended by a NUL. */
 const status = (lines) => lines.replaceAll('\n', '\0');
 
-describe('getDirtyFiles', () => {
+describe('getDirtyFileEntries', () => {
   let repoRoot;
 
   beforeEach(async () => {
@@ -31,7 +31,7 @@ describe('getDirtyFiles', () => {
   it('filters default ignored scratch paths from git status output', async () => {
     execFileSync.mockReturnValue(status(' M src/app.py\n?? .codex_tmp/task89batch/tmp.py\n?? worktrees/echoes/scratch.cpp\n'));
 
-    const files = await getDirtyFiles(repoRoot);
+    const files = (await getDirtyFileEntries(repoRoot)).map(({ path }) => path);
     expect(files).toEqual(['src/app.py']);
   });
 
@@ -40,7 +40,7 @@ describe('getDirtyFiles', () => {
     await writeFile(join(repoRoot, 'build-linux-techlead', 'tmp', 'scratch.cpp'), 'int x = 1;\n');
     execFileSync.mockReturnValue(status('?? build-linux-techlead/\n?? src/app.py\n'));
 
-    const files = await getDirtyFiles(repoRoot);
+    const files = (await getDirtyFileEntries(repoRoot)).map(({ path }) => path);
     expect(files).toEqual(['src/app.py']);
   });
 
@@ -48,7 +48,7 @@ describe('getDirtyFiles', () => {
     await writeFile(join(repoRoot, '.aifyignore'), 'scratch\n');
     execFileSync.mockReturnValue(status(' M src/app.py\n?? scratch/out.py\n'));
 
-    const files = await getDirtyFiles(repoRoot);
+    const files = (await getDirtyFileEntries(repoRoot)).map(({ path }) => path);
     expect(files).toEqual(['src/app.py']);
   });
 
@@ -56,7 +56,7 @@ describe('getDirtyFiles', () => {
     await writeFile(join(repoRoot, '.aifyignore'), 'generated/**\n*.tmp.cpp\n');
     execFileSync.mockReturnValue(status(' M src/app.py\n M generated/cmake/main.cpp\n?? src/local.tmp.cpp\n'));
 
-    const files = await getDirtyFiles(repoRoot);
+    const files = (await getDirtyFileEntries(repoRoot)).map(({ path }) => path);
     expect(files).toEqual(['src/app.py']);
   });
 
@@ -64,7 +64,7 @@ describe('getDirtyFiles', () => {
     await writeFile(join(repoRoot, '.aifyinclude'), '.codex_tmp\n');
     execFileSync.mockReturnValue(status('?? .codex_tmp/task89batch/tmp.py\n'));
 
-    const files = await getDirtyFiles(repoRoot);
+    const files = (await getDirtyFileEntries(repoRoot)).map(({ path }) => path);
     expect(files).toEqual(['.codex_tmp/task89batch/tmp.py']);
   });
 

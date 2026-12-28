@@ -31,7 +31,9 @@ import { mkdtemp, rm, writeFile, mkdir, appendFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { getTrackedDirtyFilesSync, getDirtyFilesSync } from '../../../mcp/stdio/freshness/git.js';
+import { getDirtyFileEntriesSync } from '../../../mcp/stdio/freshness/git.js';
+
+const getDirtyFilesSync = (repo) => getDirtyFileEntriesSync(repo).map(({ path }) => path);
 import { expectAbsentWithLiveMatcher } from '../../helpers/live-matcher.js';
 
 function git(repo, ...args) {
@@ -75,7 +77,7 @@ describe('a tracked file stays visible to the dirty counter whatever .gitignore 
     expect(porcelain, 'fixture precondition: git must report the modification').toMatch(/evidence\/suite\/latest\.log/);
 
     expect(
-      getTrackedDirtyFilesSync(repo),
+      getDirtyFilesSync(repo),
       'git reported this tracked file as modified; re-filtering git output through our own ignore '
       + 'rules can only drop what git deliberately named, and a low dirty count fails OPEN',
     ).toContain('evidence/suite/latest.log');
@@ -86,7 +88,7 @@ describe('a tracked file stays visible to the dirty counter whatever .gitignore 
     // the suite would certify a broken instrument. This is the control whose absence has produced
     // false passes in this repository before.
     await appendFile(join(repo, 'src', 'plain.js'), 'export const b = 2;\n');
-    expect(getTrackedDirtyFilesSync(repo)).toContain('src/plain.js');
+    expect(getDirtyFilesSync(repo)).toContain('src/plain.js');
   });
 
   it('★★ NEGATIVE CONTROL — a genuinely ignored UNTRACKED file is still excluded', async () => {
@@ -106,7 +108,6 @@ describe('a tracked file stays visible to the dirty counter whatever .gitignore 
       'fixture precondition: git must NOT report an ignored untracked file',
     );
 
-    expect(getTrackedDirtyFilesSync(repo)).not.toContain('src/scratch.log');
     expect(getDirtyFilesSync(repo)).not.toContain('src/scratch.log');
   });
 

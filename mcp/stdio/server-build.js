@@ -631,9 +631,7 @@ export function decideStaleRefusal(b, env = {}) {
         + ' to no commit and a commit-to-commit diff cannot describe what it is running.']
       : []),
     '',
-    'Restart the aify-project-graph MCP server. One process serves EVERY repository, so switching',
-    'repos does not avoid this — the stale bytes are the server\'s.',
-    `graph_health() still answers and carries server.buildId, staleWarning and staleDelta.`,
+    'Restart this process. It answers for every repository, so another one does not avoid this.',
     `To proceed anyway and accept answers from stale code, set ${STALE_OVERRIDE_ENV}=1.`,
   ].join('\n');
 }

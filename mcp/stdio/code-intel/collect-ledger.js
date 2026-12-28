@@ -1,7 +1,7 @@
 // COLLECT LEDGER — makes "run again to continue" TRUE.
 //
 // The budget-exhausted envelope has always said:
-//   "run graph_collect_code_intel again to continue/complete (warm runs are ~fast)"
+//   "run apg code-intel collect again to continue/complete (warm runs are ~fast)"
 // and the per-file loop has always been `for (let i = 0; i < files.length; i++)`,
 // starting at 0 every time with nothing recorded about what was already done. A
 // second run was a WARM REDO, not a resume: clangd's index is hot so it reaches
@@ -264,7 +264,7 @@ export function budgetExhaustedMessage({
       + ` raising budgetMs is the reliable fix.${overall}`;
   }
   return `partial: ${progressClause} within ${budgetMs}ms budget — clangd index is now persisting and the collected files are recorded;`
-    + ` run graph_collect_code_intel again to CONTINUE from where this stopped (warm runs are ~fast).${overall}`;
+    + ` run apg code-intel collect again to CONTINUE from where this stopped (warm runs are ~fast).${overall}`;
 }
 
 // Split an enumerated file list into what still needs collecting and what a prior

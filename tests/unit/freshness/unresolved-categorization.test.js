@@ -203,7 +203,7 @@ describe('unresolved categorization', () => {
       samples: {},
     });
     expect(withFixable).toMatch(/fixable =/);
-    expect(withFixable).toContain('graph_collect_code_intel');
+    expect(withFixable).toContain('apg code-intel collect');
 
     // No fixable → no pointer noise on the happy path.
     const noFixable = renderUnresolvedCategorizationReport({

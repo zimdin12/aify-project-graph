@@ -8,9 +8,6 @@ import { openExistingDb } from '../../../mcp/stdio/storage/db.js';
 import { extractFile } from '../../../mcp/stdio/ingest/extractors/generic.js';
 import { getLanguageConfig } from '../../../mcp/stdio/ingest/languages/index.js';
 import { readIndexedCallers } from '../../../scripts/lib/provider-lookups.mjs';
-import { graphCallers } from '../../../mcp/stdio/query/verbs/callers.js';
-import { graphImpact } from '../../../mcp/stdio/query/verbs/impact.js';
-import { graphCensus } from '../../../mcp/stdio/query/verbs/census.js';
 
 const FIXTURE_ROOT = join(process.cwd(), 'tests', 'fixtures', 'ingest');
 
@@ -353,24 +350,9 @@ describe('C++ declarations and out-of-class definitions (final edges of tests/fi
     expect(callers('src/window.h', 'inlineOnly')).toEqual(['viaInline']);
   });
 
-  it('★★★ expected (#26): one call site is one caller in graph_callers, graph_impact and the census', async () => {
-    const repo = indexed.get('matrix-cpp-decl').repo;
-    // By bare name and by the qualified names the ambiguity refusal used to offer for the two nodes.
-    for (const symbol of ['resize', 'Window::resize', 'Window.resize']) {
-      expect(rowsPerCaller(await graphCallers({ repoRoot: repo, symbol }), ['viaPointer', 'viaObject']), symbol)
-        .toEqual({ viaPointer: 1, viaObject: 1 });
-    }
-    expect(rowsPerCaller(await graphImpact({ repoRoot: repo, symbol: 'resize' }), ['viaPointer', 'viaObject']))
-      .toEqual({ viaPointer: 1, viaObject: 1 });
-    // Ten calling functions, one call each: viaPointer, viaObject, viaInline, viaConstParam, viaCommentedName, and the
-    // unresolved twoClasses, viaOtherClass, noDefinition, tiltInt and tiltDouble.
-    const census = await graphCensus({ repoRoot: repo });
-    expect(census.edges_by_relation.find((r) => r.key === 'CALLS').count).toBe(10);
-  });
-
   it('★★★ expected (#26): a caller with edges to both nodes is still one caller, keeping the verified edge', async () => {
     // clangd can resolve a call to the declaration while the name-based edge went to the definition. Copy the indexed
-    // repo, add that verified edge, and ask both readers that widen to the identity.
+    // repo, add that verified edge, and ask from the declaration and from the definition.
     const repo = join(mkdtempSync(join(tmpdir(), 'apg-matrix-both-')), 'repo');
     cpSync(indexed.get('matrix-cpp-decl').repo, repo, { recursive: true });
     try {
@@ -384,11 +366,6 @@ describe('C++ declarations and out-of-class definitions (final edges of tests/fi
         expect(db.get(`SELECT count(*) AS n FROM edges e JOIN nodes t ON t.id = e.to_id
           WHERE e.from_id = $from AND e.relation = 'CALLS' AND t.label = 'resize'`, { from: id('viaPointer', 'src/app.cpp') }).n).toBe(2);
       } finally { db.close(); }
-      const text = await graphCallers({ repoRoot: repo, symbol: 'resize' });
-      expect(rowsPerCaller(text, ['viaPointer', 'viaObject'])).toEqual({ viaPointer: 1, viaObject: 1 });
-      expect(text.split('\n').find((line) => line.startsWith('EDGE viaPointer→'))).toContain('lsp');
-      expect(rowsPerCaller(await graphImpact({ repoRoot: repo, symbol: 'resize' }), ['viaPointer', 'viaObject']))
-        .toEqual({ viaPointer: 1, viaObject: 1 });
       for (const anchor of ['src/window.h', 'src/window.cpp']) {
         expect(indexedCallers(anchor, 'resize', repo), anchor).toEqual([['viaObject', false], ['viaPointer', true]]);
       }

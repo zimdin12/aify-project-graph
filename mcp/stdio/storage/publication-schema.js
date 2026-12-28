@@ -222,41 +222,6 @@ export function classifyAttestation({ dbGeneration, manifestGeneration, manifest
   return ATTESTATION.ATTESTED;
 }
 
-/**
- * The FULL publication verdict: which graph, and whether what the manifest copied out of it still
- * matches what the graph committed.
- *
- * ⛔ ONE CLASSIFICATION, NOT TWO CHECKS A CALLER MIGHT FORGET TO COMBINE. classifyAttestation
- * answers "is this the graph the manifest describes". That question passing is exactly what made
- * the count drift invisible: every consumer stopped there. This is what authority consumers call.
- *
- * ⚠ ALL INPUTS MUST COME FROM ONE PINNED SNAPSHOT plus one manifest read taken BEFORE it. Passing
- * a generation from one read and aggregates from another reintroduces the check-then-act window
- * this exists to close.
- *
- * @param {number|null} dbGeneration
- * @param {number|null} manifestGeneration
- * @param {boolean} manifestUsable
- * @param {{unresolved:number,trustUnresolved:number}|null} dbCounts  committed aggregates, or null
- * @param {{unresolved:number|null,trustUnresolved:number|null}} manifestCounts  the copied values
- */
-export function classifyPublication({
-  dbGeneration, manifestGeneration, manifestUsable = true, dbCounts = null, manifestCounts = {},
-} = {}) {
-  const generationState = classifyAttestation({ dbGeneration, manifestGeneration, manifestUsable });
-  if (generationState !== ATTESTATION.ATTESTED) return generationState;
-
-  // The generation agrees. Now the part that agreement does not cover.
-  if (dbCounts === null) return ATTESTATION.AGGREGATES_UNRECORDED;
-
-  const copied = manifestCounts ?? {};
-  const sameUnresolved = copied.unresolved === dbCounts.unresolved;
-  const sameTrust = copied.trustUnresolved === dbCounts.trustUnresolved;
-  if (!sameUnresolved || !sameTrust) return ATTESTATION.AGGREGATE_MISMATCH;
-
-  return ATTESTATION.ATTESTED;
-}
-
 /** Caller is responsible for running this INSIDE the rebuild transaction. */
 export function bumpGraphGeneration(db, { unresolvedCount = null, trustUnresolvedCount = null } = {}) {
   ensurePublicationTables(db);

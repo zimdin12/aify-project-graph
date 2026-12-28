@@ -6,8 +6,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
-import { graphCollectCodeIntel } from '../../../mcp/stdio/query/verbs/collect_code_intel.js';
-import { graphIndex } from '../../../mcp/stdio/query/verbs/index.js';
+import { collect as collectAndImport } from '../../helpers/collect.js';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
 
 let base; let repo;
@@ -21,7 +20,7 @@ const targets = () => {
       WHERE e.provenance = 'LSP_VERIFIED' AND f.label = 'client' ORDER BY 1`).map((row) => row.file);
   } finally { db.close(); }
 };
-const collect = (language, file, operations = ['symbols', 'references']) => graphCollectCodeIntel({ repoRoot: repo, language, scope: 'files', files: [file], operations });
+const collect = (language, file, operations = ['symbols', 'references']) => collectAndImport({ repoRoot: repo, language, files: [file], operations });
 
 beforeEach(() => {
   base = realpathSync.native(mkdtempSync(join(tmpdir(), 'apg-bridge-')));
@@ -57,29 +56,28 @@ it('★★★ a link through a changed file is not confirmed any more, and never
   expect(targets(), 'a forced build says the same').toEqual(['alternative.py']);
 }, 120_000);
 
-it('★★★ graph_index names the language whose links went, and the one that kept its links', async () => {
-  await graphIndex({ repoRoot: repo });
+it('★★★ a refresh names the language whose links went, and the one that kept its links', async () => {
+  await ensureFresh({ repoRoot: repo });
   await collect('python', 'core.py');
   write('data.txt', '1\n'); commit();
   await collect('typescript', 'part.ts');
   expect(targets(), 'precondition: both servers confirmed a call').toEqual(['core.py', 'part.ts']);
 
-  const first = await graphIndex({ repoRoot: repo });
+  const first = await ensureFresh({ repoRoot: repo });
   expect(first.trustSpineDropped).toMatchObject({ languages: ['python'], stillConfirmed: ['typescript'] });
   expect(first.trustSpineDropped.after).toEqual({ typescript: first.trustSpineDropped.before.typescript });
-  expect(first.nextAction).toMatch(/graph_collect_code_intel for python:/u);
   expect(targets()).toEqual(['part.ts']);
 
   write('data.txt', '2\n'); commit();
-  expect((await graphIndex({ repoRoot: repo })).trustSpineDropped).toMatchObject({ languages: ['typescript'], stillConfirmed: [] });
+  expect((await ensureFresh({ repoRoot: repo })).trustSpineDropped).toMatchObject({ languages: ['typescript'], stillConfirmed: [] });
 }, 120_000);
 
 it('★★★ and says nothing of a language that had symbols and no confirmed link', async () => {
-  await graphIndex({ repoRoot: repo });
+  await ensureFresh({ repoRoot: repo });
   await collect('python', 'core.py');
   await collect('typescript', 'part.ts', ['symbols']);
   expect(targets(), 'precondition').toEqual(['core.py']);
 
   write('data.txt', '1\n'); commit();
-  expect((await graphIndex({ repoRoot: repo })).trustSpineDropped).toMatchObject({ languages: ['python'], stillConfirmed: [] });
+  expect((await ensureFresh({ repoRoot: repo })).trustSpineDropped).toMatchObject({ languages: ['python'], stillConfirmed: [] });
 }, 120_000);

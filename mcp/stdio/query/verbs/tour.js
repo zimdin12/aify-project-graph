@@ -1,7 +1,3 @@
-import { join } from 'node:path';
-import { openExistingDb } from '../../storage/db.js';
-import { inspectReadFreshness, prefixReadWarnings } from './read_freshness.js';
-import { loadIntelligenceOverlays } from '../../intelligence/overlays.js';
 import { computeOverview, computeHotspots } from '../../intelligence/analytics.js';
 
 // graph_tour — an ORDERED "explore this codebase in N steps" sequence, beyond
@@ -21,7 +17,7 @@ function regionRank(c) {
 
 export function buildTour(db, { steps = 8, focus = null, architecture = null, json = false } = {}) {
   const total = db.get('SELECT COUNT(*) AS c FROM nodes').c;
-  if (!total) return 'TOUR — the graph is empty. Run graph_index first (no nodes indexed).';
+  if (!total) return 'TOUR — the graph is empty. Run apg index first (no nodes indexed).';
 
   const focusLc = focus ? String(focus).toLowerCase() : null;
 
@@ -97,21 +93,4 @@ export function buildTour(db, { steps = 8, focus = null, architecture = null, js
     lines.push(`   → ${s.verb}`);
   });
   return lines.join('\n');
-}
-
-export async function graphTour({ repoRoot, steps = 8, focus = null }) {
-  const freshness = await inspectReadFreshness({ repoRoot, verbName: 'graph_tour' });
-  if (freshness.blocker) return freshness.blocker;
-  const graphDir = join(repoRoot, '.aify-graph');
-  let architecture = null;
-  try {
-    const intel = loadIntelligenceOverlays({ repoRoot });
-    architecture = intel.architecture || null;
-  } catch { /* overlay optional */ }
-  const db = openExistingDb(join(graphDir, 'graph.sqlite'));
-  try {
-    return prefixReadWarnings(buildTour(db, { steps, focus, architecture }), freshness.warnings);
-  } finally {
-    db.close();
-  }
 }

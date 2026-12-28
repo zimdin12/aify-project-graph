@@ -7,8 +7,6 @@ import {
   codeIntelDiagnostics,
   codeIntelReferences,
   codeIntelDefinitions,
-  codeIntelHover,
-  codeIntelSymbols,
   buildReferencesEvidence,
   buildDefinitionsEvidence,
   splitDefinitionFromReferences
@@ -108,26 +106,6 @@ describe('code_intel_definitions (live)', () => {
   });
 });
 
-describe('code_intel_hover (live)', () => {
-  it('returns hover content + range', async () => {
-    const repo = tmpRepo();
-    const r = await codeIntelHover({ repoRoot: repo, file: 'src/foo.cpp', line: 1, col: 6, waitForReadyMs: 500, spawn: fakeProgressSpawn });
-    expect(r.status).toBe('ok');
-    expect(r.freshness).toBe('fresh');
-    expect(r.hover.content).toMatch(/void foo/);
-  });
-});
-
-// Plan #14 Step A: references/definitions evidence contract.
-// Mirrors agent-code-intel 0.1.21's load-bearing primitive — only
-// evidence.exhaustive===true is a safe signal for absence claims.
-//
-// Integration test (against fake LSP) covers the happy path: response
-// shape, compat array, exhaustive:true when fresh+callsites. The cause
-// enum is unit-tested directly against buildReferencesEvidence /
-// buildDefinitionsEvidence below — the fake LSP returns synthetic
-// results for any position, so it can't simulate empty/cold paths
-// without a more invasive fixture rebuild.
 describe('Plan #14 evidence contract — integration', () => {
   it('references with fresh freshness + callsites → NOT exhaustive (index unattested) + compat array preserved', async () => {
     // ⛔ SUPERSEDED 2026-08-19. the reviewer executed a fixture where BOTH sources were
@@ -443,17 +421,6 @@ describe('Plan #14 Step D — sticky degraded references state', () => {
   });
 });
 
-describe('code_intel_symbols (live)', () => {
-  it('returns document symbol outline', async () => {
-    const repo = tmpRepo();
-    const r = await codeIntelSymbols({ repoRoot: repo, file: 'src/foo.cpp', spawn: fakeSpawn });
-    expect(r.status).toBe('ok');
-    expect(r.symbols.length).toBeGreaterThan(0);
-    expect(r.symbols[0].name).toBe('foo');
-  });
-});
-
-// Audit 2026-06-12 B2 — long-lived sessions must re-sync edited files.
 describe('openIfNeeded — re-sync on disk edit (stale-doc fix)', () => {
   it('sends didChange with a bumped version when the file changed on disk', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apg-b2-'));

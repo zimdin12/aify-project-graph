@@ -1,15 +1,12 @@
-// L5 integration — the C++<->GLSL shader bridge end-to-end: a real graph_index
-// over a tiny repo with GLSL shaders + a C++ loader, then assert ShaderBinding
-// nodes, DECLARES_BINDING + LOADS_SHADER edges land, and graph_shader renders
-// the binding table + loaders.
+// The C++ and GLSL shader bridge end to end: a tiny repo with shaders and a C++ loader is indexed, and the ShaderBinding
+// nodes and the DECLARES_BINDING and LOADS_SHADER links are there.
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { graphIndex } from '../../mcp/stdio/query/verbs/index.js';
-import { graphShader } from '../../mcp/stdio/query/verbs/shader.js';
+import { ensureFresh } from '../../mcp/stdio/freshness/orchestrator.js';
 import { openExistingDb } from '../../mcp/stdio/storage/db.js';
 
 const APPLY_DELTAS = `#version 450
@@ -59,7 +56,7 @@ describe('L5 shader bridge (full ingest pipeline)', () => {
     execFileSync('git', ['add', '.'], { cwd: repo });
     execFileSync('git', ['commit', '-qm', 'init'], { cwd: repo });
 
-    await graphIndex({ repoRoot: repo, force: true });
+    await ensureFresh({ repoRoot: repo, force: true });
     db = openExistingDb(join(repo, '.aify-graph', 'graph.sqlite'));
   });
 
@@ -97,38 +94,5 @@ describe('L5 shader bridge (full ingest pipeline)', () => {
     const link = rows.find((r) => r.shader.endsWith('cas.comp.glsl'));
     expect(link).toBeDefined();
     expect(link.cpp).toBe('engine/rendering/CASPipeline.cpp');
-  });
-
-  it('graph_shader renders the binding table + loaders for cas.comp.glsl', async () => {
-    const out = await graphShader({ repoRoot: repo, shader: 'cas.comp.glsl' });
-    expect(out).toContain('SHADER engine/voxel/shaders/cas.comp.glsl');
-    expect(out).toContain('BINDING TABLE');
-    expect(out).toMatch(/0\.0\s+readonly/);
-    expect(out).toMatch(/0\.1\s+writeonly/);
-    expect(out).toContain('InImg');
-    expect(out).toContain('OutImg');
-    expect(out).toContain('LOADED BY');
-    expect(out).toContain('CASPipeline.cpp');
-    // Heuristic contract: dstBinding=0/1 writes detected for both bindings.
-    expect(out).toContain('BINDING CONTRACT');
-    expect(out).toMatch(/binding 0 .*C\+\+ descriptor-write/);
-  });
-
-  it('graph_shader flags a declared binding with no writer (apply_deltas, no descriptor writes)', async () => {
-    const out = await graphShader({ repoRoot: repo, shader: 'apply_deltas.comp.glsl' });
-    expect(out).toContain('VoxelBuffer');
-    expect(out).toContain('declared, no C++ writer found — verify');
-  });
-
-  it('graph_shader lists shaders with bindings when called with no shader arg', async () => {
-    const out = await graphShader({ repoRoot: repo });
-    expect(out).toContain('SHADERS WITH BINDINGS');
-    expect(out).toContain('cas.comp.glsl');
-  });
-
-  it('graph_shader focuses a single binding when given set.binding', async () => {
-    const out = await graphShader({ repoRoot: repo, shader: 'cas.comp.glsl', binding: '0.1' });
-    expect(out).toContain('OutImg');
-    expect(out).not.toContain('InImg');
   });
 });

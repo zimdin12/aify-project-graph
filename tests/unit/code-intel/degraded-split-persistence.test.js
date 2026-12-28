@@ -19,14 +19,13 @@
 // health.js. Between them they could confirm that a migration statement is WRITTEN — never
 // that it ran, that the column it adds is populated, or that a value survives the trip.
 // A migration guarded by a version check that never fires satisfies every one of them.
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { importV02Collection } from '../../../mcp/stdio/ingest/code-intel/importer.js';
 import { getLatestCollection } from '../../../mcp/stdio/code-intel/query.js';
-import { graphHealth } from '../../../mcp/stdio/query/verbs/health.js';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
 
 const DEGRADED = 5;
@@ -91,11 +90,6 @@ const importInto = (session) => {
   }
 };
 
-const healthOf = async () => {
-  const raw = await graphHealth({ repoRoot });
-  return typeof raw === 'string' ? JSON.parse(raw) : raw;
-};
-
 afterEach(async () => {
   if (repoRoot) { try { await rm(repoRoot, { recursive: true, force: true }); } catch { /* windows lock */ } }
   repoRoot = undefined;
@@ -133,42 +127,5 @@ describe('the cause reaches real columns, not just the raw blob', () => {
     const { latest } = importInto({ refsDegradedSymbols: 7, refsCleanNotFoundSymbols: 0 });
 
     expect(latest.refsCleanNotFound).toBe(0);
-  }, 30_000);
-});
-
-describe('graph_health states the honest headline', () => {
-  it('★★ warns that degraded results are NOT evidence of no callers', async () => {
-    repoRoot = await makeRepo();
-    importInto({ refsDegradedSymbols: DEGRADED, refsCleanNotFoundSymbols: CLEAN });
-    const h = await healthOf();
-    const text = JSON.stringify(h);
-
-    expect(h.codeIntel?.refsDegraded, 'the counters must reach the health projection').toBe(DEGRADED);
-    expect(h.codeIntel?.refsCleanNotFound).toBe(CLEAN);
-    expect(h.codeIntel?.refsNotFound, 'the ccfe69c contradiction check reads these two')
-      .toBe(DEGRADED + CLEAN);
-    expect(text, 'the reader must be told what a degraded result is not')
-      .toMatch(/are NOT evidence of no callers/);
-    expect(text).toMatch(/are DEGRADED/);
-  }, 30_000);
-
-  it('★★ says ZERO are clean absences when none of them are', async () => {
-    // The sharpest case, and the one a source-grep for the phrase could never place: the
-    // wording changes with the DATA, so the phrase being in health.js proves nothing about
-    // when it is used.
-    repoRoot = await makeRepo();
-    importInto({ refsDegradedSymbols: 7, refsCleanNotFoundSymbols: 0 });
-
-    expect(JSON.stringify(await healthOf())).toMatch(/ZERO are clean absences/);
-  }, 30_000);
-
-  it('★★ and does NOT say that when some absences are clean', async () => {
-    // Without this the case above is satisfied by a health verb that always says ZERO.
-    repoRoot = await makeRepo();
-    importInto({ refsDegradedSymbols: DEGRADED, refsCleanNotFoundSymbols: CLEAN });
-    const text = JSON.stringify(await healthOf());
-
-    expect(text).not.toMatch(/ZERO are clean absences/);
-    expect(text, 'it reports the real number instead').toMatch(new RegExp(`only ${CLEAN} are clean absences`));
   }, 30_000);
 });

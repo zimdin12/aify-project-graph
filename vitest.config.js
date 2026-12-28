@@ -11,10 +11,9 @@ const LSP_TIER = [
   'tests/integration/code-intel/**/*.test.js',
   'tests/integration/m1-cpp-caller-sets.test.js',
   'tests/integration/m1-caller-sets-do-not-merge.test.js',
-  // These three start only a fake server or a `--version` probe, which the guard cannot tell from a real server.
+  // These two start only a fake server or a `--version` probe, which the guard cannot tell from a real server.
   // Serial costs them seconds; the alternative is a guard that guesses.
   'tests/unit/code-intel/incoherent-location-refused.test.js',
-  'tests/unit/code-intel/cli/serve-lsp.test.js',
   'tests/unit/code-intel/cli/doctor.test.js',
 ];
 const UNIT_TIER_SETUP = './tests/helpers/unit-tier.setup.js';

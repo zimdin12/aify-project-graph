@@ -50,43 +50,6 @@ export const CLAIM = Object.freeze({
   COMMIT_NOT_RESTART_IDENTITY: 'commit_not_restart_identity',
 });
 
-// ⛔ CLAIM CLASSES THIS WARNING MAY NEVER MAKE, named so the prohibition is a property of
-// the schema rather than of a regex someone has to keep widening.
-//
-// Both are assertions about the READER'S environment, which this server cannot observe.
-// Every one of the four review failures above was an instance of one of them.
-export const FORBIDDEN_CLAIM_CLASSES = Object.freeze([
-  'host_actor_capability',   // "an agent cannot restart this" — what the reader is able to do
-  'host_actor_permission',   // "only a human operator may restart this" — who is allowed to
-]);
-
-// The claim sequence per route. Order is part of the contract: the verification step must
-// follow the instruction it verifies, or a reader acts before being told how to check.
-export const ROUTE_CLAIMS = Object.freeze({
-  docs_only: Object.freeze([
-    CLAIM.PROCESS_IS_STALE, CLAIM.DELTA_NON_EXECUTABLE, CLAIM.PROCESS_RESTART_REQUIRED,
-    CLAIM.HOST_METHOD_UNKNOWN, CLAIM.SESSION_RESTART_MAY_NOT_RESPAWN,
-    CLAIM.VERIFY_BY_STARTED_AT, CLAIM.COMMIT_NOT_RESTART_IDENTITY,
-  ]),
-  executable_delta: Object.freeze([
-    CLAIM.PROCESS_IS_STALE, CLAIM.DELTA_EXECUTABLE, CLAIM.PROCESS_RESTART_REQUIRED,
-    CLAIM.HOST_METHOD_UNKNOWN, CLAIM.SESSION_RESTART_MAY_NOT_RESPAWN,
-    CLAIM.VERIFY_BY_STARTED_AT, CLAIM.COMMIT_NOT_RESTART_IDENTITY,
-  ]),
-  delta_unknown: Object.freeze([
-    CLAIM.PROCESS_IS_STALE, CLAIM.DELTA_UNKNOWN, CLAIM.PROCESS_RESTART_REQUIRED,
-    CLAIM.HOST_METHOD_UNKNOWN, CLAIM.SESSION_RESTART_MAY_NOT_RESPAWN,
-    CLAIM.VERIFY_BY_STARTED_AT, CLAIM.COMMIT_NOT_RESTART_IDENTITY,
-  ]),
-});
-
-// Which route a delta produces. Extracted so a test can assert the classification
-// separately from the rendering — they are different claims and were previously fused.
-export function routeForDelta(staleDelta) {
-  if (!staleDelta) return 'delta_unknown';
-  return staleDelta.behaviourally_current ? 'docs_only' : 'executable_delta';
-}
-
 // The rendered fragment for each claim. Dynamic authorities arrive as BOUND parameters
 // rather than being interpolated at the call site, so a test can check the binding
 // (`startedAt` is the real process identity) separately from the sentence.

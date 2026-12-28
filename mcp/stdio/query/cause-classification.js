@@ -76,15 +76,3 @@ export function classifyCause(cause) {
 export function pinsStickyDegraded(cause) {
   return classifyCause(cause) === 'transient';
 }
-
-/**
- * ⚠ DEFAULTS TO `transient`, WHICH IS THE CAUTIOUS DIRECTION AND THE DELIBERATE ONE.
- *
- * An unrecognised cause is treated as a real incident, so a NEW cause added without touching this
- * file pins the session and surfaces, rather than being silently classified as harmless. The
- * opposite default would make every future cause invisible to the tracker — the fail-open shape
- * this codebase keeps removing.
- *
- * Exported so a test can assert the default rather than infer it.
- */
-export const UNRECOGNISED_CAUSE_CLASS = 'transient';

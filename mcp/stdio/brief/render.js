@@ -647,7 +647,6 @@ export function renderPlanAgentMarkdown(data) {
       const names = hiddenFeatures.map((h) => h.feature.id);
       const head = names.slice(0, 8).join(', ');
       lines.push(`  not shown (${hiddenFeatures.length}): ${head}${names.length > 8 ? `, +${names.length - 8} more` : ''}`);
-      lines.push('    → graph_pull(node="feature:<id>") or graph_packet for any of these');
     }
   }
   if (overlayQuality?.featureCount) {

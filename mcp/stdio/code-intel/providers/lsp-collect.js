@@ -541,11 +541,11 @@ export async function collectViaLsp({ req, language, providerName, providerVersi
   }
   const status = incomplete ? 'partial' : 'ok';
   const notes = [];
-  if (budgetExhausted) notes.push({ code: 'budget_exhausted', message: `partial: ${filesProcessed}/${files.length} files within ${budgetMs}ms — run graph_collect_code_intel again to continue.` });
-  if (batchIncomplete) notes.push({ code: 'batch_capped', message: `partial: this batch took ${files.length} of ${files.length + batchRemainder} pending files (maxFiles=${maxFiles}) — run graph_collect_code_intel again to continue. Coverage so far is a FLOOR.` });
+  if (budgetExhausted) notes.push({ code: 'budget_exhausted', message: `partial: ${filesProcessed}/${files.length} files within ${budgetMs}ms — run apg code-intel collect again to continue.` });
+  if (batchIncomplete) notes.push({ code: 'batch_capped', message: `partial: this batch took ${files.length} of ${files.length + batchRemainder} pending files (maxFiles=${maxFiles}) — run apg code-intel collect again to continue. Coverage so far is a FLOOR.` });
   if (requestsFailed) {
     const counted = Object.entries(failedRequests).filter(([, n]) => n > 0).map(([op, n]) => `${n} ${op} request(s)`).join(', ');
-    notes.push({ code: 'requests_failed', message: `partial: ${counted} failed (first: ${firstFailure}) — what they would have returned is UNKNOWN, not absent. Caller sets are a FLOOR; run graph_collect_code_intel again.` });
+    notes.push({ code: 'requests_failed', message: `partial: ${counted} failed (first: ${firstFailure}) — what they would have returned is UNKNOWN, not absent. Caller sets are a FLOOR; run apg code-intel collect again.` });
   }
   if (enumTruncated) notes.push({ code: 'enumeration_truncated', message: `partial: enumeration capped at ${enumStats.after_filter}/${enumStats.total} files (max_files=${enumStats.max_files}) — raise maxFiles or pass an explicit files[] for full coverage. Caller sets are a FLOOR.` });
 

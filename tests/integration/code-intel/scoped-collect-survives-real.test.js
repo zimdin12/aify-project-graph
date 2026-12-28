@@ -21,7 +21,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { graphCollectCodeIntel } from '../../../mcp/stdio/query/verbs/collect_code_intel.js';
+import { collect } from '../../helpers/collect.js';
 import { runCollection } from '../../../mcp/stdio/code-intel/runner.js';
 import { importV02Collection } from '../../../mcp/stdio/ingest/code-intel/importer.js';
 import { openExistingDb, openDb } from '../../../mcp/stdio/storage/db.js';
@@ -106,14 +106,11 @@ describe.skipIf(!clangdAvailable)('scoped collect survives (real clangd, a/b/c p
     const repo = cppRepo();
 
     // (a) FULL COLLECT.
-    const full = await graphCollectCodeIntel({
+    const full = await collect({
       repoRoot: repo, language: 'cpp', scope: 'all',
       operations: ['definitions', 'references', 'diagnostics'],
     });
     expect(['ok', 'partial']).toContain(full.status);
-    expect(full.importFailed).toBe(false);
-    // The provider must declare repo-wide authority for a non-scoped run.
-    expect(full.timings).toBeTruthy();
 
     const afterFull = verifiedEdgeCount(repo);
     // If this is 0 the test proves nothing about invalidation — fail loudly rather
@@ -122,12 +119,11 @@ describe.skipIf(!clangdAvailable)('scoped collect survives (real clangd, a/b/c p
 
     // (b) SCOPED COLLECT on ONE file, references included. This is the exact call
     // shape from the documented inner loop that destroyed 5961 edges in the field.
-    const scoped = await graphCollectCodeIntel({
+    const scoped = await collect({
       repoRoot: repo, language: 'cpp', files: ['src/helper.cpp'],
       operations: ['definitions', 'references', 'diagnostics'],
     });
     expect(['ok', 'partial']).toContain(scoped.status);
-    expect(scoped.importFailed).toBe(false);
 
     // (c) RECORD AGAIN. The spine must still be there.
     const afterScoped = verifiedEdgeCount(repo);
@@ -149,7 +145,7 @@ describe.skipIf(!clangdAvailable)('scoped collect survives (real clangd, a/b/c p
     // repo-wide must demonstrably destroy edges — which is exactly the field
     // data-loss shape (5961 verified edges → 0 from a one-file collect).
     const repo = cppRepo();
-    await graphCollectCodeIntel({
+    await collect({
       repoRoot: repo, language: 'cpp', scope: 'all',
       operations: ['definitions', 'references', 'diagnostics'],
     });
@@ -178,11 +174,10 @@ describe.skipIf(!clangdAvailable)('scoped collect survives (real clangd, a/b/c p
     // The Windows normalization defect: clangd canonicalizes differently from
     // whatever form repoRoot arrives in, and a bare catch shipped the URI through.
     const repo = cppRepo();
-    const full = await graphCollectCodeIntel({
+    const full = await collect({
       repoRoot: repo, language: 'cpp', scope: 'all',
       operations: ['definitions', 'references', 'diagnostics'],
     });
-    expect(full.importFailed).toBe(false);
 
     const db = openExistingDb(path.join(repo, '.aify-graph', 'graph.sqlite'));
     try {
@@ -220,7 +215,7 @@ describe.skipIf(!clangdAvailable)('collect resume actually resumes (real clangd)
     // 'ok' or 'partial', and every later assertion (resumedFrom, convergence, the empty third run)
     // holds whether the first call collected one file or all three. What it needs is SOME progress,
     // which is what the old value could not guarantee. 30000ms tolerates an index wait up to ~16.5s.
-    const first = await graphCollectCodeIntel({
+    const first = await collect({
       repoRoot: repo, language: 'cpp', scope: 'all', budgetMs: 30000,
       operations: ['definitions', 'references', 'diagnostics'],
     });
@@ -238,36 +233,34 @@ describe.skipIf(!clangdAvailable)('collect resume actually resumes (real clangd)
     // The envelope already knows: filesProcessed, and a zeroFilesProcessed reason naming the case.
     expect(firstBatch.length,
       'the first call recorded NOTHING, so there is no resume point to test. '
-      + `envelope: filesProcessed=${first.index?.filesProcessed} of ${first.index?.filesTotal}, `
-      + `zeroFilesProcessed=${first.index?.zeroFilesProcessed?.reason ?? 'n/a'}, `
-      + `collectMs=${first.timings?.collectMs} of collectBudgetMs=${first.timings?.collectBudgetMs}. `
-      + 'BUDGET_EXHAUSTED_BEFORE_FIRST_FILE means the budget, not the resume logic — raise budgetMs')
+      + `envelope: filesProcessed=${first.session?.filesProcessed} of ${first.session?.filesTotal}, `
+      + 'When that is 0, the budget was spent before the first file: raise budgetMs')
       .toBeGreaterThan(0);
 
     // Re-run. It must skip what was done, not redo it.
-    const second = await graphCollectCodeIntel({
+    const second = await collect({
       repoRoot: repo, language: 'cpp', scope: 'all', budgetMs: 30000,
       operations: ['definitions', 'references', 'diagnostics'],
     });
     expect(['ok', 'partial']).toContain(second.status);
-    expect(second.index.resumedFrom).toBe(firstBatch.length);
-    expect(second.index.resumeLedger).toBe('active');
+    expect(second.session.resumedFrom).toBe(firstBatch.length);
+    expect(second.session.resumeLedger).toBe('active');
 
     // Converged: every enumerated first-party file is now recorded exactly once.
     const finalLedger = JSON.parse(
       fs.readFileSync(path.join(repo, '.aify-graph', 'code-intel', 'collect-progress.json'), 'utf8'),
     );
     expect(new Set(finalLedger.collected).size).toBe(finalLedger.collected.length);
-    expect(finalLedger.collected.length).toBe(second.index.enumeratedTotal);
+    expect(finalLedger.collected.length).toBe(second.session.enumeratedTotal);
 
     // A THIRD run has nothing left to do — the convergence proof. Under the old
     // behaviour this would have re-collected everything a third time.
-    const third = await graphCollectCodeIntel({
+    const third = await collect({
       repoRoot: repo, language: 'cpp', scope: 'all', budgetMs: 30000,
       operations: ['definitions', 'references', 'diagnostics'],
     });
-    expect(third.index.filesTotal).toBe(0);
-    expect(third.index.resumedFrom).toBe(finalLedger.collected.length);
+    expect(third.session.filesTotal).toBe(0);
+    expect(third.session.resumedFrom).toBe(finalLedger.collected.length);
   }, 240000);
 });
 
@@ -297,22 +290,21 @@ describe.skipIf(!clangdAvailable)('resumed slices do not claim repo-wide authori
     // ⚠ What this test is about is the AUTHORITY of a resumed call, not the size of the first
     // slice. Call 2 below still resumes and still must scope its authority to what it walked; the
     // only thing that changed is that call 1 now reliably walks something to resume from.
-    const firstCall = await graphCollectCodeIntel({
+    const firstCall = await collect({
       repoRoot: repo, language: 'cpp', scope: 'all', budgetMs: 30000,
       operations: ['definitions', 'references', 'diagnostics'],
     });
     const afterFirst = verifiedEdgeCount(repo);
     expect(afterFirst,
       'the first call produced no verified edges, so there is no authority question to test. '
-      + `envelope: filesProcessed=${firstCall.index?.filesProcessed} of ${firstCall.index?.filesTotal}, `
-      + `zeroFilesProcessed=${firstCall.index?.zeroFilesProcessed?.reason ?? 'n/a'}`)
+      + `envelope: filesProcessed=${firstCall.session?.filesProcessed} of ${firstCall.session?.filesTotal}`)
       .toBeGreaterThan(0);
 
-    const second = await graphCollectCodeIntel({
+    const second = await collect({
       repoRoot: repo, language: 'cpp', scope: 'all', budgetMs: 30000,
       operations: ['definitions', 'references', 'diagnostics'],
     });
-    expect(second.index.resumedFrom).toBeGreaterThan(0);
+    expect(second.session.resumedFrom).toBeGreaterThan(0);
 
     // The resumed call must NOT have wiped the first batch's edges.
     expect(verifiedEdgeCount(repo)).toBeGreaterThanOrEqual(afterFirst);

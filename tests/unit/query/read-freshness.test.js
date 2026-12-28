@@ -5,9 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
-import { graphReport } from '../../../mcp/stdio/query/verbs/report.js';
-import { graphChangePlan } from '../../../mcp/stdio/query/verbs/change_plan.js';
-import { graphWhereis } from '../../../mcp/stdio/query/verbs/whereis.js';
+import { inspectReadFreshness } from '../../../mcp/stdio/query/verbs/read_freshness.js';
 
 function initGitRepo(repoRoot) {
   const runGit = (...args) => execFileSync('git', ['-C', repoRoot, ...args], { stdio: 'ignore' });
@@ -22,7 +20,7 @@ function gitCommit(repoRoot, message) {
   return execFileSync('git', ['-C', repoRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 }
 
-describe('read verbs use existing snapshots only', () => {
+describe('what a reader is told about the graph it reads', () => {
   let repoRoot;
 
   beforeEach(async () => {
@@ -42,14 +40,11 @@ describe('read verbs use existing snapshots only', () => {
     const dbPath = join(repoRoot, '.aify-graph', 'graph.sqlite');
     expect(existsSync(dbPath)).toBe(false);
 
-    const result = await graphReport({ repoRoot });
-
-    expect(result).toMatch(/REPO /);
-    expect(result).toContain('README.md');
+    expect((await inspectReadFreshness({ repoRoot })).blocker).toBeFalsy();
     expect(existsSync(dbPath)).toBe(true);
   });
 
-  it('blocks read verbs on incomplete rebuild snapshots without mutating manifest state', async () => {
+  it('blocks readers on incomplete rebuild snapshots without mutating manifest state', async () => {
     await mkdir(join(repoRoot, '.aify-graph'), { recursive: true });
     const db = openDb(join(repoRoot, '.aify-graph', 'graph.sqlite'));
     db.close();
@@ -67,10 +62,10 @@ describe('read verbs use existing snapshots only', () => {
       dirtyEdgeCount: 0,
     }));
 
-    const result = await graphChangePlan({ repoRoot, symbol: 'foo' });
+    const { blocker } = await inspectReadFreshness({ repoRoot });
     const manifestAfter = JSON.parse(await readFile(join(repoRoot, '.aify-graph', 'manifest.json'), 'utf8'));
 
-    expect(result).toMatch(/GRAPH REBUILD INCOMPLETE/);
+    expect(blocker).toMatch(/GRAPH REBUILD INCOMPLETE/);
     expect(manifestAfter.status).toBe('indexing');
   });
 
@@ -103,14 +98,12 @@ describe('read verbs use existing snapshots only', () => {
 
     await writeFile(join(repoRoot, 'src', 'app.js'), 'export function foo() { return 2; }\n');
 
-    const result = await graphWhereis({ repoRoot, symbol: 'foo' });
+    const result = (await inspectReadFreshness({ repoRoot })).warnings.join('\n');
 
-    expect(result).toMatch(/SNAPSHOT WARNINGS/);
     expect(result).toMatch(/working tree has 1 modified tracked file/);
-    expect(result).toMatch(/src\/app\.js:1/);
   });
 
-  it('stale snapshot warning carries the commits-behind count AND a refresh call-to-action (field report #1a)', async () => {
+  it('stale snapshot warning carries the commits-behind count and how to refresh', async () => {
     initGitRepo(repoRoot);
     await mkdir(join(repoRoot, '.aify-graph'), { recursive: true });
     await mkdir(join(repoRoot, 'src'), { recursive: true });
@@ -141,11 +134,10 @@ describe('read verbs use existing snapshots only', () => {
     await writeFile(join(repoRoot, 'src', 'other.js'), 'export const x = 1;\n');
     gitCommit(repoRoot, 'second');
 
-    const result = await graphWhereis({ repoRoot, symbol: 'foo' });
+    const result = (await inspectReadFreshness({ repoRoot })).warnings.join('\n');
 
-    expect(result).toMatch(/SNAPSHOT WARNINGS/);
     expect(result).toMatch(/graph snapshot is stale/);
     expect(result).toMatch(/1 commit behind HEAD/);
-    expect(result).toMatch(/graph_index\(\)/);
+    expect(result).toMatch(/apg index/);
   });
 });
