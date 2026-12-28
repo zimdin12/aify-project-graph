@@ -1,8 +1,6 @@
 // Structured exact-name definitions, and what the index holds about one function's callers, from the attested index.
-import { extname } from 'node:path';
 import { unreadFilesNote } from '../../mcp/stdio/query/unread-files.js';
 import { identityNodeIds } from '../../mcp/stdio/query/verbs/symbol_lookup.js';
-import { cppExtensions } from '../../mcp/stdio/language-registry.js';
 import { EXECUTION_FAMILY, CALL_FAMILY, IMPORT_FAMILY, SEARCH_TYPES } from '../../mcp/stdio/storage/taxonomy.js';
 import { GraphView, nodeEntry, resolutionOf, SUBGRAPH_HOW } from './provider-subgraph.mjs';
 import { readAttestedSnapshot } from './provider-snapshot.mjs';
@@ -88,14 +86,16 @@ function firstPerCaller(edges) {
 export const askable = (anchor) => (parseLookupArgs('callers', { anchor }).ok ? anchor : null);
 
 /**
- * The definition, when two declarations are one C++ method: its line in a header and its body in a source file, of the same
- * class with the same parameters. A free function is not taken for one: a source file can have one of its own under the same name.
+ * The definition, when two places are one C++ method: declared in its class and defined outside it (`void Motor::start() {}`),
+ * with the same class and parameters. Two bodies are two methods, whatever their files are: a function or an unnamed namespace
+ * can have a class of the same name for itself.
  */
 function definitionOfOne(db, rows) {
-  const inFiles = (role) => rows.filter(({ type, file_path: path }) => type === 'Method' && cppExtensions(role).includes(extname(path).toLowerCase()));
-  const [declared, defined] = [inFiles('header'), inFiles('source')];
+  const read = rows.map((row) => ({ row, extra: JSON.parse(row.extra || '{}') }));
+  const declared = read.filter(({ extra }) => extra.site_kind === 'declaration');
+  const defined = read.filter(({ extra }) => extra.site_kind === 'definition' && extra.written_qualifier?.length > 0);
   if (declared.length !== 1 || defined.length !== 1) return null;
-  return identityNodeIds(db, defined[0]).includes(declared[0].id) ? defined[0] : null;
+  return identityNodeIds(db, defined[0].row).includes(declared[0].row.id) ? defined[0].row : null;
 }
 
 function findIndexedCallers(db, request) {

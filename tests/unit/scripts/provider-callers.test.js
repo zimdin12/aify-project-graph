@@ -38,7 +38,15 @@ const FILES = {
   'src/motor.h': 'class Motor {\npublic:\n  void ignite(int a);\n  void halt();\n  void halt(int a);\n  void tune();\n  void coast();\n};\nnamespace drive { inline int gauge(int a) { return a; } }\n',
   'src/motor.cpp': '#include "motor.h"\nvoid Motor::ignite(int a) {}\nvoid Motor::halt() {}\nvoid Motor::coast() {}\n',
   'src/sled.js': 'export function coast() {}\n',
-  'src/wheel.cpp': 'Wheel::Wheel(int spokes) {}\n',
+  // The class of the header, and one that a function has for itself: two methods, each with its body.
+  'src/pulse.h': 'struct Engine { int pulse() { return 1; } };\n',
+  'src/pulse.cpp': '#include "pulse.h"\nint useLocal() { struct Engine { int pulse() { return 2; } }; return Engine{}.pulse(); }\n',
+  // A declaration beside a body in another class of that name, a body beside a definition, and two classes.
+  'src/arm.h': 'struct Arm { int bend(); };\nstruct Cam { int lift() { return 1; } };\nstruct Belt { void slip(); };\n',
+  'src/arm.cpp': 'int useArm() { struct Arm { int bend() { return 2; } }; return Arm{}.bend(); }\nint Cam::lift() { return 2; }\nvoid Strap::slip() {}\n',
+  'src/beat.h': 'namespace { struct Beat { void tick() {} }; }\n',
+  'src/beat.cpp': 'namespace { struct Beat { void tick() {} }; }\n',
+  'src/wheel.cpp': 'Wheel::Wheel(int spokes) {}\nPin\n::Pin() {}\ntemplate<typename T> Gear<T>::Gear() {}\nWheel::~Wheel() {}\n',
   'src/dial.cpp': 'struct Dial { void tune() {} };\nnamespace drive { static int gauge(int a) { return a + 1; } }\n',
   // Two of one name, so the index ties a call on an object to neither.
   'src/pace.js': 'export function pace() {}\n',
@@ -344,10 +352,11 @@ describe('callers holds what a language server confirmed, and nothing else', () 
     expect(value.target).toMatchObject({ path: 'src/motor.cpp', lineRange: [2, 2] });
   });
 
-  it('★★★ a constructor is asked about at its own name, not at the class name before it', async () => {
-    const { asked } = await ask({ anchor: { kind: 'symbol', path: 'src/wheel.cpp', name: 'Wheel' } }, serverSays([]));
-    expect(asked[0]).toMatchObject({ file: 'src/wheel.cpp', line: 1, col: 8 });
-  });
+  it.each([['Wheel', 1, 8], ['Pin', 3, 3], ['Gear', 4, 31], ['~Wheel', 5, 8]])(
+    '★★★ the constructor or destructor %s is asked about at its own name, not at the class name before it', async (name, line, col) => {
+      const { asked } = await ask({ anchor: { kind: 'symbol', path: 'src/wheel.cpp', name } }, serverSays([]));
+      expect(asked[0]).toMatchObject({ file: 'src/wheel.cpp', line, col });
+    });
 
   it('where nothing else has the name, the note says that and not what the lines are worth', async () => {
     const { value } = await ask({ symbol: 'ignite' }, serverSays([]));
@@ -355,9 +364,12 @@ describe('callers holds what a language server confirmed, and nothing else', () 
   });
 
   it.each([['halt', 'overloads', 3], ['tune', 'methods of two classes', 2], ['gauge', 'a free function and one of the source file itself', 2],
-    ['coast', 'a method and a function in another language', 3]])(
+    ['coast', 'a method and a function in another language', 3], ['pulse', 'a method and one of a class inside a function', 2],
+    ['tick', 'methods of two unnamed namespaces', 2], ['bend', 'a declared method and one of a class inside a function', 2],
+    ['lift', 'a method with a body in its class and another body', 2], ['slip', 'methods of two classes, one declared and one defined', 2]])(
     '★★★ %s: %s are still refused with every candidate', async (symbol, _, matched) => {
-      const { value } = await ask({ symbol });
+      const { value, asked } = await ask({ symbol });
+      expect(asked, 'no server is asked').toEqual([]);
       expect(value).toMatchObject({ reasonCode: 'ambiguous_anchor', matched });
       expect(value.candidates).toHaveLength(matched);
       expect((await ask({ symbol, limit: 2 })).value, 'also when only two are shown').toMatchObject({ reasonCode: 'ambiguous_anchor', matched });

@@ -20,7 +20,7 @@ Dates are ISO 8601 (YYYY-MM-DD).
 ### Changed
 
 - **A callers question for a C++ method by its name alone is answered.** The line in the header and the body in the source file
-  are one method, but the question was refused as naming two declarations. On two C++ projects that was 1,017 of 2,227
+  are one method, but the question was refused as naming two declarations. On two C++ projects that was 1,133 of 2,227
   refused names. Overloads, methods of two classes and free functions of one name are still refused, with the candidates.
 - **A callers question for a C++ constructor or destructor names its calls.** The language server was asked at the class name
   that stands before it, and the declarations of the class were listed as calls.

@@ -107,17 +107,18 @@ function filesWorthOpening({ target, links, references, repoRoot }) {
 
 /**
  * Where the target's name is written, 1-based, searched from its indexed line because decorators can come first. In
- * `Gear::Gear(int teeth)` the first one names the class, and a server asked there answers for the class.
+ * `Gear<T>::Gear(int teeth)`, which can stand on two lines, the first one names the class, and a server asked there answers for
+ * the class.
  */
 function positionOf({ name, path, lineRange }, linesOf) {
   const lines = linesOf(path);
   if (!lines || !lineRange) return null;
-  const written = new RegExp(`(?<![\\w$])${name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(?![\\w$]|\\s*::)`, 'u');
-  for (let line = lineRange[0]; line <= lineRange[1]; line += 1) {
-    const found = written.exec(lines[line - 1] ?? '');
-    if (found) return { line, col: found.index + 1 };
-  }
-  return null;
+  const text = lines.slice(lineRange[0] - 1, lineRange[1]).join('\n');
+  const written = new RegExp(`(?<![\\w$])${name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(?![\\w$]|\\s*(?:<[^()]*>\\s*)?::)`, 'u');
+  const found = written.exec(text);
+  if (!found) return null;
+  const before = text.slice(0, found.index).split('\n');
+  return { line: lineRange[0] + before.length - 1, col: before.at(-1).length + 1 };
 }
 
 const isCall = ({ path, range }, linesOf) => range !== null
