@@ -55,7 +55,7 @@ const countEach = (paths) => [...new Set(paths)].map((path) => ({ path, document
 
 /** `(path, text)` to the document's entry, or null where a word is missing. */
 function searchFor(words) {
-  const literals = words.map((word) => (/^\d+$/u.test(word) ? `(?<!\\d)${word}(?!\\d)` : word.replace(/[\\^$.*+?()[\]{}|]/gu, '\\$&')));
+  const literals = words.map((word) => (/^\p{Nd}+$/u.test(word) ? `(?<!\\p{Nd})${word}(?!\\p{Nd})` : word.replace(/[\\^$.*+?()[\]{}|]/gu, '\\$&')));
   const each = literals.map((literal) => new RegExp(literal, 'giu'));
   // At least one character that is no letter or digit, and at most one line break.
   const gap = '(?=[^\\p{L}\\p{N}])[^\\p{L}\\p{N}\\n]*(?:\\n[^\\p{L}\\p{N}\\n]*)?';
@@ -81,6 +81,7 @@ function searchFor(words) {
 /** The first and shortest stretch, of those one excerpt can show, that holds the most different words. */
 function closest(each, text) {
   // Each word's next match, null after its last. A stretch starts at the first of them, and holds those that end soon enough.
+  // The word it starts with is always in it, also one that is longer than an excerpt.
   const next = each.map((word) => { word.lastIndex = 0; return word.exec(text); });
   let best = { words: 0 };
   for (;;) {
@@ -91,7 +92,7 @@ function closest(each, text) {
     for (let i = 0; i < next.length; i += 1) {
       if (next[i] === null) continue;
       const upTo = next[i].index + next[i][0].length - at;
-      if (upTo <= SHOWN) [words, size] = [words + 1, Math.max(size, upTo)];
+      if (upTo <= SHOWN || next[i].index === at) [words, size] = [words + 1, Math.max(size, upTo)];
       if (next[i].index === at) next[i] = each[i].exec(text);
     }
     if (words > best.words || (words === best.words && size < best.size)) best = { words, at, size };
