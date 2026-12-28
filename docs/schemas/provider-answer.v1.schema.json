@@ -92,7 +92,7 @@
       }
     },
     "documents": {
-      "description": "Which documents of one commit hold every word asked for, without a rank. Searched are every .md at the top level and every .md and .tsv under docs/, but for those that leftOut names. Markdown in other folders is not searched. Folders of dependencies and build output, hidden files and folders, links and submodules hold none. Uncommitted text is not seen.",
+      "description": "Which documents of one commit hold every word asked for, each word in the text or in the path, without a rank. Searched are every .md at the top level and every .md and .tsv under docs/, but for those that leftOut names. Markdown in other folders is not searched. Folders of dependencies and build output, hidden files and folders, links and submodules hold none. Uncommitted text is not seen.",
       "type": "object",
       "required": ["formatVersion", "commit", "branch", "searched", "leftOut", "matched", "truncated", "files"],
       "additionalProperties": false,
@@ -115,14 +115,15 @@
           "description": "In order of path.",
           "type": "array",
           "items": {
-            "type": "object", "required": ["path", "heading", "counts", "together", "line", "text"], "additionalProperties": false,
+            "type": "object", "required": ["path", "heading", "counts", "inPath", "together", "line", "text"], "additionalProperties": false,
             "properties": {
               "path": { "type": "string", "minLength": 1 },
               "heading": { "description": "The first Markdown heading, null without one.", "type": ["string", "null"], "minLength": 1, "maxLength": 200 },
-              "counts": { "description": "How often each word occurs, in the order asked, without regard to case and also inside longer words. A word of digits only counts where no other digit touches it: 30 is not in 300.", "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "integer", "minimum": 1 } },
-              "together": { "description": "Whether the words stand somewhere in the order asked with only white space and punctuation between them, over at most one line break. Always true for one word. Words without a letter or digit are not judged here, only counted.", "type": "boolean" },
-              "line": { "description": "Where text was taken: the first place where the words stand together, else the shortest stretch text can show that holds the most different words.", "type": "integer", "minimum": 1 },
-              "text": { "description": "What stands around that place, on one line. An ellipsis marks a cut.", "type": "string", "minLength": 1, "maxLength": 200 }
+              "counts": { "description": "How often each word occurs in the text, in the order asked, without regard to case and also inside longer words. A word of digits only counts where no other digit touches it: 30 is not in 300. 0 where the word stands only in the path.", "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "integer", "minimum": 0 } },
+              "inPath": { "description": "For each word, in the order asked, whether it stands in the path, by the same rules.", "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "boolean" } },
+              "together": { "description": "Whether the words stand somewhere in the text in the order asked with only white space and punctuation between them, over at most one line break. Always true for one word that stands in the text. Words without a letter or digit are not judged here, only counted.", "type": "boolean" },
+              "line": { "description": "Where text was taken: the first place where the words stand together, else the shortest stretch text can show that holds the most different words. null where no word stands in the text.", "type": ["integer", "null"], "minimum": 1 },
+              "text": { "description": "What stands around that place, on one line. An ellipsis marks a cut. null where line is null.", "type": ["string", "null"], "minLength": 1, "maxLength": 200 }
             }
           }
         }
