@@ -46,6 +46,8 @@ Dates are ISO 8601 (YYYY-MM-DD).
   In TypeScript and JavaScript the files that import the function are opened for the server, because without a `tsconfig.json`
   it knows no others. Between questions the provider keeps open only the files the last one named, so an edit is never answered
   from an old copy.
+- **The provider answers `documents`: which README, AGENTS.md and docs/ files of the commit hold some words.** It needs no index,
+  does not rank, and says how many documents it read and which folders it left out.
 - **The provider no longer answers `impact`.** Nothing asked it. A question with it is refused by name, like any unknown call.
 - **A refresh costs about a third of what it did, and a commit that cannot change the graph is skipped.** On a repository
   of 2,900 files and 32,000 unresolved references, one edited document went from 13-15 s to 4.6-5.4 s, with the same
