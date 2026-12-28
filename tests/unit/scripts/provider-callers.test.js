@@ -31,7 +31,7 @@ const FILES = {
   'src/use.cpp': '#include "gear.h"\nint go() { return turn(2); }\n',
   'src/goal.php': '<?php\nfunction goal() {}\nfunction play() { goal(); }\ngoal();\n',
   'game/law.gd': 'class_name Law\nstatic func law_of(loadout: Dictionary) -> String:\n\treturn "law_of(none)"\n\nfunc _on_pressed() -> void:\n\tpass\n',
-  'game/session.gd': 'const Law = preload("res://law.gd")\nvar first := Law.law_of({})\n\nfunc fly(loadout) -> void:\n\tvar law := Law.law_of(loadout) # law_of(again)\n\tif law == "law_of(text)": return\n\tprint(a_law_of(loadout), law_of_all(loadout))\n\tnext.connect(Law.law_of)\n',
+  'game/session.gd': 'const Law = preload("res://law.gd")\nvar first := Law.law_of({})\n\nfunc fly(loadout) -> void:\n\tvar law := Law.law_of(loadout) # law_of(again)\n\tif law == "law_of(text)": return\n\tprint(a_law_of(loadout), law_of_all(loadout), Law.law_of)\n\tnext.connect(Law.law_of)\n\t# Law.law_of(loadout) comes later\n',
   'game/menu.tscn': '[gd_scene format=3]\n\n[connection signal="pressed" from="Go" to="." method="_on_pressed"]\n',
   'tools/run.sh': 'build() {\n  echo hi\n}\nbuild\n',
   'src/twins.js': 'export class Left { run() {} }\nexport class Right { run() {} }\n',

@@ -13,7 +13,7 @@ const isMember = (node) => ['source', 'class_body'].includes(node.parent?.type);
 
 // A call as a line of text shows it, for the list of possible callers. In a scene, a signal's connection calls its method.
 function isCall(line, name, path) {
-  if (path.endsWith('.tscn')) return line.startsWith('[connection ') && line.includes(` method="${name}"`);
+  if (path.endsWith('.tscn')) return line.includes(` method="${name}"`);
   const code = line.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/gu, '""').replace(/#.*$/u, '').replace(/\bfunc\s+\w+\s*\(/u, '');
   return new RegExp(`(?<![\\w$])${name}\\s*\\(`, 'u').test(code);
 }
