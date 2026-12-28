@@ -88,5 +88,5 @@ instead. Nothing removes them by itself, and a session that finds the old server
 
 4. **Start the agents again.** An open session keeps the server it started with.
 
-The old guides cloned this project into `plugins/aify-project-graph` in the agent's own folder. Once no settings name such
-a clone, and aify-env uses another one, it can go.
+The old guides cloned this project into `plugins/aify-project-graph` in the agent's own folder. Keep that clone: the git
+hooks in your projects may still run from it, and would stop without a word.
