@@ -17,7 +17,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { createDocumentSnapshot } from '../../../mcp/stdio/code-intel/document-snapshot.js';
 
 let dir;
@@ -34,7 +34,7 @@ beforeAll(() => {
   missing = join(dir, 'nope.cpp');
   writeFileSync(realFile, 'void alpha() {}\n', 'utf8');
   writeFileSync(secondFile, 'void beta() {}\n', 'utf8');
-  writeFileSync(bigFile, 'x'.repeat(4096), 'utf8');
+  writeFileSync(bigFile, 'x'.repeat(100_000), 'utf8');
   mkdirSync(join(dir, 'adir'), { recursive: true });
 });
 afterAll(() => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* windows handle */ } });
@@ -68,12 +68,13 @@ describe('snapshot access partition', () => {
     // With three of four terms at zero the sum balances trivially and proves nothing. This
     // population contains a capture, a repeat hit, a read failure, a directory, a bytes-budget
     // refusal and a count-budget refusal.
-    const snap = createDocumentSnapshot({ maxDocuments: 4, maxRetainedBytes: 64 });
+    // A folder has a size of its own on Linux, 4096 bytes, so the budget has to be larger than that.
+    const snap = createDocumentSnapshot({ maxDocuments: 4, maxRetainedBytes: 50_000 });
     snap.read(realFile);        // captured (16 bytes)
     snap.read(realFile);        // hit
     snap.read(missing);         // cached read failure
     snap.read(join(dir, 'adir')); // cached directory failure
-    snap.read(bigFile);         // bytes-budget refusal (4096 > 64 remaining) — cached, consumes a key
+    snap.read(bigFile);         // bytes-budget refusal (100,000 > 50,000) — cached, consumes a key
     snap.read(secondFile);      // count ceiling now reached (4 slots used) -> count refusal
 
     const s = snap.stats();
@@ -123,14 +124,14 @@ describe('snapshot access partition', () => {
     // Runs on EVERY host: the realpath authority and the I/O are injected, so this does not depend
     // on the filesystem happening to be case-sensitive — which is precisely the host where a
     // lowercasing key would alias two distinct files and validate one against the other's bytes.
-    const bytes = { 'C:/p/File.cpp': 'void upper() {}', 'C:/p/file.cpp': 'void lower() {}' };
+    const bytes = { 'File.cpp': 'void upper() {}', 'file.cpp': 'void lower() {}' };
     const snap = createDocumentSnapshot({
       realpath: (p) => p,
-      readFile: (p) => bytes[p],
-      statSize: (p) => Buffer.byteLength(bytes[p] ?? ''),
+      readFile: (p) => bytes[basename(p)],
+      statSize: (p) => Buffer.byteLength(bytes[basename(p)] ?? ''),
     });
-    const a = snap.read('C:/p/File.cpp');
-    const b = snap.read('C:/p/file.cpp');
+    const a = snap.read(resolve('/p/File.cpp'));
+    const b = snap.read(resolve('/p/file.cpp'));
     expect(a.text).toBe('void upper() {}');
     expect(b.text).toBe('void lower() {}');
     const s = snap.stats();

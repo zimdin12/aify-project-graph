@@ -33,13 +33,17 @@ const MODE = process.env.APG_FAKE_CLANGD_MODE || 'invalid_directory';
 // earlier version pointed at this host's MSVC install and was environment-dependent. The `mixed`
 // case was left behind. One fix is not a sweep.
 //
-// The INVALID entry keeps its captured directory URI: that one is the artefact under test, its
-// wrongness is the point, and it must stay byte-identical to what the real provider sent.
+// The INVALID entry keeps its captured range. Its directory is the harness's own too: the captured one exists only where
+// that compiler is installed.
 function mixedFrame() {
   const frame = FRAMES.references_id6_MIXED_valid_and_invalid;
-  const validUri = process.env.APG_FAKE_VALID_URI;
-  if (!validUri) return frame;
-  return frame.map((entry, index) => (index === 0 ? { ...entry, uri: validUri } : entry));
+  const uris = [process.env.APG_FAKE_VALID_URI, process.env.APG_FAKE_DIRECTORY_URI];
+  return frame.map((entry, index) => ({ ...entry, uri: uris[index] || entry.uri }));
+}
+
+function directoryFrame() {
+  return FRAMES.definition_id3_INVALID_directory_uri
+    .map((entry) => ({ ...entry, uri: process.env.APG_FAKE_DIRECTORY_URI || entry.uri }));
 }
 
 function send(message) {
@@ -63,7 +67,7 @@ function resultFor(method) {
       return [{ uri, range: { start: { line, character: 5 }, end: { line, character: 16 } } }];
     }
     if (MODE === 'mixed') return mixedFrame();
-    return FRAMES.definition_id3_INVALID_directory_uri;
+    return directoryFrame();
   }
   if (method === 'textDocument/references') {
     if (MODE === 'mixed') return mixedFrame();
