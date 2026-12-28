@@ -561,13 +561,12 @@ export async function inspectReadFreshness({ repoRoot, verbName, observed = null
     // call-to-action on the SAME line every read verb prints via
     // prefixReadWarnings — a stale count with no next step reads as noise
     // (Project S field report 2026-07-10, #1: staleness is the top value
-    // killer when the fix isn't spelled out). APG_AUTO_REINDEX is named here for
-    // discoverability without changing its opt-in default.
+    // killer when the fix isn't spelled out).
     const behind = commitsBehind != null
       ? `${commitsBehind} commit${commitsBehind === 1 ? '' : 's'} behind`
       : 'behind';
     warnings.push(
-      `graph snapshot is stale (${behind} HEAD): indexed ${manifest.commit.slice(0, 7)}, HEAD ${head.slice(0, 7)} — run graph_index() to refresh (or set APG_AUTO_REINDEX=1 for auto-refresh on read).`,
+      `graph snapshot is stale (${behind} HEAD): indexed ${manifest.commit.slice(0, 7)}, HEAD ${head.slice(0, 7)} — run graph_index() to refresh.`,
     );
   }
   // The stale-read guard must key on TRACKED modifications. Field report: on a

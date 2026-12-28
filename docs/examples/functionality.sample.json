@@ -36,7 +36,7 @@
         "symbols": ["graphLookup", "graphPath", "graphImpact", "graphCallers", "graphReport"],
         "files": ["mcp/stdio/query/verbs/*", "mcp/stdio/query/renderer.js"]
       },
-      "tests": ["tests/integration/verbs.test.js", "tests/integration/server-toolset.test.js"],
+      "tests": ["tests/integration/verbs.test.js"],
       "source": "user",
       "tags": ["query", "mcp"]
     },

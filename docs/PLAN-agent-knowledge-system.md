@@ -1,6 +1,6 @@
 # Making the project graph actually good for agents — plan
 
-> **Later ordering:** the milestone order here was replaced by `docs/ROADMAP-2026-09-03.md` and its successors; the current plans are listed in `docs/DECISIONS.md`.
+> SUPERSEDED in December 2026: agents ask aify-dashboard, and the tools and skills this plan improves are removed. **Later ordering:** the milestone order here was replaced by `docs/ROADMAP-2026-09-03.md` and its successors; the current plans are listed in `docs/DECISIONS.md`.
 
 ## The purpose, stated so every item can be checked against it
 

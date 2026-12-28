@@ -67,7 +67,8 @@ called somewhere. The answer names the callers and how old the graph is.
 ## Remove the old agent tools
 
 Until December 2026 this project had an MCP server and skills of its own. They are retired: the dashboard answers
-instead. Nothing removes them by itself, and a session that finds the old server in its settings still starts it.
+instead. Nothing removes them by itself. A session that finds the old server in its settings still starts it; the server then
+only says that it is gone, and stops.
 
 1. **Make a copy** of each file below before you change it.
 2. **The server's entry**, named `aify-project-graph`:

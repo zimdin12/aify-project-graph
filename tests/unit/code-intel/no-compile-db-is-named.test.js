@@ -124,13 +124,4 @@ describe('no_compile_db is classified as a standing limit', () => {
     expect(classifyCause('cold_index')).toBe('transient');
     expect(pinsStickyDegraded('cold_index')).toBe(true);
   });
-
-  it('the declared cause enum in the tool schema includes it', async () => {
-    // `cause` is consumer-facing contract data. Widening the returned values without widening the
-    // documented enum is a silent schema change.
-    const { TOOLS } = await import('../../../mcp/stdio/tools/schema.js');
-    const withEnum = TOOLS.filter((t) => /Degraded causes:/.test(t.description ?? ''));
-    expect(withEnum.length).toBeGreaterThan(0);
-    for (const t of withEnum) expect(t.description).toMatch(/no_compile_db/);
-  });
 });

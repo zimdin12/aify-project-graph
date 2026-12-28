@@ -135,25 +135,7 @@ describe('graph_watch — debounced re-index', () => {
   });
 });
 
-// ⛔ The bug this guards: `enable` was a boolean, and GPT models send false for every optional boolean they do
-// not mean to set, so a status check arrived as enable:false and stopped a running watcher. Stopping now needs
-// the word "stop", and the edge drops an empty action. Both halves are composed here exactly as server.js
-// composes them, because either one alone would let an empty-looking status check stop the watcher.
-describe('graph_watch — an empty action never stops a watcher', () => {
-  it('a status call carrying action:"" leaves a running watcher running', async () => {
-    const { dropEmptyOptionalArgs } = await import('../../../mcp/stdio/tools/drop-empty-optional.js');
-    const { TOOLS } = await import('../../../mcp/stdio/tools/schema.js');
-    const schema = TOOLS.find((t) => t.name === 'graph_watch').schema;
-    const repo = tmpRepo();
-    const started = await graphWatch({ action: 'start', repoRoot: repo });
-    if (started.status !== 'running') return; // platform without fs.watch: nothing to stop
-    const asSent = dropEmptyOptionalArgs({ action: '', debounceMs: 0 }, schema);
-    expect(asSent).toEqual({});
-    const after = await graphWatch({ ...asSent, repoRoot: repo });
-    expect(after.status).toBe('running');
-    expect(after.running).toBe(true);
-  });
-
+describe('graph_watch — an unknown action', () => {
   it('refuses an action it does not know instead of guessing one', async () => {
     const r = await graphWatch({ action: 'pause', repoRoot: tmpRepo() });
     expect(r.status).toBe('error');
