@@ -13,13 +13,7 @@
 // even a large brief.json on a big monorepo stays well under this. Override
 // per-call via `{ maxBytes }`, or globally via `APG_JSON_MAX_BYTES` (bytes).
 //
-// Two shapes so callers can keep their existing return contracts:
-//   - readJsonCapped(path, opts)      → throws on over-cap / parse error
-//   - readJsonCappedSafe(path, opts)  → returns null on any failure
-//
-// Both are no-throw on the "file missing" case unless `mustExist` is set;
-// they mirror the lenient try/catch most existing callers already wrap the
-// read in.
+// readJsonCapped throws on a file over the cap and on JSON that does not parse; its callers catch that themselves.
 
 import { readFileSync, statSync } from 'node:fs';
 
