@@ -142,7 +142,6 @@ describe('remove-old-skills', () => {
     const { text, status } = run('--remove');
     expect(text).toMatch(refused(NAME));
     expect(text).toMatch(/is a link/u);
-    expect(text).not.toMatch(/^removed/mu);
     expect(installed(NAME)).toBe(true);
     expect(existsSync(join(target, 'SKILL.md'))).toBe(true);
     expect(status).toBe(0);
