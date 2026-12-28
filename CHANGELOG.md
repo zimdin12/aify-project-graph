@@ -45,8 +45,8 @@ Dates are ISO 8601 (YYYY-MM-DD).
   always null. The first question to a cold server took 5 to 12 s, later ones 0.5 to 5 s; it waits at most 15 s for the server to get ready.
   In TypeScript and JavaScript the files that import the function are opened for the server, because without a `tsconfig.json`
   it knows no others. Between questions the provider keeps open only the files the last one named, so an edit is never answered
-  from an old copy. `impact` still follows
-  name-only links and should not be relied on yet.
+  from an old copy.
+- **The provider no longer answers `impact`.** Nothing asked it. A question with it is refused by name, like any unknown call.
 - **A refresh costs about a third of what it did, and a commit that cannot change the graph is skipped.** On a repository
   of 2,900 files and 32,000 unresolved references, one edited document went from 13-15 s to 4.6-5.4 s, with the same
   graph apart from the restored links below. A commit touching only files the index does not read went from 17-18 s to 2-4 s. The time was going on asking the
