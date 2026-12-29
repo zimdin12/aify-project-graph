@@ -86,8 +86,6 @@ export const KNOWN_PRODUCT_SOURCE_READERS = new Set([
   'tests/unit/integrations/retired-skills-are-not-named.test.js',
   'tests/unit/no-extension-list-outside-the-registry.test.js',
   'tests/unit/no-raw-nul-bytes.test.js',
-  'tests/unit/overlay/task-status.test.js',
-  'tests/unit/scripts/reindex-payload.test.js',
   'tests/unit/scripts/suite-run-integrity.test.js',
   'tests/unit/source-files-do-not-grow.test.js',
   'tests/unit/storage/code-node-types-has-one-owner.test.js',

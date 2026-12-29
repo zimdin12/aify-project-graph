@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { ensureFresh } from '../../mcp/stdio/freshness/orchestrator.js';
-import { getDirtyFilesSync } from '../../mcp/stdio/freshness/git.js';
+import { getDirtyFileEntriesSync } from '../../mcp/stdio/freshness/git.js';
 import { openDb } from '../../mcp/stdio/storage/db.js';
 import { enumerateFirstPartyFiles } from '../../mcp/stdio/code-intel/enumerate-first-party.js';
 import { relPath, walkFiles } from '../../mcp/stdio/ingest/frameworks/_plugin_utils.js';
@@ -44,5 +44,5 @@ it('★★★ so do a collection and a framework plugin', async () => {
 
 it('★★★ a new folder and names git would quote are listed as changed, an ignored file in that folder is not', () => {
   write('new/add.js'); write('src/two words.js', '// edited\n'); write('src/größe.js', '// edited\n'); git('mv', 'app.js', 'main.js');
-  expect(getDirtyFilesSync(repo).sort()).toEqual(['app.js', 'main.js', 'new/add.js', 'src/größe.js', 'src/two words.js']);
+  expect(getDirtyFileEntriesSync(repo).map(({ path }) => path).sort()).toEqual(['app.js', 'main.js', 'new/add.js', 'src/größe.js', 'src/two words.js']);
 });

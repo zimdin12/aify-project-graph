@@ -1,12 +1,6 @@
 // scripts/reindex.mjs — the single payload for the aify git refresh hooks.
 // Usage: node scripts/reindex.mjs <repoRoot> [trigger]
 //
-// Refreshes EVERYTHING a reader depends on, not just the graph. The session-start
-// skill tells agents to read .aify-graph/brief.agent.md first, and graph_health
-// tracks brief + categorization staleness separately from graph staleness — so a
-// payload that reindexed the graph alone would leave a fresh graph behind a stale
-// brief while reporting success.
-//
 // Best-effort: always exits 0. A reindex failure must never fail a git operation.
 import { join, resolve } from 'node:path';
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -61,10 +55,8 @@ function head() {
 const from = readRefreshBreadcrumb(repoRoot)?.to ?? null;
 
 try {
-  const { result, categorization, reindexMs, totalMs, notRead } = await refreshGraph(repoRoot);
-  log(`${result?.nodes ?? '?'}N/${result?.edges ?? '?'}E in ${reindexMs}ms; `
-    + `briefs+categorization in ${totalMs - reindexMs}ms (total ${totalMs}ms); `
-    + `categorization=${categorization?.total ?? '?'}`);
+  const { result, totalMs, notRead } = await refreshGraph(repoRoot);
+  log(`${result?.nodes ?? '?'}N/${result?.edges ?? '?'}E in ${totalMs}ms`);
   if (notRead) log(notRead);
   writeRefreshBreadcrumb(repoRoot, { trigger, from, to: head(), status: 'ok' });
   process.exit(0);

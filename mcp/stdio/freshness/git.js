@@ -57,10 +57,6 @@ export function getDirtyFileEntriesSync(repoRoot) {
     .map(({ fromExpansion, ...entry }) => entry);
 }
 
-export function getDirtyFilesSync(repoRoot) {
-  return getDirtyFileEntriesSync(repoRoot).map((entry) => entry.path);
-}
-
 export async function getChangedFiles(repoRoot, fromRef, toRef = 'HEAD') {
   return getChangedFilesSync(repoRoot, fromRef, toRef);
 }

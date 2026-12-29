@@ -1,9 +1,9 @@
 import { mkdir, readFile, rename, writeFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { DEFAULT_JSON_MAX_BYTES } from '../util/json.js';
 
 const MANIFEST_FILE = 'manifest.json';
+const DEFAULT_JSON_MAX_BYTES = 64 * 1024 * 1024;
 
 function defaultManifest() {
   return {

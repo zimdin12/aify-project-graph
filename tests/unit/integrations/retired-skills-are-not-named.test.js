@@ -28,12 +28,12 @@ describe('retired skills', () => {
       expect(`run /${name} first`.match(NAMED)).toEqual([name]);
       expect(`skills/${name}/SKILL.md`.match(NAMED)).toEqual([name]);
     }
-    expect('call graph_dashboard, then scripts/graph-brief.mjs'.match(NAMED)).toBeNull();
+    expect('call graph_dashboard, then scripts/graph-other.mjs'.match(NAMED)).toBeNull();
   });
 
   it('★★★ no shipped instruction or message names one', () => {
     const files = population();
-    expect(files).toEqual(expect.arrayContaining(['README.md', 'AGENTS.md', 'mcp/stdio/server.js', 'scripts/graph-brief.mjs']));
+    expect(files).toEqual(expect.arrayContaining(['README.md', 'AGENTS.md', 'mcp/stdio/server.js', 'scripts/reindex.mjs']));
     const found = files.flatMap((f) => (readFileSync(join(ROOT, f), 'utf8').match(NAMED) ?? []).map((n) => `${f}: ${n}`));
     expect(found).toEqual([]);
   });

@@ -81,6 +81,9 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ### Removed
 
+- **The precomputed briefs and the feature files**, `apg features` with them. Agents start from the dashboard, which holds the
+  features. A refresh removes the `brief.*` files and `unresolved-categorization.json` that earlier versions wrote, and leaves
+  `functionality.json` and `tasks.json` alone, because people wrote those.
 - **The graph's own viewer**, `launch-dash.mjs`. aify-dashboard shows graphs. With it goes what a refresh worked out only for
   the viewer: the groups of related symbols, the search table over names and the old commit summaries. The next refresh
   takes the two tables out of a graph that has them.

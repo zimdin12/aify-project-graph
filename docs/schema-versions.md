@@ -4,12 +4,7 @@ This page explains the `schemaVersion` in `.aify-graph/manifest.json`.
 
 ## Scope
 
-`schemaVersion` refers to the SQLite graph schema in `.aify-graph/graph.sqlite` and the freshness manifest that tracks it. It does **not** version-lock the user-owned overlay files:
-
-- `.aify-graph/functionality.json`
-- `.aify-graph/tasks.json`
-
-Those overlays are file-backed and normalized permissively at load time. New optional fields are tolerated; missing optional fields are filled with defaults.
+`schemaVersion` refers to the SQLite graph schema in `.aify-graph/graph.sqlite` and the freshness manifest that tracks it.
 
 ## Current version
 
@@ -72,55 +67,18 @@ When the persisted graph schema is older than the runtime expects:
 - no manual migration command is required
 
 Practical expectation:
-- if `schemaVersion` changes, the safe response is usually to delete `.aify-graph/graph.sqlite` and run `apg index`, or letting the next rebuild happen naturally
-
-### `functionality.json`
-
-No standalone migration step today.
-
-Current behavior:
-- the loader accepts older shapes and normalizes missing optional fields to defaults
-- fields such as `depends_on` / `related_to` are optional; if absent, they load as empty arrays
-- optional `tests[]` per feature is supported for explicit test anchors on repos where automatic attribution is weak
-- stale anchors or references to missing features show up as validation/trust issues rather than hard parse failures
-
-Practical expectation:
-- older files usually continue to load
-- after a repo upgrade, regenerate briefs and review trust warnings
-
-### `tasks.json`
-
-No standalone migration step today.
-
-Current behavior:
-- tasks are treated as a file-backed overlay
-- missing optional metadata is tolerated
-- attribution gaps show up in briefs/pull output rather than forcing a migration
-
-Practical expectation:
-- old task snapshots are usually still readable
-- rebuilding briefs after updating tasks is enough for normal use
+- if `schemaVersion` changes, the safe response is usually to delete `.aify-graph/graph.sqlite` and run `node bin/apg.js index <project>`, or letting the next rebuild happen naturally
 
 ## Formal schema files
 
 JSON Schema (draft-07) definitions live at:
 
-- `docs/schemas/functionality.schema.json` — functionality overlay
-- `docs/schemas/tasks.schema.json` — tasks overlay
 - `docs/schemas/code-intel-record.v0.2.schema.json` — v0.2 single record (2026-05-09): adds `collectionId`, `symbolId`/`qname`/`signature`/`container`, categorical `confidence`, `result_state`, repo-relative path enforcement
 - `docs/schemas/code-intel-collection.v0.2.schema.json` — v0.2 collection envelope (2026-05-09): provider response shape with per-operation status (`ok | partial | not_collected | unsupported`), session/freshness metadata, closed error-code set
 
-These are published for external consumers — CI validators, schema-aware editors, cross-tool integrations. The loader itself does NOT run these schemas (it normalizes permissively instead; see above). Use them as a reference contract, not a hard gate.
-
-Quick check with `ajv-cli`:
-
-```
-npx ajv-cli validate -s docs/schemas/functionality.schema.json -d .aify-graph/functionality.json
-npx ajv-cli validate -s docs/schemas/tasks.schema.json -d .aify-graph/tasks.json
-```
+These are published for external consumers — CI validators, schema-aware editors, cross-tool integrations. Use them as a reference contract, not a hard gate.
 
 ## Operator guidance
 
 - The schema version of a graph is `schemaVersion` in `.aify-graph/manifest.json`.
-- If graph output looks stale or inconsistent after an upgrade, delete `.aify-graph/graph.sqlite` and run `apg index`.
-- If overlay-driven features behave oddly after an upgrade, regenerate briefs and check overlay trust / anchor validation before rewriting the overlay by hand.
+- If graph output looks stale or inconsistent after an upgrade, delete `.aify-graph/graph.sqlite` and run `node bin/apg.js index <project>`.
