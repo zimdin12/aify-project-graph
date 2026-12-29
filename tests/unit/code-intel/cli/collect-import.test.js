@@ -60,7 +60,7 @@ describe('apg code-intel collect --import', () => {
     const importEnvelope = vi.fn(importCodeIntelEnvelope);
     const res = await cmd(['--project-root', bare, '--import'], { collect, importEnvelope });
     expect(res.code).toBe(2);
-    expect(res.err).toMatch(/apg index/u);
+    expect(res.err).toMatch(/build it first: node ".+\/bin\/apg\.js" index ".+"/u);
     expect(collect).not.toHaveBeenCalled();
     expect(importEnvelope).not.toHaveBeenCalled();
     expect(existsSync(join(bare, '.aify-graph'))).toBe(false);
