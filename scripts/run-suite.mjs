@@ -1,12 +1,12 @@
-// Run the full suite and keep its log in the checkout, where scripts/gated-push.mjs reads it.
+// Run the full suite. Its log stays in the checkout, and so does its verdict, which scripts/gated-push.mjs reads.
 //
 //   node scripts/run-suite.mjs            # exits with vitest's real code
 //
-// The log goes to .tmp/, which git ignores: nothing the run writes may change the tree that it measures.
+// Both go to .tmp/, which git ignores: nothing the run writes may change the tree that it measures.
 //
 // ⚠ The exit code is vitest's own, taken from the child process — not from a pipeline, a wrapper, or
 // a harness summary. A harness notification has twice reported "exit code 0" for a RED suite in this
-// project, so the log carries VITEST_EXIT and the log is the authority.
+// project, so the verdict is written here, by the process that saw it.
 import { spawn, execFileSync } from 'node:child_process';
 import { createWriteStream, mkdirSync, copyFileSync, appendFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { classifyRunIntegrity } from './lib/suite-run-integrity.mjs';
 import { readTreeChanges } from './lib/tree-changes.mjs';
+import { clearVerdict, writeVerdict } from './lib/suite-verdict.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const KEPT = '.tmp/suite';
@@ -83,6 +84,8 @@ if (dirty === null || dirty.length > 0) {
   process.exit(2);
 }
 
+clearVerdict(REPO);
+
 // Every skipped test by name, read from the json reporter's output.
 //
 // ⚠ IT REPORTS ITS OWN FAILURE RATHER THAN NOTHING. If the file is missing or unparseable the section
@@ -122,7 +125,8 @@ const child = spawn('npx', [
 child.stdout.on('data', write);
 child.stderr.on('data', write);
 
-child.on('close', (code) => {
+child.on('close', (exitCode) => {
+  const code = exitCode ?? 1; // null after a signal, which process.exit would turn into 0
   out.end();
   out.on('finish', () => {
     appendFileSync(SCRATCH, namedSkips());
@@ -158,6 +162,7 @@ child.on('close', (code) => {
       process.exit(3);
     }
 
+    writeVerdict(REPO, { commit: headAtStart, exit: code });
     console.log(`verdict is for commit ${headAtStart}`);
     console.log(code === 0
       ? 'GREEN. Push this commit.'
