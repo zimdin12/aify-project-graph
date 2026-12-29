@@ -1,12 +1,12 @@
 // An import may only lead to what it can name in its own language. Each source here imports something from outside the
 // project whose name something of ours also has, and something of ours. The links come from a real index.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
-import { openExistingDb } from '../../../mcp/stdio/storage/db.js';
+import { openDb, openExistingDb } from '../../../mcp/stdio/storage/db.js';
 
 const SOURCES = {
   // Ours, with the names of things that are not ours.
@@ -38,6 +38,13 @@ const SOURCES = {
   'jobs/run.rb': "require 'json'\nrequire_relative 'helper'\n",
   'jobs/helper.rb': 'def helper\nend\n',
   'cmd/main.go': 'package main\n\nimport "image/vector"\n\nfunc main() {}\n',
+  'fmt/fmt.go': 'package fmt\n\nfunc fmt() {}\n',
+  'cmd/print.go': 'package main\n\nimport (\n\t"fmt"\n\t"example.org/ours/geometry"\n)\n\nfunc print() {}\n',
+  'geometry/shape.go': 'package geometry\n\nfunc Area() int { return 1 }\n',
+  'web/local.ts': 'export function run() {}\n',
+  'web/local.run.ts': 'export const other = 1;\n',
+  'web/named.ts': 'import { run } from "./local";\nexport const used = run;\n',
+  'web/dotted.ts': 'import { other } from "./local.run";\nexport const used = other;\n',
   'package.json': '{ "name": "ours" }\n',
 };
 
@@ -77,9 +84,11 @@ describe('an import leads only to what it can name', () => {
     expect(from('web/inside.ts')).toEqual(['Config package.json package.json', 'File look.css web/look.css', 'File start.js web/server/start.js']);
   });
 
-  it('a named import of ours, which comes a second time with the name, leaves nothing unresolved', () => {
+  it('a named import leads to its file only, not to one whose name ends in the name, and leaves nothing unresolved', () => {
+    expect(from('web/named.ts')).toEqual(['File local.ts web/local.ts']);
+    expect(from('web/dotted.ts')).toEqual(['File local.run.ts web/local.run.ts']);
     expect(unresolved, 'control: the packages are').toContain('path');
-    expect(unresolved.filter((target) => target.includes('start'))).toEqual([]);
+    expect(unresolved.filter((target) => /start|local/u.test(target))).toEqual([]);
   });
 
   it('no Python module of the standard library leads to a class, a folder, a function or a page with its name', () => {
@@ -94,6 +103,26 @@ describe('an import leads only to what it can name', () => {
     expect(from('jobs/run.rb')).toEqual(['File helper.rb jobs/helper.rb']);
     expect(from('cmd/main.go')).toEqual([]);
   });
+
+  it('Go finds a package of ours by its folder, and its library leads to no folder or function with the name', () => {
+    expect(from('cmd/print.go')).toEqual(['Directory geometry geometry']);
+  });
+
+  it('a graph of the version before gets these links at its next refresh, although no file changed', async () => {
+    const graph = join(root, '.aify-graph');
+    const manifest = JSON.parse(readFileSync(join(graph, 'manifest.json'), 'utf8'));
+    const db = openDb(join(graph, 'graph.sqlite'));
+    const wrong = `(SELECT id FROM nodes WHERE type = 'Function' AND label = 'vector')`;
+    db.run(`INSERT INTO edges (from_id, to_id, relation, source_file, source_line) SELECT id, ${wrong}, 'IMPORTS', 'src/outside.cpp', 1 FROM nodes
+      WHERE type = 'File' AND file_path = 'src/outside.cpp'`);
+    const linksNow = () => db.all("SELECT t.file_path AS file FROM edges e JOIN nodes t ON t.id = e.to_id WHERE e.relation = 'IMPORTS' AND e.source_file = 'src/outside.cpp'");
+    expect(linksNow(), 'control: the wrong link is there').toEqual([{ file: 'names.py' }]);
+    writeFileSync(join(graph, 'manifest.json'), JSON.stringify({ ...manifest, extractorVersion: '0.9.0' }));
+    await ensureFresh({ repoRoot: root });
+    const after = linksNow();
+    db.close();
+    expect(after).toEqual([]);
+  }, 60_000);
 
   it('a shader include leads once to the File it names, although two readers report it', () => {
     expect(from('shaders/main.comp')).toEqual(['File noise.glsl shaders/noise.glsl']);

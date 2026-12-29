@@ -22,7 +22,7 @@ async function extract(fixtureDir, filePath) {
 }
 
 describe('IMPORTS extraction — source is always emitted as a target', () => {
-  it('JS named imports emit both the source and the source.member compound', async () => {
+  it('JS named imports emit the source, and nothing for the names', async () => {
     const result = await extract('tiny-javascript', 'app.js');
     const imports = result.refs.filter((r) => r.relation === 'IMPORTS');
     const targets = imports.map((r) => r.target);
@@ -32,9 +32,8 @@ describe('IMPORTS extraction — source is always emitted as a target', () => {
     expect(targets).toContain('fixture/helper.js');
     expect(targets).toContain('fixture/default.js');
 
-    // Member-qualified targets — additional fine-grained matches
-    expect(targets).toContain('node:path.join');
-    expect(targets).toContain('fixture/helper.js.helper');
+    // `helper.js.helper` would also be the path of a file helper.js.helper.ts.
+    expect(targets.filter((target) => /path\.join|helper\.js\.helper/u.test(target))).toEqual([]);
   });
 
   it('JS default-only import still emits the source', async () => {
@@ -45,15 +44,10 @@ describe('IMPORTS extraction — source is always emitted as a target', () => {
     expect(defaultImport).toBeTruthy();
   });
 
-  it('JS import_statement produces >= 1 target per named import', async () => {
-    // Hard floor: per-import-statement target count. If this drops to zero
-    // we've regressed the bug. `import { a, b } from 'x'` must yield at least
-    // the source `x` (1) plus optionally `x.a`, `x.b` (3 total).
+  it('JS import_statement produces a target for each statement', async () => {
     const result = await extract('tiny-javascript', 'app.js');
     const imports = result.refs.filter((r) => r.relation === 'IMPORTS');
-    // 3 import statements in app.js, each should emit >= 1 target.
-    // Named imports emit source + N members, default emits just source.
-    expect(imports.length).toBeGreaterThanOrEqual(3);
+    expect(imports).toHaveLength(3);
   });
 
   it('resolves deep relative JS imports against the importer path instead of flattening them', async () => {

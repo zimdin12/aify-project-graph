@@ -8,6 +8,8 @@
 // function expression. Plain data consts (`const x = 5`, `const c = cfg()`)
 // return null → no symbol, so we don't pollute the graph with non-functions.
 
+import { posix } from 'node:path';
+
 const FN_VALUE_TYPES = new Set([
   'arrow_function', 'function_expression', 'function', 'generator_function',
 ]);
@@ -69,4 +71,12 @@ export function markDefaultExport({ tree, source, nodes }) {
     match.extra = match.extra || {};
     match.extra.isDefaultExport = true;
   }
+}
+
+/** The file or package that an `import … from '…'` names: a relative path as the repository's path, anything else as written. */
+export function importedPath({ node, source, filePath }) {
+  const fragment = node.namedChildren.find((child) => child.type === 'string')?.namedChildren.find((child) => child.type === 'string_fragment');
+  const written = fragment ? source.slice(fragment.startIndex, fragment.endIndex).trim() : '';
+  if (!written) return [];
+  return [written.startsWith('.') ? posix.normalize(posix.join(posix.dirname(filePath), written)) : written];
 }

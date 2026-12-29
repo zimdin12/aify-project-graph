@@ -20,6 +20,8 @@ export function canBeImported(node, { family, written, nodeFamily }) {
     return isFile && (file === name || withoutExtension(file) === name);
   }
   if (family === 'python') return pythonNames(node, written, nodeFamily);
+  // A Go import names a package: the module's path and then the folder's, so "fmt" is never a folder of ours.
+  if (family === 'go') return node.type === 'Directory' && written.endsWith(`/${node.file_path}`);
   return isFile || node.type === 'Directory' || nodeFamily === family;
 }
 
@@ -37,15 +39,7 @@ export function fileNodeAmong(nodes, path) {
     ?? nodes.find((node) => FILE_TYPES.has(node.type) && node.label === posix.basename(path)) ?? null;
 }
 
-/**
- * The repository's file that a JavaScript or TypeScript import names, or null. A named import comes twice, as `dir/file` and
- * as `dir/file.member`. A path that no file has belongs to a package.
- */
+/** The repository's file that a JavaScript or TypeScript import names, or null: a path that no file has belongs to a package. */
 export function importedJsFile(written, importerFile, context) {
-  for (const specifier of new Set([written, withoutExtension(written)])) {
-    const file = probeWithExtensions(specifier, context.fileSet)
-      ?? resolveImportSpecifier({ specifier, importerFile, ctx: context });
-    if (file) return file;
-  }
-  return null;
+  return probeWithExtensions(written, context.fileSet) ?? resolveImportSpecifier({ specifier: written, importerFile, ctx: context });
 }

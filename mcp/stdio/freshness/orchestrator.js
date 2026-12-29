@@ -117,7 +117,8 @@ import { writeDocLinkMissSidecar } from './doc-link-miss-sidecar.js';
 // in its class and defined out of it binds to the definition instead of External. C++ ids are added, none changed
 // (tests/fixtures/ingest/non-rust-node-ids.json `changes`). Unchanged C++ files must re-extract, so this forces the rebuild.
 // 0.9.0: impact requires per-file parse coverage, including unchanged files in older indexes.
-export const EXTRACTOR_VERSION = '0.9.0';
+// 0.10.0: an import leads only to what it can name, so a graph whose files did not change must resolve its imports again.
+export const EXTRACTOR_VERSION = '0.10.0';
 export const PARSER_BUNDLE_VERSION = '2026.04.16';
 /** What was read from a file holds for this extractor with these parsers only. */
 export const EXTRACTION_VERSION = `${EXTRACTOR_VERSION}/${PARSER_BUNDLE_VERSION}`;

@@ -301,7 +301,7 @@ describe('generic extractor', () => {
     expect(findRef(result.refs, 'IMPORTS', 'routes.py', 'service.db.close_db')).toBeTruthy();
   });
 
-  it('emits named TypeScript imports with module-qualified targets', () => {
+  it('emits a named TypeScript import once, as the file it names', () => {
     const source = [
       "import { foo, bar as baz } from './helpers';",
       '',
@@ -313,8 +313,7 @@ describe('generic extractor', () => {
       config: typescript,
     });
 
-    expect(findRef(result.refs, 'IMPORTS', 'main.ts', 'src/helpers.foo')).toBeTruthy();
-    expect(findRef(result.refs, 'IMPORTS', 'main.ts', 'src/helpers.bar')).toBeTruthy();
+    expect(result.refs.filter((ref) => ref.relation === 'IMPORTS').map((ref) => ref.target)).toEqual(['src/helpers']);
   });
 
   it('emits USES_TYPE refs for signature annotations without downgrading them to REFERENCES', () => {
