@@ -176,7 +176,7 @@ and whether the 3D and multilayer views are accepted as lost.
    automatically, so they need a mode that answers from the graph as it stands and **returns the graph's
    indexed commit beside the answer**, so a reader says "as of commit X" instead of reading a stale graph
    silently. Refreshing stays the host plugin's job, on commit.
-2. **Signals at a commit, with renames followed.** `mcp/stdio/overlay/confirmation.js` reads the working tree. The
+2. **Signals at a commit, with renames followed.** The feature check of that time (removed since) read the working tree. The
    seam judges staleness on committed code, so it must read the anchored files at a commit
    (`git show <head>:<path>`) and follow git renames between the stamp's commit and head. The test-4
    replay did both, so the approach is known to work. The stamp records the commit it was taken at, and

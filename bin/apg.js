@@ -16,10 +16,6 @@ async function main() {
       const { runProvide } = await import('../scripts/lib/provider-worker.mjs');
       return runProvide(argv.slice(1));
     }
-    case 'features': {
-      const { runFeaturesCmd } = await import('../mcp/stdio/overlay/features-cmd.js');
-      return runFeaturesCmd(argv.slice(1));
-    }
     case '--version':
     case '-v': {
       const { readFileSync } = await import('node:fs');
@@ -38,7 +34,6 @@ async function main() {
       console.log('  index [dir]         Build the code graph at the git top level of dir (default: here)');
       console.log('  code-intel <op>     Code-intel provider commands (collect, doctor)');
       console.log('  provide             Serve JSON-lines provider requests on stdin/stdout');
-      console.log('  features <op>       Feature map: status (changed since confirmed), confirm <id>...|--all --by <who>');
       console.log('  --version           Print version');
       return 0;
     default:

@@ -22,18 +22,3 @@ export function countTrustRelevantDirtyEdges(dirtyEdges = []) {
     0,
   );
 }
-
-export function getUnresolvedCounts(manifest = {}) {
-  const total = manifest?.dirtyEdgeCount ?? (manifest?.dirtyEdges ?? []).length ?? 0;
-  const trust = manifest?.trustDirtyEdgeCount ?? total;
-  return { total, trust };
-}
-
-const UNRESOLVED_WEAK = 2000;
-const UNRESOLVED_OK = 500;
-/** How far to trust a graph with so many links that lead nowhere. */
-export function computeTrustLevel(unresolvedEdges) {
-  if (unresolvedEdges > UNRESOLVED_WEAK) return 'weak';
-  if (unresolvedEdges > UNRESOLVED_OK) return 'ok';
-  return 'strong';
-}

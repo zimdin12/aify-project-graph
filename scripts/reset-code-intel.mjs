@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Reset the code-intel layer of a graph: LSP-synthesized edges, the collection
 // side-tables, and the resume ledger. Leaves the structural graph (tree-sitter
-// nodes/edges, overlay, briefs) completely untouched.
+// nodes/edges) completely untouched.
 //
 // WHY THIS EXISTS. Clearing `.aify-graph/code-intel/collect-progress.json` removes
 // the record of WHICH files were collected — it does not remove the RECORDS
@@ -65,7 +65,7 @@ try {
   console.log(`code_intel_records:      ${records}`);
   console.log(`code_intel_collections:  ${collections}`);
   console.log(`resume ledger present:   ${ledgerExists}`);
-  console.log('structural graph (nodes, non-LSP edges, overlay, briefs): UNTOUCHED');
+  console.log('structural graph (nodes, non-LSP edges): UNTOUCHED');
 
   if (dryRun || !confirmed) {
     console.log(dryRun ? '\n--dry-run: nothing removed.' : '\nRe-run with --yes to remove the above.');

@@ -10,7 +10,7 @@ SQLite database and answers questions about them. What it does is in [README.md]
 
 | Path | What |
 |---|---|
-| `bin/apg.js` | the commands: `index`, `provide`, `code-intel`, `features` |
+| `bin/apg.js` | the commands: `index`, `provide`, `code-intel` |
 | `scripts/lib/provider-*.mjs` | the worker that answers the dashboard; `docs/schemas/` describes the answers |
 | `mcp/stdio/ingest/`, `freshness/`, `storage/` | reading a repository, keeping the graph current, the database |
 | `mcp/stdio/code-intel/` | the language servers and what they confirm |
@@ -36,4 +36,4 @@ SQLite database and answers questions about them. What it does is in [README.md]
 - **`better-sqlite3` does not load.** It was compiled for another system or Node version: `npm rebuild better-sqlite3`,
   with the Node that aify-env uses.
 - **A graph looks wrong after everything else.** Delete the project's `.aify-graph/graph.sqlite` and index again. The
-  feature files beside it are written by people; keep them.
+  `functionality.json` and `tasks.json` that some projects have beside it are written by people; keep them.

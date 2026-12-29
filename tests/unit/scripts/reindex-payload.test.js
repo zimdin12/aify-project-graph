@@ -1,67 +1,48 @@
-// A hook that refreshes the graph but not the briefs is worse than no hook: the
-// session-start skill tells every agent to read brief.agent.md FIRST, so the
-// result is fresh graph + stale brief + a mechanism reporting ok. graph_health
-// tracks briefStaleVsManifest and unresolvedCategorizationStaleVsManifest
-// separately from graph staleness precisely because they can diverge.
+// What the git hooks run: it brings the graph to HEAD, never fails a git operation, and leaves people's files alone.
 import { describe, it, expect } from 'vitest';
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const REPO = join(import.meta.dirname, '..', '..', '..');
-const src = readFileSync(join(REPO, 'scripts', 'reindex.mjs'), 'utf8');
 
-describe('the hook payload refreshes everything a reader depends on', () => {
-  // ★★ THESE THREE WERE `toMatch(/ensureFresh/)` AND FRIENDS — a regex for a function
-  // NAME, which passes whether or not the call ever runs, and fails on a rename that
-  // changes nothing. the field test adjudicated them as "gave up" and named the observable
-  // signals: graph_health already reports briefStaleVsManifest and
-  // unresolvedCategorizationStaleVsManifest precisely BECAUSE they can diverge from
-  // graph freshness.
-  //
-  // So the property is asserted end to end: index a repo, make the graph stale by
-  // committing a change, run the hook payload, and confirm the graph AND both derived
-  // artifacts came back in step. That is the actual claim the file's header makes —
-  // "a hook that refreshes the graph but not the briefs is worse than no hook" — and no
-  // regex over function names could ever check it.
-  it('★★ refreshes graph AND briefs AND categorization together — RUN, not grepped', async () => {
-    const { mkdtemp, rm, writeFile, mkdir, readFile } = await import('node:fs/promises');
+describe('the refresh that the git hooks run', () => {
+  it('brings the graph to HEAD, writes no brief, and leaves every file it does not write itself as it was', async () => {
+    const { mkdtemp, rm, writeFile, mkdir, readFile, readdir } = await import('node:fs/promises');
     const { tmpdir } = await import('node:os');
     const { execFileSync } = await import('node:child_process');
-    const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
-
     const repo = await mkdtemp(join(tmpdir(), 'apg-hook-payload-'));
+    const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
+    const refresh = (trigger) => execFileSync(process.execPath, [join(REPO, 'scripts', 'reindex.mjs'), repo, trigger], { stdio: 'ignore' });
     try {
-      await mkdir(join(repo, 'src'), { recursive: true });
+      await mkdir(join(repo, 'src'));
+      await writeFile(join(repo, '.gitignore'), '.aify-graph/\n');
       await writeFile(join(repo, 'src', 'a.js'), 'export function alpha() { return 1; }\n');
-      execFileSync('git', ['init', '-q'], { cwd: repo });
-      execFileSync('git', ['config', 'user.email', 't@t'], { cwd: repo });
-      execFileSync('git', ['config', 'user.name', 't'], { cwd: repo });
-      execFileSync('git', ['add', '-A'], { cwd: repo });
-      execFileSync('git', ['commit', '-qm', 'one'], { cwd: repo });
-      await ensureFresh({ repoRoot: repo });
+      git('init', '-q');
+      git('add', '-A');
+      git('commit', '-qm', 'one');
+      const graph = join(repo, '.aify-graph');
+      await mkdir(graph);
+      // Written by earlier versions or by a person: a name doesn't tell which.
+      const others = Object.fromEntries(['brief.md', 'brief.agent.md', 'unresolved-categorization.json', 'functionality.json', 'tasks.json', 'notes.md']
+        .map((name) => [name, `${name}, by hand\n`]));
+      for (const [name, text] of Object.entries(others)) await writeFile(join(graph, name), text);
 
-      // Move HEAD so the snapshot is genuinely behind the checkout.
-      await writeFile(join(repo, 'src', 'b.js'), 'export function beta() { return alpha(); }\n');
-      execFileSync('git', ['add', '-A'], { cwd: repo });
-      execFileSync('git', ['commit', '-qm', 'two'], { cwd: repo });
+      refresh('manual'); // a hook refreshes a graph and never starts one
+      await writeFile(join(repo, 'src', 'b.js'), 'export function beta() { return 2; }\n');
+      git('add', '-A');
+      git('commit', '-qm', 'two');
+      refresh('post-commit');
 
-      execFileSync(process.execPath, [join(REPO, 'scripts', 'reindex.mjs'), repo, 'test'], { stdio: 'ignore' });
-
-      // The graph caught up, and so did both files that are made from it.
-      const read = async (name) => JSON.parse(await readFile(join(repo, '.aify-graph', name), 'utf8'));
-      const manifest = await read('manifest.json');
-      expect(manifest.commit).toBe(execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim());
-      expect((await read('brief.json')).graph_indexed_at).toBe(manifest.indexedAt);
-      expect((await read('unresolved-categorization.json')).graph_indexed_at).toBe(manifest.indexedAt);
-
-      // And the brief really is on disk, not merely un-flagged.
-      const brief = await readFile(join(repo, '.aify-graph', 'brief.agent.md'), 'utf8');
-      expect(brief.length, 'agents read this file first — it must exist and be non-empty').toBeGreaterThan(0);
-      expect(brief, 'the brief must reflect the SECOND commit, not the first').toMatch(/beta/);
-    } finally {
-      try { await rm(repo, { recursive: true, force: true }); } catch { /* windows lock */ }
-    }
-  });
+      const manifest = JSON.parse(await readFile(join(graph, 'manifest.json'), 'utf8'));
+      expect(manifest.commit).toBe(git('rev-parse', 'HEAD'));
+      for (const [name, text] of Object.entries(others)) expect(await readFile(join(graph, name), 'utf8'), name).toBe(text);
+      expect((await readdir(graph)).filter((name) => name.startsWith('brief.')).sort()).toEqual(['brief.agent.md', 'brief.md']);
+      const log = await readFile(join(graph, 'hook.log'), 'utf8');
+      expect(log.match(/ (?:manual|post-commit): \d+N\/\d+E in \d+ms$/gmu)).toHaveLength(2);
+      expect(log).not.toMatch(/FAILED/u);
+      expect(git('status', '--porcelain')).toBe('');
+    } finally { await rm(repo, { recursive: true, force: true }); }
+  }, 60_000);
 
   it('★★ never fails the git operation — RUN, not grepped', async () => {
     // the field test's adjudication (2026-08-11) named this the highest-consequence miss of

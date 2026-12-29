@@ -23,7 +23,7 @@ describe('what counts as product source', () => {
 
   it('★★★ tests, evidence scripts, root config, dependencies, non-code and outside paths do not', () => {
     for (const rel of ['tests/unit/x.test.js', 'docs/evidence/a/run.mjs', 'vitest.config.js', 'node_modules/vitest/x.js',
-      '.aify-graph/brief.json', 'mcp/stdio/fixture.log', 'integrations/claude-code/skill/SKILL.md']) {
+      '.aify-graph/manifest.json', 'mcp/stdio/fixture.log', 'integrations/claude-code/skill/SKILL.md']) {
       expect(productSourcePath(at(rel)), rel).toBeNull();
     }
     expect(productSourcePath(join(REPO, '..', 'elsewhere', 'mcp', 'x.js'))).toBeNull();
@@ -34,7 +34,7 @@ describe('what counts as product source', () => {
 describe('who is reading', () => {
   it('★★★ a read made by test code counts; one made by product code or a module load does not', () => {
     const fromTest = stack(MECHANISM, `${at('tests/unit/query/x.test.js')}:9:3`);
-    const fromProduct = stack(MECHANISM, `generateBrief (${at('mcp/stdio/brief/generator.js')}:4:1)`, `${at('tests/unit/x.test.js')}:2:2`);
+    const fromProduct = stack(MECHANISM, `loadManifest (${at('mcp/stdio/freshness/manifest.js')}:4:1)`, `${at('tests/unit/x.test.js')}:2:2`);
     const moduleLoad = stack(MECHANISM, 'Module._extensions..js (node:internal/modules/cjs/loader:1:1)', `${at('tests/unit/x.test.js')}:2:2`);
     expect(readByTestCode(fromTest)).toBe(true);
     expect(readByTestCode(fromProduct)).toBe(false);

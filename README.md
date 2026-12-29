@@ -120,8 +120,6 @@ media
 out
 ```
 
-Sample feature overlay for Laravel: `docs/examples/functionality.sample.laravel.json`.
-
 ## More
 
 - [Known limitations](docs/known-limitations.md)
