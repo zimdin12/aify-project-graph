@@ -1,15 +1,8 @@
-// Run the full suite and land its log in the repo WITHOUT perturbing the run.
+// Run the full suite and keep its log in the checkout, where scripts/gated-push.mjs reads it.
 //
 //   node scripts/run-suite.mjs            # exits with vitest's real code
 //
-// ⛔ WHY THIS EXISTS. Un-ignoring docs/evidence/**/*.log put the suite log under version control —
-// correct, evidence must be reachable from git — and I kept writing it LIVE into the tracked tree.
-// The repo was then tracked-dirty during its own suite run, and packet-snapshot-line.test.js, which
-// compares `git diff` against the packet's `dirty=` field on the REAL repo, went red. The evidence
-// artifact had started perturbing the measurement it existed to record.
-//
-// "Never write into the tree while a suite measures it" is a rule I have to remember. This is the
-// door: the live handle is a scratch file, and only the FINISHED log is copied into the repo.
+// The log goes to .tmp/, which git ignores: nothing the run writes may change the tree that it measures.
 //
 // ⚠ The exit code is vitest's own, taken from the child process — not from a pipeline, a wrapper, or
 // a harness summary. A harness notification has twice reported "exit code 0" for a RED suite in this
@@ -23,7 +16,8 @@ import { classifyRunIntegrity } from './lib/suite-run-integrity.mjs';
 import { readTreeChanges } from './lib/tree-changes.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
-const DEST = join(REPO, 'docs/evidence/suite/latest.log');
+const KEPT = '.tmp/suite';
+const DEST = join(REPO, KEPT, 'latest.log');
 const SCRATCH = join(tmpdir(), `apg-suite-${process.pid}-${Date.now()}.log`);
 // ⛔ A SKIP IS A SILENCE, AND THE LOG USED TO COUNT IT WITHOUT NAMING IT.
 //
@@ -49,29 +43,16 @@ mkdirSync(dirname(DEST), { recursive: true });
 // read 445/3686 as this run's result for a tree that already contained a new 4-test file; only the
 // counts failing to move exposed it. A stale PASS and a fresh PASS look identical.
 //
-// ⚠ The obvious fix — blank the destination at start — is WRONG HERE, and I wrote it before catching
-// it: latest.log is TRACKED, so writing to it mid-run makes the tree tracked-dirty and turns
-// packet-snapshot-line red. That is the very defect this script exists to prevent.
-//
-// So the file is still written only at the end, and it NAMES ITS COMMIT. A reader checks that header
-// against HEAD: a log for another commit is visibly stale rather than silently authoritative.
+// So the log NAMES ITS COMMIT. A reader checks that against HEAD: a log for another commit is visibly stale rather than
+// silently authoritative.
 const headAtStart = (() => {
   try {
     return execFileSync('git', ['-C', REPO, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   } catch { return 'unknown'; }
 })();
 
-// ⛔ REFUSE TO RUN ON A TRACKED-DIRTY TREE.
+// ⛔ REFUSE TO RUN ON A DIRTY TREE: the verdict names a commit, so the tree must be that commit.
 //
-// This script copies the finished log to a TRACKED path, so every completed run leaves the tree
-// dirty until that log is committed. Start the next run before committing and the suite measures a
-// dirty repo — `packet-snapshot-line.test.js` compares `git diff` against the packet's `dirty=` field
-// on the REAL repo and goes red. Observed 2026-09-02: run 1 left latest.log modified, run 2 failed
-// on exactly that, for a reason that had nothing to do with the code under test.
-//
-// The earlier fix stopped the log being written DURING a run. This closes the other half — the log
-// left over AFTER one. A self-inflicted red is worse than a missing check: it burns eleven minutes
-// and looks like a real defect.
 // ⭐ FUNCTIONS, NOT ONE-SHOTS, because the END of the run needs the same two readings. The entry
 // check below and the integrity check afterwards must ask the identical question, or they can
 // disagree about what "dirty" means and the disagreement would look like a defect in the code.
@@ -97,8 +78,8 @@ if (dirty === null || dirty.length > 0) {
     ? 'REFUSED: git could not report the tree, so nothing says what the suite would measure.'
     : 'REFUSED: the tree has tracked changes or untracked files, so the suite would measure a dirty repo.');
   for (const { mark, path } of dirty ?? []) console.error(`  ${mark} ${path}`);
-  console.error('\nCommit them, or move untracked files out of the checkout, then re-run. The previous run\'s log is'
-    + ' the usual tracked culprit; a test file for the next change is the usual untracked one.');
+  console.error('\nCommit them, or move untracked files out of the checkout, then re-run. '
+    + 'A test file for the next change is the usual untracked one.');
   process.exit(2);
 }
 
@@ -126,7 +107,7 @@ function namedSkips() {
   return `\nSKIPPED TESTS (${skipped.length}) — a skip is not a pass:\n${skipped.join('\n')}\n`;
 }
 
-// Strip ANSI: no raw escape codes may reach a tracked file, and a stripped log stays greppable.
+// Strip ANSI: a stripped log stays greppable.
 const ANSI = /\x1b\[[0-9;]*m/g;
 const out = createWriteStream(SCRATCH);
 const write = (chunk) => out.write(String(chunk).replace(ANSI, ''));
@@ -148,7 +129,7 @@ child.on('close', (code) => {
     appendFileSync(SCRATCH, `\nSUITE FOR COMMIT ${headAtStart}\nFINISHED ${new Date().toISOString()}\nVITEST_EXIT=${code}\n`);
     copyFileSync(SCRATCH, DEST);
     rmSync(SCRATCH, { force: true }); // the finished repo log is the record
-    console.log(`suite exit ${code} — log copied to docs/evidence/suite/latest.log`);
+    console.log(`suite exit ${code} — log copied to ${KEPT}/latest.log`);
 
     // ⛔⛔ DID THE TREE HOLD STILL? The entry check refuses a dirty START and then never looks again,
     // so a run can begin at one commit and finish against a tree three commits later while still
@@ -159,15 +140,13 @@ child.on('close', (code) => {
       headAtStart,
       headAtEnd: readHead(),
       dirtyAtEnd: readDirty()?.map((row) => row.path) ?? null,
-      // The completed log was copied above. JSON retention happens only after this integrity measurement.
-      expectedWrites: ['docs/evidence/suite/latest.log'],
     });
     if (code === 0 && integrity.valid) {
       rmSync(RESULTS_JSON, { force: true });
     } else if (existsSync(RESULTS_JSON)) {
       // A failed run's JSON identifies unreported files. Three RPC-timeout runs lost that evidence on 2026-11-13.
       // Retain invalid runs too: vitest exiting zero is not enough to call a moving-tree run green.
-      const retained = `docs/evidence/suite/${basename(RESULTS_JSON)}`;
+      const retained = `${KEPT}/${basename(RESULTS_JSON)}`;
       copyFileSync(RESULTS_JSON, join(REPO, retained)); // temp and repo may be on different volumes
       rmSync(RESULTS_JSON); // remove only the temp copy after retention succeeds
       console.log(`failed-run JSON report retained at ${retained}`);
@@ -175,13 +154,13 @@ child.on('close', (code) => {
     if (!integrity.valid) {
       console.error(`\n⛔ VOID — ${integrity.reason}.`);
       console.error('This run measured a moving target, so its exit code says nothing about any commit.');
-      console.error('Do not commit this log as evidence and do not push on it. Re-run on a quiet tree.');
+      console.error('Do not push on it. Re-run on a quiet tree.');
       process.exit(3);
     }
 
     console.log(`verdict is for commit ${headAtStart}`);
     console.log(code === 0
-      ? 'GREEN. Commit the log with the work it vouches for, then push.'
+      ? 'GREEN. Push this commit.'
       : 'RED. Do not push. Read VITEST_EXIT in the log, not any harness summary.');
     process.exit(code);
   });

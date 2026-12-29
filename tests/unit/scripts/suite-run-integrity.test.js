@@ -51,29 +51,6 @@ describe('a suite verdict is void unless the tree held still for the whole run',
     expect(r.reason).toBeNull();
   });
 
-  it('★★★ THE RUN\'S OWN LOG DOES NOT VOID THE RUN', () => {
-    // ⛔ CAUGHT BEFORE SHIPPING, AND IT WOULD HAVE VOIDED EVERY RUN. run-suite copies the finished
-    // log to a TRACKED path and only then reads the end state, so `latest.log` is always dirty at
-    // that moment. A guard that fires on every run is worse than no guard: it trains the reader to
-    // ignore it, and this repository has torn out an always-on caveat before.
-    const r = classifyRunIntegrity({
-      headAtStart: SHA_A,
-      headAtEnd: SHA_A,
-      dirtyAtEnd: ['docs/evidence/suite/latest.log'],
-      expectedWrites: ['docs/evidence/suite/latest.log'],
-    });
-    expect(r.valid, 'the log the run writes by design is not evidence the tree moved').toBe(true);
-
-    // ⭐ AND ONLY THAT FILE IS FORGIVEN. Anything else changing alongside it still voids, or the
-    // exemption would be a hole wide enough to hide the original defect in.
-    expect(classifyRunIntegrity({
-      headAtStart: SHA_A,
-      headAtEnd: SHA_A,
-      dirtyAtEnd: ['docs/evidence/suite/latest.log', 'mcp/stdio/query/verbs/callers.js'],
-      expectedWrites: ['docs/evidence/suite/latest.log'],
-    }).valid).toBe(false);
-  });
-
   it('★★★ an UNKNOWABLE end state voids rather than passes', () => {
     // ⛔ If git cannot be read at the end, the run is not thereby clean. Unknown fails closed here
     // like every other gate in this repository: a verdict is an attested fact, and this one could

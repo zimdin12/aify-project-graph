@@ -11,20 +11,19 @@
 // relied on me remembering. A rule with no instrument is a rule with a failure rate.
 //
 // ⚠ IT READS THE LOG, NEVER AN EXIT STATUS. `run-suite` writes `SUITE FOR COMMIT <sha>` and
-// `VITEST_EXIT=<n>` into docs/evidence/suite/latest.log. Both are needed: the harness notification
+// `VITEST_EXIT=<n>` into .tmp/suite/latest.log. Both are needed: the harness notification
 // has reported "exit code 0" for a RED suite, and a pipe through `tail` has masked a refusal — both
 // observed in this repo. The log is the only channel that has not lied.
+//
+// The log is of this checkout and git ignores it, so the tested commit itself is pushed. Until 2026-12-29 it was
+// committed, and every merge needed a second commit that held nothing else.
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
-const LOG = join(REPO, 'docs/evidence/suite/latest.log');
-
-// The ONLY file a commit may touch and still count as "already measured": the suite log itself,
-// which is written BY the run it records. Anything else is content the suite never saw.
-export const EVIDENCE_ONLY = new Set(['docs/evidence/suite/latest.log']);
+const LOG = join(REPO, '.tmp/suite/latest.log');
 
 export function readStamp(text) {
   const sha = text.match(/SUITE FOR COMMIT ([0-9a-f]{7,40})/)?.[1] ?? null;
@@ -33,27 +32,16 @@ export function readStamp(text) {
 }
 
 /**
- * Decide whether HEAD is covered by the stamped run.
+ * Decide whether HEAD is the commit that the stamped run measured.
  *
  * ⚠ PURE, so it is testable without a git repo or a push. The caller supplies what git observed.
  */
-export function verdict({ stamp, headSha, commitsAfterStamp, stampIsAncestor }) {
+export function verdict({ stamp, headSha }) {
   if (!stamp.sha) return { ok: false, why: 'no SUITE FOR COMMIT stamp in the suite log — no run to trust' };
   if (stamp.exit === null) return { ok: false, why: 'no VITEST_EXIT in the suite log — the run did not finish' };
   if (stamp.exit !== 0) return { ok: false, why: `the last suite was RED (VITEST_EXIT=${stamp.exit})` };
-  if (stamp.sha === headSha) return { ok: true, why: `HEAD is the measured commit (${headSha.slice(0, 7)})` };
-  if (!stampIsAncestor) {
-    return { ok: false, why: `the stamped commit ${stamp.sha.slice(0, 7)} is NOT an ancestor of HEAD — `
-      + 'that log describes a different line of history' };
-  }
-  // ⛔ A commit after the stamp is allowed ONLY if it touches nothing but the suite log. That is the
-  // evidence commit, produced by the very run being trusted. Everything else is unmeasured content.
-  const unmeasured = commitsAfterStamp.filter((c) => !c.files.every((f) => EVIDENCE_ONLY.has(f)));
-  if (unmeasured.length > 0) {
-    return { ok: false, why: `${unmeasured.length} commit(s) after the measured one change files the `
-      + `suite never saw: ${unmeasured.map((c) => `${c.sha.slice(0, 7)} (${c.files.slice(0, 3).join(', ')})`).join('; ')}` };
-  }
-  return { ok: true, why: `HEAD is ${commitsAfterStamp.length} evidence-only commit(s) past the measured ${stamp.sha.slice(0, 7)}` };
+  if (stamp.sha !== headSha) return { ok: false, why: `the suite ran on ${stamp.sha.slice(0, 7)}, and HEAD is ${headSha.slice(0, 7)}` };
+  return { ok: true, why: `HEAD is the measured commit (${headSha.slice(0, 7)})` };
 }
 
 /**
@@ -81,27 +69,13 @@ function git(...args) {
 
 function main() {
   if (!existsSync(LOG)) {
-    console.error('REFUSED: no suite log at docs/evidence/suite/latest.log. Run scripts/run-suite.mjs first.');
+    console.error('REFUSED: no suite log at .tmp/suite/latest.log. Run scripts/run-suite.mjs first.');
     process.exit(2);
   }
-  const stamp = readStamp(readFileSync(LOG, 'utf8'));
-  const headSha = git('rev-parse', 'HEAD');
-
-  let stampIsAncestor = false;
-  try { git('merge-base', '--is-ancestor', stamp.sha ?? 'HEAD', 'HEAD'); stampIsAncestor = true; }
-  catch { stampIsAncestor = false; }
-
-  const commitsAfterStamp = stamp.sha && stampIsAncestor && stamp.sha !== headSha
-    ? git('rev-list', `${stamp.sha}..HEAD`).split('\n').filter(Boolean).map((sha) => ({
-      sha,
-      files: git('show', '--name-only', '--format=', sha).split('\n').filter(Boolean),
-    }))
-    : [];
-
-  const { ok, why } = verdict({ stamp, headSha, commitsAfterStamp, stampIsAncestor });
+  const { ok, why } = verdict({ stamp: readStamp(readFileSync(LOG, 'utf8')), headSha: git('rev-parse', 'HEAD') });
   if (!ok) {
     console.error(`REFUSED TO PUSH: ${why}`);
-    console.error('\nRun `node scripts/run-suite.mjs`, commit the log, then push.');
+    console.error('\nRun `node scripts/run-suite.mjs`, then push.');
     console.error('This rule has no docs-only exemption — it was broken exactly once by assuming one.');
     process.exit(2);
   }

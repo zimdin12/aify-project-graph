@@ -44,14 +44,9 @@ export function getDirtyFileEntriesSync(repoRoot) {
       path: normalizeRepoRelativePath(entry.path),
     }))
     .filter((entry) => entry.path)
-    // ⛔ ONLY WALK OUTPUT IS RE-FILTERED. Measured on this repository before the fix, on an otherwise
-    // clean tree: `git status --porcelain` reported " M docs/evidence/suite/latest.log" and this
-    // function returned []. `.gitignore` carries `*.log` at line 4 and the negation
-    // `!docs/evidence/suite/*.log` at line 11 — written deliberately so suite evidence could be
-    // committed. Git honours that negation; `pathContainsIgnoredDir` does not, so the file this
-    // project uses as its own push evidence was invisible to the freshness machinery and
-    // `graph_packet` rendered `dirty=0` on a dirty tree. A dirty count that reads LOW is the
-    // fail-open direction: it tells an agent the snapshot agrees with the source when it does not.
+    // ⛔ ONLY WALK OUTPUT IS RE-FILTERED. What git named itself is already right by git's own rules, and
+    // `pathContainsIgnoredDir` knows no negations (`!kept/*.log`): it once hid a changed, tracked file. A dirty count that
+    // reads LOW is the fail-open direction: it tells an agent the snapshot agrees with the source when it does not.
     .filter((entry) => !pathContainsIgnoredDir(entry.path, entry.fromExpansion ? ignoredDirs() : ownIgnores))
     // `fromExpansion` is internal routing, not part of this function's contract.
     .map(({ fromExpansion, ...entry }) => entry);

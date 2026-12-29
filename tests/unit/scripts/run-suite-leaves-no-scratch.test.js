@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { exec, run } from '../../helpers/run-async.js';
 import { fileURLToPath } from 'node:url';
+import { readTreeChanges } from '../../../scripts/lib/tree-changes.mjs';
 
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
 let base; let clone; let temp;
@@ -41,7 +42,7 @@ function runWith(exit, dirty = false) {
   return run(process.execPath, [join(clone, 'scripts', 'run-suite.mjs')], { cwd: clone, encoding: 'utf8', env, timeout: 90_000 });
 }
 const scratch = () => readdirSync(temp).filter((f) => f.startsWith('apg-suite-'));
-const evidenceDir = () => join(clone, 'docs', 'evidence', 'suite');
+const evidenceDir = () => join(clone, '.tmp', 'suite');
 const jsonEvidence = () => readdirSync(evidenceDir()).filter((f) => /^apg-suite-.*\.json$/u.test(f));
 
 describe('run-suite scratch cleanup and failed-run evidence', () => {
@@ -49,6 +50,7 @@ describe('run-suite scratch cleanup and failed-run evidence', () => {
     const run = await runWith(0);
     expect(run.status, run.stderr).toBe(0);
     expect(readFileSync(join(evidenceDir(), 'latest.log'), 'utf8')).toContain('VITEST_EXIT=0');
+    expect(readTreeChanges(clone), 'the log leaves the tested commit as it was, so that commit can be pushed').toEqual({ tracked: [], untracked: [] });
     expect(scratch()).toEqual([]);
     expect(jsonEvidence()).toEqual([]);
   }, 120_000);
@@ -60,7 +62,7 @@ describe('run-suite scratch cleanup and failed-run evidence', () => {
     const reports = jsonEvidence();
     expect(reports).toHaveLength(1);
     expect(readFileSync(join(evidenceDir(), reports[0]), 'utf8')).toBe(REPORT);
-    expect(run.stdout).toContain(`docs/evidence/suite/${reports[0]}`);
+    expect(run.stdout).toContain(`.tmp/suite/${reports[0]}`);
     expect(scratch(), 'the failure report is retained in the repo, not leaked in temp').toEqual([]);
   }, 120_000);
 

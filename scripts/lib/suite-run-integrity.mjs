@@ -17,11 +17,10 @@
  * @param {string} args.headAtStart  HEAD when the run began, or 'unknown'
  * @param {string} args.headAtEnd    HEAD when it finished, or 'unknown'
  * @param {string[]|null} args.dirtyAtEnd  tracked-dirty paths at the end, null if unreadable
- * @param {string[]} [args.expectedWrites] paths the run writes BY DESIGN, which do not void it
  * @returns {{valid: boolean, reason: string|null}}
  */
 export function classifyRunIntegrity({
-  headAtStart, headAtEnd, dirtyAtEnd, expectedWrites = [],
+  headAtStart, headAtEnd, dirtyAtEnd,
 } = {}) {
   const short = (s) => String(s ?? '').slice(0, 7);
 
@@ -44,19 +43,11 @@ export function classifyRunIntegrity({
     };
   }
 
-  // ⛔ THE RUN'S OWN OUTPUT IS NOT EVIDENCE THE TREE MOVED. `run-suite` copies the finished log to a
-  // TRACKED path and only then reads the end state, so that file is ALWAYS dirty at this moment.
-  // Without this exemption the guard would void every single run — and a guard that fires on
-  // everything is worse than none, because it teaches the reader to skip it.
-  //
-  // ⚠ Only the named paths are forgiven. Anything changing alongside them still voids, or the
-  // exemption becomes a hole wide enough to hide the original defect in.
-  const unexpected = dirtyAtEnd.filter((f) => !expectedWrites.includes(f));
-  if (unexpected.length > 0) {
+  if (dirtyAtEnd.length > 0) {
     return {
       valid: false,
-      reason: `${unexpected.length} tracked file(s) changed during the run (${unexpected.slice(0, 5).join(', ')}`
-        + `${unexpected.length > 5 ? ', …' : ''}), so the suite did not measure one fixed tree`,
+      reason: `${dirtyAtEnd.length} tracked file(s) changed during the run (${dirtyAtEnd.slice(0, 5).join(', ')}`
+        + `${dirtyAtEnd.length > 5 ? ', …' : ''}), so the suite did not measure one fixed tree`,
     };
   }
 
