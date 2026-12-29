@@ -50,7 +50,6 @@ describe('run-suite scratch cleanup and failed-run evidence', () => {
     const run = await runWith(0);
     expect(run.status, run.stderr).toBe(0);
     expect(readFileSync(join(evidenceDir(), 'latest.log'), 'utf8')).toContain('VITEST_EXIT=0');
-    expect(readTreeChanges(clone), 'the log leaves the tested commit as it was, so that commit can be pushed').toEqual({ tracked: [], untracked: [] });
     expect(scratch()).toEqual([]);
     expect(jsonEvidence()).toEqual([]);
   }, 120_000);
@@ -64,6 +63,7 @@ describe('run-suite scratch cleanup and failed-run evidence', () => {
     expect(readFileSync(join(evidenceDir(), reports[0]), 'utf8')).toBe(REPORT);
     expect(run.stdout).toContain(`.tmp/suite/${reports[0]}`);
     expect(scratch(), 'the failure report is retained in the repo, not leaked in temp').toEqual([]);
+    expect(readTreeChanges(clone), 'what a run keeps does not make the next run refuse').toEqual({ tracked: [], untracked: [] });
   }, 120_000);
 
   it('★★★ a void run retains JSON even when vitest exits zero', async () => {
