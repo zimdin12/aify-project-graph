@@ -21,10 +21,11 @@ import { selectCppPrewarmFiles } from '../../code-intel/prewarm/cpp.js';
 import { openExistingDb } from '../../storage/db.js';
 import { applyEvidenceContract, negotiateEvidenceContract, DEFAULT_EVIDENCE_CONTRACT_VERSION } from '../evidence-contract-negotiation.js';
 import { classifyCause, pinsStickyDegraded } from '../cause-classification.js';
+import { apgCommand } from '../../apg-command.js';
 
 const HINTS = {
   language_unsupported: 'no live LSP session registered for this language; supported: cpp, typescript/javascript, python',
-  language_server_missing: 'install the language server (e.g. clangd) and ensure it is on PATH; run `apg code-intel doctor` for details',
+  language_server_missing: `install the language server (e.g. clangd) and ensure it is on PATH; for details: ${apgCommand('code-intel doctor')}`,
   internal_error: 'see message'
 };
 

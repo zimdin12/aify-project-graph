@@ -1,6 +1,7 @@
 // The links a language server confirmed. A build removes them with every other link, but the records of the collections
 // they came from stay, so they can be put back without asking the server again, while they are still true.
 import { extname } from 'node:path';
+import { apgCommand } from '../apg-command.js';
 import { collectionsWithStanding } from '../code-intel/collected-from.js';
 import { listCollections } from '../code-intel/query.js';
 import { resynthesizeLspEdgesFromCollection } from '../ingest/code-intel/importer.js';
@@ -47,7 +48,8 @@ export function lostVerifiedLinks(before, after, commit) {
   const stillConfirmed = Object.keys(after).filter((language) => !languages.includes(language)).sort();
   const lost = languages.map((language) => `${language} (${before[language]} before, ${after[language] ?? 0} now)`).join(', ');
   const kept = stillConfirmed.length ? ` The links of ${stillConfirmed.join(', ')} stay confirmed.` : '';
-  const hint = `run apg code-intel collect for ${languages.join(', ')}: files changed since the last collection, so [lsp✓] links went: ${lost}. Callers they confirmed are heuristic-only until then.${kept}`;
+  const again = languages.map((language) => apgCommand(`code-intel collect ${language} --scope all --import`)).join(' ; ');
+  const hint = `files changed since the last collection, so [lsp✓] links went: ${lost}. Callers they confirmed are heuristic-only until the project is collected again, in its folder: ${again}.${kept}`;
   console.warn(`[aify-project-graph] this build DROPPED LSP-verified links (HEAD is ${String(commit).slice(0, 7)}): ${hint}`);
   return { languages, stillConfirmed, before, after, currentCommit: commit, hint };
 }

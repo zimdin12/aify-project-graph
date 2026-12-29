@@ -19,6 +19,8 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ### Changed
 
+- **Advice in an answer can be run as written.** It said `apg index` or `apg code-intel doctor`, and `apg` is on no PATH. Now each
+  command starts with `node` and the full path, from one place in the code.
 - **A callers question for a C++ method by its name alone is answered.** The line in the header and the body in the source file
   are one method, but the question was refused as naming two declarations. On two C++ projects that was 1,133 of 2,227
   refused names. Overloads, methods of two classes and free functions of one name are still refused, with the candidates.

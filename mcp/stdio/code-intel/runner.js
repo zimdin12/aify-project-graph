@@ -1,3 +1,4 @@
+import { apgCommand } from '../apg-command.js';
 import { newCollectionId } from './lsp-records.js';
 import { getProvider } from './providers/index.js';
 import { recordingUncommitted } from './collected-from.js';
@@ -7,7 +8,7 @@ const HINTS = {
   provider_missing: 'install the relevant provider tool (e.g. clangd) and add it to PATH, or set --no-code-intel to silence',
   compile_db_missing: 'compile_commands.json not found at projectRoot; run cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON or set --no-code-intel to silence',
   language_unsupported: 'language not supported by any registered provider',
-  wrapper_failed: 'apg code-intel wrapper exited non-zero; run `apg code-intel doctor <language>` for details',
+  wrapper_failed: `the code-intel wrapper exited non-zero; for details: ${apgCommand('code-intel doctor <language>')}`,
   language_server_missing: 'language server binary missing on PATH; doctor reports the resolution chain',
   language_server_timeout: 'language server did not respond within startup window; retry or check resource limits',
   internal_error: 'unexpected provider failure; see message and provider logs'
