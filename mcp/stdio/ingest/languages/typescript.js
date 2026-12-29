@@ -1,44 +1,8 @@
 import { treeSitterExtensions } from '../../language-registry.js';
-import { posix } from 'node:path';
 import TypeScript from 'tree-sitter-typescript';
 import { extractDecoratorReferences } from '../extractors/decorators.js';
 import { augmentJsImports } from '../js-import-evidence.js';
-import { arrowFnSymbolInfo, markDefaultExport } from './_js_symbols.js';
-
-function normalizeImportSource(text, filePath) {
-  const raw = text.trim();
-  if (!raw) return '';
-  if (raw.startsWith('.')) {
-    const resolved = posix.normalize(posix.join(posix.dirname(filePath), raw));
-    return resolved.replace(/^\.\//u, '');
-  }
-  return raw;
-}
-
-function extractImportTargets({ node, source, filePath }) {
-  const importClause = node.namedChildren.find((child) => child.type === 'import_clause');
-  const sourceNode = node.namedChildren.find((child) => child.type === 'string');
-  const sourceFragment = sourceNode?.namedChildren.find((child) => child.type === 'string_fragment');
-  const importSource = normalizeImportSource(
-    source.slice(sourceFragment?.startIndex ?? 0, sourceFragment?.endIndex ?? 0),
-    filePath,
-  );
-
-  if (!importSource) return [];
-  const targets = [importSource];
-  if (!importClause) return targets;
-
-  const namedImports = importClause.namedChildren.find((child) => child.type === 'named_imports');
-  if (namedImports) {
-    for (const nameNode of namedImports.namedChildren
-      .filter((child) => child.type === 'import_specifier')
-      .map((specifier) => specifier.namedChildren[0])
-      .filter(Boolean)) {
-      targets.push(`${importSource}.${source.slice(nameNode.startIndex, nameNode.endIndex)}`);
-    }
-  }
-  return targets;
-}
+import { arrowFnSymbolInfo, markDefaultExport, importedPath } from './_js_symbols.js';
 
 function postExtractTypeScript({ tree, source, filePath, nodes, refs, fileNode }) {
   const decorators = extractDecoratorReferences({
@@ -79,7 +43,7 @@ export default {
     { type: 'Type', nodeTypes: ['interface_declaration', 'type_alias_declaration', 'enum_declaration'], field: 'name' },
   ],
   refs: {
-    imports: [{ nodeTypes: ['import_statement'], extractTargets: extractImportTargets }],
+    imports: [{ nodeTypes: ['import_statement'], extractTargets: importedPath }],
     // `new Foo()` is a call site too — capture the constructor so graph_callers
     // on a class surfaces its instantiation sites (audit W3, codegraph d0e6499).
     calls: [

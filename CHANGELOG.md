@@ -19,6 +19,10 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ### Changed
 
+- **An import leads only to what it can name.** `#include <limits>` led to a function `limits` of the project, `import path from
+  "path"` to a function `path`, and Python's `import math` to a folder `math`. In four projects 722 such links are gone. A C++
+  or shader include now always leads to the file itself, and Python and Ruby find a script beside the importing one.
+  The extractor has a new version, so each graph is built once from scratch at its next refresh.
 - **A callers question for a C++ method by its name alone is answered.** The line in the header and the body in the source file
   are one method, but the question was refused as naming two declarations. On two C++ projects that was 1,133 of 2,227
   refused names. Overloads, methods of two classes and free functions of one name are still refused, with the candidates.

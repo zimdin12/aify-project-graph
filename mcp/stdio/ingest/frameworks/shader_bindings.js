@@ -199,6 +199,7 @@ export const shaderBindingsPlugin = createFrameworkPlugin({
           confidence: 0.75,
           provenance: 'EXTRACTED',
           extractor: 'shader-bindings',
+          language: 'glsl',
         });
       }
     }
