@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSchema, SCHEMA_VERSION } from '../../../mcp/stdio/storage/schema.js';
+import { ensurePublicationTables } from '../../../mcp/stdio/storage/publication-schema.js';
 
 describe('schema', () => {
   let dir, db;
@@ -65,6 +66,27 @@ describe('schema', () => {
       'idx_edges_to',
       'idx_edges_relation',
     ]));
+  });
+
+  it('takes the tables of the retired viewer out of a graph that has them, and keeps the graph', () => {
+    createSchema(db);
+    ensurePublicationTables(db);
+    db.exec(`
+      CREATE VIRTUAL TABLE nodes_fts USING fts5(id UNINDEXED, label);
+      CREATE TRIGGER nodes_fts_after_insert AFTER INSERT ON nodes BEGIN INSERT INTO nodes_fts (id, label) VALUES (new.id, new.label); END;
+      CREATE TRIGGER nodes_fts_after_delete AFTER DELETE ON nodes BEGIN DELETE FROM nodes_fts WHERE id = old.id; END;
+      CREATE TRIGGER nodes_fts_after_update AFTER UPDATE OF label ON nodes BEGIN DELETE FROM nodes_fts WHERE id = old.id; END;
+      CREATE TABLE structural_digest (commit_sha TEXT PRIMARY KEY);
+      INSERT INTO nodes (id, type, label) VALUES ('a', 'Function', 'kept');
+      INSERT INTO graph_generation (id, generation, committed_at) VALUES (1, 7, '2026-01-01') ON CONFLICT DO UPDATE SET generation = 7;
+    `);
+    const retired = () => db.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'nodes_fts%' OR name = 'structural_digest'").pluck().all();
+    expect(retired(), 'control: the old graph has them').toEqual(expect.arrayContaining(['nodes_fts', 'nodes_fts_after_insert', 'nodes_fts_after_delete', 'nodes_fts_after_update', 'structural_digest']));
+    createSchema(db);
+    expect(retired()).toEqual([]);
+    db.exec("INSERT INTO nodes (id, type, label) VALUES ('b', 'Function', 'new')");
+    expect(db.prepare('SELECT label FROM nodes ORDER BY id').pluck().all()).toEqual(['kept', 'new']);
+    expect(db.prepare('SELECT generation FROM graph_generation').pluck().get()).toBe(7);
   });
 
   it('exports a numeric SCHEMA_VERSION', () => {
