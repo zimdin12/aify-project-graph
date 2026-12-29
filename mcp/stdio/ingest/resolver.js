@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
-import { resolveImportSpecifier, probeWithExtensions } from './import-resolution.js';
+import { resolveImportSpecifier } from './import-resolution.js';
+import { canBeImported, fileNodeAmong, importedJsFile } from './import-targets.js';
 import { COMMON_NAMES } from './denylist.js';
 // The parameter-list normaliser the query layer uses to split overloads, so binding and lookup agree on one method.
 import { normalizedParamList } from '../query/param-signature.js';
@@ -244,6 +245,7 @@ function buildResolvers(db) {
 
   // The plus sign keeps SQLite on the few nodes of the path instead of every File node.
   const findFile = db.raw.prepare("SELECT * FROM nodes WHERE file_path = ? AND +type = 'File'");
+  const findInPath = db.raw.prepare('SELECT * FROM nodes WHERE file_path = ?');
 
   // Audit 2026-06-12 W3 (graphify 6dc23db): the symbol a file `export default`s,
   // so a renamed default import binds to it regardless of the local alias.
@@ -292,6 +294,7 @@ function buildResolvers(db) {
   };
   const nodesByExactQname = once((qname) => normalizeRows(findByExactQname.all(qname)));
   const nodesByLabel = once((label) => normalizeRows(findByLabel.all(label)));
+  const fileAtPath = once((path) => fileNodeAmong(normalizeRows(findInPath.all(path)), path));
   const nodesByFilePathSuffix = once((target) => normalizeRows(findByFilePathSuffix.all(target, `%/${target}`)));
 
   const pendingNodes = [];
@@ -487,6 +490,8 @@ function buildResolvers(db) {
         pendingByLabel.get(label) ?? [],
       );
     },
+    /** The node that stands for the file itself: package.json has no File node, but a Config node. */
+    findFileLevel: fileAtPath,
     findFile(path) {
       return normalizeRows(findFile.all(path))[0] ?? null;
     },
@@ -674,21 +679,30 @@ function phpClassDeclaredBy(match, ref, resolvers) {
 const isInclude = (ref) => ref.relation === 'IMPORTS' && refLanguageFamily(ref) === 'c_cpp';
 
 /**
- * The file that an include written with `./` or `../` names from the folder of the including file. Only for an include that
- * nothing else fits: for `<../x.h>` a compiler starts at the include folders.
+ * The file that an import names from the folder of its own file, only when nothing else fits: an include written with `./`
+ * or `../` (for `<../x.h>` a compiler starts at the include folders), a Python script beside this one, or a Ruby file.
  */
-function includedByRelativePath(ref, resolvers) {
+function importedFromItsFolder(ref, resolvers) {
+  if (ref.relation !== 'IMPORTS') return null;
   const written = normalizeExternalTarget(ref.target);
-  return isInclude(ref) && /^\.\.?\//u.test(written) ? resolvers.findFile(posix.join(posix.dirname(ref.source_file), written)) : null;
+  const path = {
+    c_cpp: /^\.\.?\//u.test(written) ? written : null,
+    python: /^\w+$/u.test(written) ? `${written}.py` : null,
+    ruby: `${written.replace(/\.rb$/u, '')}.rb`,
+  }[refLanguageFamily(ref)];
+  return path ? resolvers.findFile(posix.join(posix.dirname(ref.source_file), path)) : null;
 }
 
 /**
- * What of `matches` the reference can mean: its own language, and for an include never the including file. gate.cpp and
- * gate.h have the same module name, so by name alone `#include "gate.h"` in gate.cpp also fits gate.cpp.
+ * What of `matches` the reference can mean: its own language, and for an import only what an import there can name. An
+ * include is never the including file: gate.cpp and gate.h have the same module name.
  */
 function possibleTargets(matches, ref) {
-  const ofLanguage = filterByLanguageFamily(matches, ref);
-  return isInclude(ref) ? ofLanguage.filter((node) => node.file_path !== ref.source_file) : ofLanguage;
+  if (ref.relation !== 'IMPORTS') return filterByLanguageFamily(matches, ref);
+  const family = refLanguageFamily(ref);
+  const written = normalizeExternalTarget(ref.target);
+  const importable = matches.filter((node) => canBeImported(node, { family, written, nodeFamily: languageFamily(node.language) }));
+  return filterByLanguageFamily(isInclude(ref) ? importable.filter((node) => node.file_path !== ref.source_file) : importable, ref);
 }
 
 function resolveTarget(ref, resolvers, importContext = null) {
@@ -705,6 +719,12 @@ function resolveTarget(ref, resolvers, importContext = null) {
       : (preferProximate(filePathMatches, ref.source_file) ?? filePathMatches[0] ?? null);
     if (filePathMatch) return { node: filePathMatch, provenance: pickProvenance(filePathMatches, 'INFERRED') };
     return null;
+  }
+
+  if (ref.relation === 'IMPORTS' && importContext && refLanguageFamily(ref) === 'js_ts') {
+    const path = importedJsFile(ref.target, ref.source_file, importContext);
+    const node = path === null ? null : resolvers.findFileLevel(path);
+    return node ? { node, provenance: 'EXTRACTED' } : null;
   }
 
   const memberTarget = splitMemberTarget(ref.target);
@@ -738,39 +758,9 @@ function resolveTarget(ref, resolvers, importContext = null) {
   // because File qnames are normalized differently. Covers the biggest
   // unresolved bucket on echoes (63% of sampled refs).
   if (ref.relation === 'IMPORTS' && /[\\/]/u.test(ref.target)) {
-    const filePathMatches = resolvers.findByFilePathSuffix(ref.target);
+    const filePathMatches = possibleTargets(resolvers.findByFilePathSuffix(ref.target), ref);
     const filePathMatch = preferProximate(filePathMatches, ref.source_file);
     if (filePathMatch) return { node: filePathMatch, provenance: pickProvenance(filePathMatches, 'INFERRED') };
-  }
-
-  // P3-1: JS/TS IMPORTS extension-probe + tsconfig path-alias resolution.
-  // The extractor emits relative imports as extensionless `dir/foo` and leaves
-  // alias specifiers (`@/foo`, `~/foo`) raw. Neither matches a File node whose
-  // path is `dir/foo.js`. Probe the candidate fileset (TS/JS/index ladder) and
-  // tsconfig aliases to recover the real file, then attach to its File node.
-  // Additive: only fires for currently-unresolved IMPORTS and only ever yields
-  // a path that EXISTS in the candidate set, so it cannot create a wrong edge.
-  if (ref.relation === 'IMPORTS' && importContext
-    && (ref.extractor === 'javascript' || ref.extractor === 'typescript')) {
-    // Two shapes reach here: a normalized relative path (`dir/foo`, no leading
-    // dot) and a raw alias/bare specifier (`@/foo`). probeWithExtensions covers
-    // the former directly; resolveImportSpecifier covers aliases (and re-probes
-    // the former harmlessly).
-    let repoRelFile = probeWithExtensions(ref.target, importContext.fileSet);
-    if (!repoRelFile) {
-      repoRelFile = resolveImportSpecifier({
-        specifier: ref.target,
-        importerFile: ref.source_file,
-        ctx: importContext,
-      });
-    }
-    if (repoRelFile) {
-      const fileMatches = resolvers.findByFilePathSuffix(repoRelFile);
-      const exact = fileMatches.find((m) => m.file_path === repoRelFile);
-      if (exact) return { node: exact, provenance: 'INFERRED' };
-      const fileMatch = preferProximate(fileMatches, ref.source_file);
-      if (fileMatch) return { node: fileMatch, provenance: pickProvenance(fileMatches, 'INFERRED') };
-    }
   }
 
   const labelRaw = resolvers.findByLabel(ref.target);
@@ -798,7 +788,7 @@ function resolveTarget(ref, resolvers, importContext = null) {
   const labelMatch = preferProximate(labelMatches, ref.source_file);
   if (labelMatch) return { node: labelMatch, provenance: pickProvenance(labelMatches, 'EXTRACTED') };
 
-  const included = includedByRelativePath(ref, resolvers);
+  const included = importedFromItsFolder(ref, resolvers);
   return included ? { node: included, provenance: 'EXTRACTED' } : resolveViaInheritance(ref, resolvers);
 }
 
