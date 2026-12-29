@@ -10,6 +10,7 @@ import { ensureFresh } from '../../../mcp/stdio/freshness/orchestrator.js';
 import { openExistingDb } from '../../../mcp/stdio/storage/db.js';
 import { EXECUTION_FAMILY, CALL_FAMILY } from '../../../mcp/stdio/storage/taxonomy.js';
 import { SEARCH_TYPES } from '../../../mcp/stdio/storage/taxonomy.js';
+import { enableSteps } from '../../../scripts/lib/apg-index.mjs';
 import { answerRequest } from '../../../scripts/lib/provider-requests.mjs';
 import { readDeclarations } from '../../../scripts/lib/provider-lookups.mjs';
 import { readCallers } from '../../../scripts/lib/provider-callers.mjs';
@@ -101,10 +102,10 @@ describe('graph lookups through the maintained provider dispatcher', () => {
       const result = await ask('find', { symbol: 'target' });
       if (field === 'schemaVersion') {
         expect(result).toMatchObject({ ok: false, value: { reasonCode: 'index_schema_mismatch' } });
-        expect(result.problem).toContain('apg index');
+        expect(result.problem).toContain(enableSteps(repoRoot)[0]);
       } else {
         expect(result.value).toMatchObject({ matched: 1, indexCommit: head, head, stale: true, staleBecause: [reason] });
-        expect(result.value.refresh).toContain('apg index');
+        expect(result.value.refresh).toContain(enableSteps(repoRoot)[0]);
       }
       expect(result.provenance.exhaustive).toBe(false);
       expect(bytes()).toEqual(before);
