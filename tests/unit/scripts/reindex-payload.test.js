@@ -6,7 +6,7 @@ import { join } from 'node:path';
 const REPO = join(import.meta.dirname, '..', '..', '..');
 
 describe('the refresh that the git hooks run', () => {
-  it('brings the graph to HEAD, takes away what earlier versions wrote, and keeps the files people wrote', async () => {
+  it('brings the graph to HEAD, writes no brief, and leaves every file it does not write itself as it was', async () => {
     const { mkdtemp, rm, writeFile, mkdir, readFile, readdir } = await import('node:fs/promises');
     const { tmpdir } = await import('node:os');
     const { execFileSync } = await import('node:child_process');
@@ -22,10 +22,10 @@ describe('the refresh that the git hooks run', () => {
       git('commit', '-qm', 'one');
       const graph = join(repo, '.aify-graph');
       await mkdir(graph);
-      const generated = ['brief.md', 'brief.agent.md', 'brief.onboard.md', 'brief.plan.md', 'brief.json', 'unresolved-categorization.json'];
-      const written = { 'functionality.json': '{ "features": [ { "id": "ours" } ] }\n', 'tasks.json': 'not even JSON', 'brief.mine.md': 'a note\n' };
-      for (const name of generated) await writeFile(join(graph, name), 'old');
-      for (const [name, text] of Object.entries(written)) await writeFile(join(graph, name), text);
+      // Written by earlier versions or by a person: a name doesn't tell which.
+      const others = Object.fromEntries(['brief.md', 'brief.agent.md', 'unresolved-categorization.json', 'functionality.json', 'tasks.json', 'notes.md']
+        .map((name) => [name, `${name}, by hand\n`]));
+      for (const [name, text] of Object.entries(others)) await writeFile(join(graph, name), text);
 
       refresh('manual'); // a hook refreshes a graph and never starts one
       await writeFile(join(repo, 'src', 'b.js'), 'export function beta() { return 2; }\n');
@@ -35,9 +35,8 @@ describe('the refresh that the git hooks run', () => {
 
       const manifest = JSON.parse(await readFile(join(graph, 'manifest.json'), 'utf8'));
       expect(manifest.commit).toBe(git('rev-parse', 'HEAD'));
-      const left = await readdir(graph);
-      expect(left.filter((name) => generated.includes(name))).toEqual([]);
-      for (const [name, text] of Object.entries(written)) expect(await readFile(join(graph, name), 'utf8'), name).toBe(text);
+      for (const [name, text] of Object.entries(others)) expect(await readFile(join(graph, name), 'utf8'), name).toBe(text);
+      expect((await readdir(graph)).filter((name) => name.startsWith('brief.')).sort()).toEqual(['brief.agent.md', 'brief.md']);
       const log = await readFile(join(graph, 'hook.log'), 'utf8');
       expect(log.match(/ (?:manual|post-commit): \d+N\/\d+E in \d+ms$/gmu)).toHaveLength(2);
       expect(log).not.toMatch(/FAILED/u);
