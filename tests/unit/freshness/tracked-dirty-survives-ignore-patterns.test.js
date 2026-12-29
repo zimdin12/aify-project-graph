@@ -10,10 +10,8 @@
 //     git status --porcelain      ->  " M docs/evidence/suite/latest.log"
 //     getDirtyFileEntriesSync()   ->  []
 //
-// `.gitignore:4` is `*.log`; `.gitignore:11` is `!docs/evidence/suite/*.log`, a NEGATION written
-// deliberately so suite evidence could be committed. Git honours the negation. Our matcher did not,
-// so the one file this project uses as its push evidence was invisible to its own freshness
-// machinery, and `graph_packet` rendered `dirty=0` on a tree with a tracked modification.
+// `.gitignore` had `*.log` and then `!docs/evidence/suite/*.log`, a NEGATION. Git honours the
+// negation. Our matcher did not, so the changed file was invisible to our own freshness machinery, and `graph_packet` rendered `dirty=0` on a tree with a tracked modification.
 //
 // ⛔ WHY THIS IS THE SEVERE DIRECTION. `getTrackedDirtyFilesSync`'s own header says "every surface
 // that reports a dirty COUNT to influence trust routes through here." A dirty count that reads LOW

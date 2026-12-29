@@ -28,7 +28,8 @@ SQLite database and answers questions about them. What it does is in [README.md]
 - A refresh must equal a full build. `tests/integration/refresh-is-a-build.test.js` compares random edits; run it after
   any change to `freshness/`, `ingest/` or `storage/`.
 - Changes to an answer's shape need the schema, and the dashboard's agreement.
-- `node scripts/gated-push.mjs --check` tells whether the tested commit is the one you push.
+- `node scripts/gated-push.mjs` pushes HEAD to main, only when the full suite passed on that commit; `--check` only tells.
+  The log and the verdict stay in `.tmp/suite/`; commit nothing for them.
 
 ## If something goes wrong
 
