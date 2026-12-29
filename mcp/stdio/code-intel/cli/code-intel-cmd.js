@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { runCollection } from '../runner.js';
 import { importCodeIntelEnvelope } from '../../ingest/code-intel/importer.js';
 import { openExistingDb } from '../../storage/db.js';
+import { apgCommand, quotedPath } from '../../apg-command.js';
 import { runDoctor } from './doctor.js';
 import { codeIntelAnalyze } from '../../query/verbs/code_intel_analyze.js';
 import { registerProvider, getProvider } from '../providers/index.js';
@@ -103,7 +104,7 @@ async function cmdCollect(args, { collect = runCollection, importEnvelope = impo
   const projectRoot = resolve(flags.projectRoot);
   const dbPath = join(projectRoot, '.aify-graph', 'graph.sqlite');
   if (flags.import && !existsSync(dbPath)) {
-    process.stderr.write(`apg code-intel collect: ${projectRoot} has no graph to import into; run apg index first\n`);
+    process.stderr.write(`apg code-intel collect: ${projectRoot} has no graph to import into; build it first: ${apgCommand(`index ${quotedPath(projectRoot)}`)}\n`);
     return 2;
   }
   const req = {

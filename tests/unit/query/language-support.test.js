@@ -16,7 +16,8 @@ import { answerRequest } from '../../../scripts/lib/provider-requests.mjs';
 import { providerReaders } from '../../../scripts/lib/provider-readers.mjs';
 
 const cli = fileURLToPath(new URL('../../../bin/apg.js', import.meta.url));
-const validate = new Ajv2020({ strict: false }).compile(JSON.parse(readFileSync(new URL('../../../docs/schemas/provider-answer.v1.schema.json', import.meta.url), 'utf8')));
+const schema = JSON.parse(readFileSync(new URL('../../../docs/schemas/provider-answer.v1.schema.json', import.meta.url), 'utf8'));
+const validate = new Ajv2020({ strict: false }).compile(schema);
 
 // One file per language, each declaring `alpha`, or a class of that name in CSS. Where callers go by name, `beta` calls it.
 const FILES = {
@@ -110,6 +111,15 @@ describe('the languages call', () => {
     const { value } = await readLanguages({ repoRoot: root, head, installed: (family) => family !== 'python' });
     const row = (name) => value.languages.find((language) => language.name === name);
     expect(row('Python')).toMatchObject({ level: 'partly', server: 'missing', reads: { uses: true, find: true, callers: 'by_name' }, line: expect.stringContaining('not on this PC') });
+    // The schema's limit holds wherever this checkout stands, so the line has no path in it.
+    const limit = schema.$defs.languages.properties.languages.items.properties.line.maxLength;
+    const { value: none } = await readLanguages({ repoRoot: root, head, installed: () => false });
+    const lines = none.languages.filter((language) => language.server === 'missing').map(({ line }) => line);
+    expect(lines.length).toBeGreaterThan(2);
+    for (const line of lines) {
+      expect(line.length).toBeLessThanOrEqual(limit);
+      expect(line).not.toContain('bin/apg.js');
+    }
     expect(row('TypeScript')).toMatchObject({ level: 'full', server: 'here' });
     expect(row('TypeScript').line).toBeUndefined();
     expect(row('Go').server).toBe('none');

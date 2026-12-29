@@ -5,16 +5,14 @@
 // operation, this command is a step someone runs on purpose, so a failed build exits non-zero with its reason.
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { apgCommand, quotedPath } from '../../mcp/stdio/apg-command.js';
 import { discoverCompileDbCandidates } from '../../mcp/stdio/code-intel/compile-db.js';
-
-const APG = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..').replaceAll('\\', '/');
 
 /** The two commands that enable and then keep current a graph for `repoRoot`, with this host's real paths. PURE. */
 export function enableSteps(repoRoot) {
-  const repo = String(repoRoot).replaceAll('\\', '/');
-  return [`node "${APG}/bin/apg.js" index "${repo}"`, `node "${APG}/scripts/install-graph-hook.mjs" "${repo}"`];
+  const repo = quotedPath(repoRoot);
+  return [apgCommand(`index ${repo}`), apgCommand(repo, 'scripts/install-graph-hook.mjs')];
 }
 
 // The C++ collection is named beside the two enable steps, not as a third (#19). It is optional and can take minutes on
@@ -24,8 +22,7 @@ export function enableSteps(repoRoot) {
 /** The optional command that adds compiler-checked C++ edges to `repoRoot`'s graph, or null where it cannot run. */
 export function codeIntelStep(repoRoot) {
   if (discoverCompileDbCandidates(repoRoot).length === 0) return null;
-  const repo = String(repoRoot).replaceAll('\\', '/');
-  return `node "${APG}/bin/apg.js" code-intel collect cpp --scope all --import --project-root "${repo}"`;
+  return apgCommand(`code-intel collect cpp --scope all --import --project-root ${quotedPath(repoRoot)}`);
 }
 
 /** The sentence that offers `codeIntelStep`, or '' where there is none. */
