@@ -1,67 +1,6 @@
-// THE PUBLICATION TABLES — state that used to live in files beside the database.
-//
-// ⛔ WHY THESE MOVED. A rebuild committed the graph, then wrote its sidecars best-effort, then wrote
-// the manifest `ok`. Each promotion was a separate event, so a failure between them left artifacts
-// describing a graph that did not exist. Reviewer executed both halves:
-//
-//   - dirty-edge sidecar forced to fail: manifest read `status: ok` with a new commit while the full
-//     sidecar was unavailable, and `readDirtyEdgesSidecar` treats unreadable as `[]` — so the next
-//     incremental run silently dropped those unresolved refs.
-//   - structural-fp: a VALID OLD sidecar was restored and the next run trusted it for cosmetic
-//     classification. Result `cosmeticSkipped:1`, `processedFiles:[]`, source `shapeA`, DB `shapeB`.
-//     A missing sidecar disables the fast path; a stale valid one lies.
-//
-// Generation-binding those files would DETECT the mismatch. Putting them in SQLite makes it
-// unconstructible: they are written inside the same BEGIN IMMEDIATE as the graph, roll back with it,
-// and cannot be valid-but-stale because there is no separate promotion event. That collapses three
-// file formats needing a generation contract down to one comparison, DB against manifest.
-//
-// Scale was checked before choosing, not after: the live unresolved population is 35,906 rows /
-// 11.3 MB of JSON rewritten every run. That is ordinary SQLite and tiny beside code_intel_records.
-
-// ⛔ SURROGATE ROW ID, AND NO DEDUPLICATION ANYWHERE. Measured on the frozen carrier before this
-// table existed: 2,547 CANONICAL identity keys appear more than once, max multiplicity 15, so
-// 35,906 rows collapse to 32,562 distinct keys. Deduplicating by that canonical key would discard
-// 3,344 rows and report success — deduplication as an accidental migration.
-//
-// ⚠ SAY WHICH KEY, BECAUSE THE SQL AND THE CANONICAL KEY DISAGREE. `identityKey()` normalises a
-// missing or null field to an empty string; SQLite does NOT — under UNIQUE, NULLs compare distinct.
-// Reviewer executed it: two identical rows carrying NULL under `UNIQUE(a,b,c)` with INSERT OR
-// REPLACE retained 2 rows, while the same rows with no NULLs retained 1. On this population
-// `from_target` and `to_id` are absent from ALL 35,906 rows and project to SQL NULL, so a natural
-// UNIQUE across the seven identity columns would discard nothing at all.
-//
-// The loss is real and the number is right; the cause is deduplication BY THE CANONICAL KEY — a
-// materialised non-null key column under UNIQUE, or an upsert keyed by that identity. I had written
-// it as a property of "a unique constraint", which is a different claim about a different mechanism.
-//
-// ⛔ AND THE COLUMNS ARE THE RESOLVER CONTRACT, NOT THE CURRENT RENDERERS. `from_target`, `to_id`
-// and `language` appear in ZERO of the 35,906 live rows on this repository and are still live
-// resolver seams — population zero is not contract absence. Dropping them because today's data
-// lacks them is how a seam dies silently.
-const UNRESOLVED_REFS_TABLE_SQL = `
-  CREATE TABLE IF NOT EXISTS unresolved_refs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    from_id TEXT,
-    from_target TEXT,
-    to_id TEXT,
-    target TEXT,
-    relation TEXT NOT NULL,
-    source_file TEXT NOT NULL,
-    source_line INTEGER,
-    confidence REAL,
-    provenance TEXT,
-    extractor TEXT,
-    language TEXT,
-    refused_reason TEXT,
-    import_map_json TEXT,
-    CHECK (from_id IS NOT NULL OR from_target IS NOT NULL),
-    CHECK (to_id IS NOT NULL OR target IS NOT NULL)
-  );
-  CREATE INDEX IF NOT EXISTS unresolved_refs_source_idx ON unresolved_refs(source_file);
-  CREATE INDEX IF NOT EXISTS unresolved_refs_relation_idx ON unresolved_refs(relation);
-  CREATE INDEX IF NOT EXISTS unresolved_refs_refused_idx ON unresolved_refs(refused_reason);
-`;
+// The publication state: one row that is committed with the graph, so that a reader can tell a finished build from a
+// half-published one by comparing one number with the manifest. It lives in the database and not in a file beside it,
+// because a file is a second event that can fail on its own.
 
 // ⭐ ONE ROW, AND IT IS THE ONLY THING THE MANIFEST HAS TO AGREE WITH.
 //
@@ -121,7 +60,6 @@ function ensureGenerationAggregateColumns(db) {
 
 export function ensurePublicationTables(db) {
   // Accepts both a raw better-sqlite3 Database and the wrapped db from db.js — both expose .exec.
-  db.exec(UNRESOLVED_REFS_TABLE_SQL);
   // An older version decided by this table which edited files a refresh could skip.
   db.exec('DROP TABLE IF EXISTS structural_fingerprints');
   db.exec(GRAPH_GENERATION_TABLE_SQL);

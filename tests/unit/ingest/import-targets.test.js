@@ -51,7 +51,6 @@ const SOURCES = {
 describe('an import leads only to what it can name', () => {
   let root;
   let links;
-  let unresolved;
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), 'apg-imports-'));
     const git = (...args) => execFileSync('git', ['-C', root, ...args], { stdio: 'pipe' });
@@ -66,7 +65,6 @@ describe('an import leads only to what it can name', () => {
     const db = openExistingDb(join(root, '.aify-graph', 'graph.sqlite'));
     links = db.all(`SELECT e.source_file AS path, t.type, t.label, t.file_path AS file FROM edges e JOIN nodes t ON t.id = e.to_id
       WHERE e.relation = 'IMPORTS' AND t.type != 'External' ORDER BY 1, 4, 2`);
-    unresolved = db.all("SELECT target FROM unresolved_refs WHERE relation = 'IMPORTS'").map(({ target }) => target);
     db.close();
   }, 60_000);
   afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -84,11 +82,9 @@ describe('an import leads only to what it can name', () => {
     expect(from('web/inside.ts')).toEqual(['Config package.json package.json', 'File look.css web/look.css', 'File start.js web/server/start.js']);
   });
 
-  it('a named import leads to its file only, not to one whose name ends in the name, and leaves nothing unresolved', () => {
+  it('a named import leads to its file only, not to one whose name ends in the name', () => {
     expect(from('web/named.ts')).toEqual(['File local.ts web/local.ts']);
     expect(from('web/dotted.ts')).toEqual(['File local.run.ts web/local.run.ts']);
-    expect(unresolved, 'control: the packages are').toContain('path');
-    expect(unresolved.filter((target) => /start|local/u.test(target))).toEqual([]);
   });
 
   it('no Python module of the standard library leads to a class, a folder, a function or a page with its name', () => {

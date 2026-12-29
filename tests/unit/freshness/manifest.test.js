@@ -24,7 +24,7 @@ describe('manifest persistence', () => {
       nodes: 0,
       edges: 0,
       dirtyFiles: [],
-      dirtyEdges: [],
+      dirtyEdgeCount: 0,
     });
   });
 
@@ -38,7 +38,7 @@ describe('manifest persistence', () => {
       extractorVersion: '0.1.0',
       parserBundleVersion: '2026.04.16',
       dirtyFiles: ['src/app.py'],
-      dirtyEdges: [{ target: 'os', relation: 'IMPORTS' }],
+      dirtyEdgeCount: 1,
     };
 
     await writeManifest(dir, manifest);

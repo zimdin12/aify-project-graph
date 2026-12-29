@@ -39,7 +39,7 @@ function rowsOf(dir) {
     return {
       nodes: sorted(db.all('SELECT * FROM nodes')),
       edges: sorted(db.all('SELECT * FROM edges')),
-      unresolved: sorted(db.all('SELECT * FROM unresolved_refs').map((row) => ({ ...row, id: undefined }))),
+      unresolved: db.all('SELECT unresolved_count, trust_unresolved_count FROM graph_generation'),
       stored: db.all('SELECT file_path FROM file_extractions ORDER BY file_path').map((row) => row.file_path),
     };
   } finally { db.close(); }
