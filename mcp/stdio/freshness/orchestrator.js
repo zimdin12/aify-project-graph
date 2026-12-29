@@ -351,7 +351,8 @@ export async function ensureFresh({
           processedFiles: [],
         };
         // The commit may have moved. Record it, so the next call does not compare the same range again.
-        const recorded = { ...manifest, commit: commit ?? manifest.commit, ...whatIsRead, status: 'ok' };
+        // Earlier versions kept a sample of the references that found no target. Every question would go on reading it.
+        const recorded = { ...manifest, dirtyEdges: undefined, commit: commit ?? manifest.commit, ...whatIsRead, status: 'ok' };
         if (JSON.stringify(recorded) !== JSON.stringify(manifest)) await writeManifest(graphDir, recorded);
         if (!indexedDirty.length) freshCache.set(repoRoot, { ts: Date.now(), commit: commit ?? undefined, result: noopResult });
         return noopResult;

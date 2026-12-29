@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { inflateRawSync } from 'node:zlib';
 import { ensureFresh } from '../../mcp/stdio/freshness/orchestrator.js';
 import { openDb } from '../../mcp/stdio/storage/db.js';
 
@@ -40,7 +41,9 @@ function rowsOf(dir) {
       nodes: sorted(db.all('SELECT * FROM nodes')),
       edges: sorted(db.all('SELECT * FROM edges')),
       unresolved: db.all('SELECT unresolved_count, trust_unresolved_count FROM graph_generation'),
-      stored: db.all('SELECT file_path FROM file_extractions ORDER BY file_path').map((row) => row.file_path),
+      // What was read from each file, with every reference in it: a wrong one can stay without a link until its target exists.
+      stored: db.all('SELECT file_path, key, extraction FROM file_extractions ORDER BY file_path')
+        .map((row) => `${row.file_path} ${row.key} ${inflateRawSync(row.extraction).toString('utf8')}`),
     };
   } finally { db.close(); }
 }
