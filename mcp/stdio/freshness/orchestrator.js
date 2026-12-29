@@ -61,7 +61,6 @@ import { buildImportContext } from '../ingest/import-resolution.js';
 import { synthesizeVirtualOverrides } from '../ingest/frameworks/virtual_overrides.js';
 import { countVerifiedLinks, linksMustMove, lostVerifiedLinks, recordOfStanding, restoreVerifiedLinks, standingOfCollections } from './verified-links.js';
 import { contentKey } from '../code-intel/collected-from.js';
-import { detectCommunities } from '../analysis/communities.js';
 import { detectDocRefs } from '../analysis/doc-refs.js';
 import { detectDocLinks } from '../analysis/doc-links.js';
 import { writeDocLinkMissSidecar } from './doc-link-miss-sidecar.js';
@@ -380,12 +379,11 @@ export async function ensureFresh({
         // Mark manifest as indexing only once the write lock is genuinely held — crash safety.
         await writeManifest(graphDir, { ...manifest, status: 'indexing' });
       // ⭐ A REFRESH IS A BUILD THAT DOES NOT PARSE WHAT IT HAS PARSED. Which links a change can move depends on every
-      // name in the project, so none is carried over: a refresh once did, by rules, and lost links for good. The search
-      // table goes first: its trigger scans all of it for each node that is deleted.
+      // name in the project, so none is carried over: a refresh once did, by rules, and lost links for good.
       const store = ExtractionStore.create(db, EXTRACTION_VERSION);
       if (force) store.clear();
       const verifiedBefore = countVerifiedLinks(db);
-      db.exec('DELETE FROM nodes_fts; DELETE FROM edges; DELETE FROM nodes;');
+      db.exec('DELETE FROM edges; DELETE FROM nodes;');
 
       // One answer from git for the whole run: the sweep and the import resolver must see the same files.
       const gitCandidates = without(getGitCandidateFiles(repoRoot), waitsForCommit);
@@ -461,7 +459,6 @@ export async function ensureFresh({
       const trustSpineDropped = lostVerifiedLinks(verifiedBefore, countVerifiedLinks(db), commit);
 
       // Post-indexing analysis (skip on very large graphs to avoid OOM)
-      const nodeCount0 = countNodes(db);
 
       // ⭐ DOC→FILE LINKS RUN OUTSIDE THE 20k GATE, ON PURPOSE. The gate exists because
       // detectMentions builds a map of every symbol label in the graph; doc-links indexes File
@@ -518,15 +515,6 @@ export async function ensureFresh({
         };
       } catch (err) {
         docRefResult = { added: 0, documents: 0, failed: String(err?.message ?? err) };
-      }
-
-      let communityResult = { communities: 0 };
-      if (nodeCount0 <= 20000) {
-        try {
-          communityResult = detectCommunities(db);
-        } catch (err) {
-          // Community detection failed (OOM on large graphs) — non-fatal
-        }
       }
 
       const nodeCount = countNodes(db);

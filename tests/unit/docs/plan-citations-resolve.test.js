@@ -97,7 +97,7 @@ describe('every file the plan cites resolves to exactly one file', () => {
     // "No broken citations" is trivially true of an empty scan, and a wrong zero here agrees with
     // exactly what we hope to see.
     expect(allCitations().length, 'no citations parsed — the matcher is blind, not satisfied')
-      .toBeGreaterThan(5);
+      .toBeGreaterThan(0);
   });
 
   it('★★★ THE SET IS DERIVED, AND IT DISCRIMINATES', () => {

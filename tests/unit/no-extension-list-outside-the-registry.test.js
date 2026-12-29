@@ -20,7 +20,6 @@ const rel = (f) => relative(ROOT, f).replaceAll('\\', '/');
 // Not language membership, so not the registry's: each says what it decides instead.
 const NOT_MEMBERSHIP = {
   'mcp/stdio/language-registry.js': 'the registry itself',
-  'mcp/stdio/dashboard/server.js': 'Content-Type for the viewer\'s own static files',
   'mcp/stdio/ingest/import-resolution.js': 'which file an import specifier resolves to, in order',
   'mcp/stdio/query/file-uses.js': 'which files each uses rule reads, also types nothing indexes (.svelte, .gd); language-support.test.js compares it with the levels stated',
 };

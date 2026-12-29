@@ -16,7 +16,7 @@ SQLite database and answers questions about them. What it does is in [README.md]
 | `mcp/stdio/code-intel/` | the language servers and what they confirm |
 | `mcp/stdio/language-registry.js` | the one table of file extensions and what reads them |
 | `mcp/stdio/server.js` | what old settings still start: it says that the agent tools are gone, and fails |
-| `mcp/stdio/query/verbs/` | what the worker asks a language server, and what the viewer asks the graph |
+| `mcp/stdio/query/verbs/` | what the worker asks a language server or the graph |
 
 ## Changes
 

@@ -1,4 +1,3 @@
-import { STRUCTURAL_DIGEST_TABLE_SQL } from './structural-digest-store.js';
 // THE PUBLICATION TABLES — state that used to live in files beside the database.
 //
 // ⛔ WHY THESE MOVED. A rebuild committed the graph, then wrote its sidecars best-effort, then wrote
@@ -126,10 +125,6 @@ export function ensurePublicationTables(db) {
   // An older version decided by this table which edited files a refresh could skip.
   db.exec('DROP TABLE IF EXISTS structural_fingerprints');
   db.exec(GRAPH_GENERATION_TABLE_SQL);
-  // Registered here rather than created by its own writer: a table that only exists on
-  // machines which happened to write one gives every other reader "no such table"
-  // instead of "no digest yet", and only one of those is recoverable.
-  db.exec(STRUCTURAL_DIGEST_TABLE_SQL);
   ensureGenerationAggregateColumns(db);
 }
 

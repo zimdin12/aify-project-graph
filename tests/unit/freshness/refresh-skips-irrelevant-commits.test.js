@@ -22,9 +22,7 @@ function graphOf(dir) {
   const db = openDb(join(dir, '.aify-graph', 'graph.sqlite'));
   try {
     return {
-      nodes: db.all('SELECT id, type, label, file_path, start_line, extra FROM nodes ORDER BY id')
-        // A community's number is an arbitrary label for a group, not part of what the graph says.
-        .map((n) => ({ ...n, extra: { ...JSON.parse(n.extra || '{}'), community_id: undefined } })),
+      nodes: db.all('SELECT id, type, label, file_path, start_line, extra FROM nodes ORDER BY id'),
       edges: db.all('SELECT from_id, to_id, relation, source_file, source_line FROM edges ORDER BY from_id, to_id, relation, source_line'),
       unresolved: db.all('SELECT * FROM unresolved_refs').map((r) => JSON.stringify({ ...r, id: undefined, rowid: undefined })).sort(),
     };

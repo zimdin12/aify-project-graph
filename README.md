@@ -122,10 +122,6 @@ out
 
 Sample feature overlay for Laravel: `docs/examples/functionality.sample.laravel.json`.
 
-## The viewer
-
-In a repository that has a graph, `node <this folder>/launch-dash.mjs` shows it in a browser, on port 7700.
-
 ## More
 
 - [Known limitations](docs/known-limitations.md)

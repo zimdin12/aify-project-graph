@@ -190,8 +190,8 @@ and whether the 3D and multilayer views are accepted as lost.
    its own module and three test files). The rest of the module is LIVE: `mcp/stdio/storage/publication-schema.js`
    creates the table on every publication, and the dashboard reads `listDigestCommits` and
    `deltaFromPrevious`. So the writer and its write-path tests go now; **the table, the read path,
-   `mcp/stdio/storage/delta-between.js`, `/api/delta` and the Shape button retire with the visual dashboard, in one change.**
-   `tests/unit/storage/commit-comparison-is-withdrawn.test.js` survives both steps as the record that the delta refuses on
+   the commit delta (removed since), `/api/delta` and the Shape button retire with the visual dashboard, in one change.**
+   its test (removed with it) survives both steps as the record that the delta refuses on
    purpose. When the writer goes, the surviving read-path test asserts the table stays unwritten, so a
    writer cannot be added back quietly to a table the design calls inert.
 5. **Retire `graph_lookup` and `graph_summary`,** superseded by `whereis` and `whereis(expand)`. They are
@@ -201,7 +201,7 @@ and whether the 3D and multilayer views are accepted as lost.
    its list of hidden tools says 14 full-only (16); the plugin manifest (removed on 2026-12-28) says 0.3.0 against package.json's 0.9.0;
    the Claude install doc and the marketplace entry claim Claude Code gets `full` when its manifest passes no
    toolset, so it gets the default 16 (which stays the right answer); the tool list's line 315 says nothing reads
-   diff-overlay.json, but `mcp/stdio/dashboard/server.js`:513 does.
+   diff-overlay.json, but the viewer (removed since) does.
 
 ## What moves out, so it is not planned twice
 
