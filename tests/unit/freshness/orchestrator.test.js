@@ -82,7 +82,7 @@ describe('freshness orchestrator', () => {
     expect(manifest.commit).toBe('head-1');
     expect(manifest.nodes).toBeGreaterThan(0);
     expect(manifest.edges).toBeGreaterThan(0);
-    expect(manifest.dirtyEdges).toEqual([]);
+    expect(manifest.dirtyEdgeCount).toBe(0);
     expect(manifest.trustDirtyEdgeCount).toBe(0);
   });
 
@@ -375,7 +375,7 @@ describe('freshness orchestrator', () => {
     expect(result.dirtyEdgeCount).toBe(0);
 
     const manifest = JSON.parse(await readFile(join(repoRoot, '.aify-graph', 'manifest.json'), 'utf8'));
-    expect(manifest.dirtyEdges).toEqual([]);
+    expect(manifest.dirtyEdgeCount).toBe(0);
 
     const db = openDb(join(repoRoot, '.aify-graph', 'graph.sqlite'));
     try {
@@ -542,7 +542,7 @@ describe('freshness orchestrator', () => {
     const manifest = JSON.parse(await readFile(join(repoRoot, '.aify-graph', 'manifest.json'), 'utf8'));
     expect(manifest.dirtyEdgeCount).toBe(0);
     expect(manifest.trustDirtyEdgeCount).toBe(0);
-    expect(manifest.dirtyEdges).toEqual([]);
+    expect(manifest.dirtyEdgeCount).toBe(0);
   });
 
   it('drops stale unresolved refs for reprocessed files and ignored scratch paths', async () => {
@@ -589,7 +589,7 @@ describe('freshness orchestrator', () => {
     const manifest = JSON.parse(await readFile(join(repoRoot, '.aify-graph', 'manifest.json'), 'utf8'));
     expect(manifest.dirtyEdgeCount).toBe(0);
     expect(manifest.trustDirtyEdgeCount).toBe(0);
-    expect(manifest.dirtyEdges).toEqual([]);
+    expect(manifest.dirtyEdgeCount).toBe(0);
   });
 
   it('defers huge partial-resume work for read-like callers when requested', async () => {

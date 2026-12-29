@@ -55,13 +55,15 @@ export function createSchema(db) {
   db.exec(RETIRED_SQL);
 }
 
-// Tables of the viewer this project once had. Its search table cost every refresh time through its triggers.
+// Tables that nothing reads any more: two of the viewer this project once had, and the references that found no target,
+// which only the briefs counted and which were up to 40% of a database.
 const RETIRED_SQL = `
   DROP TRIGGER IF EXISTS nodes_fts_after_insert;
   DROP TRIGGER IF EXISTS nodes_fts_after_delete;
   DROP TRIGGER IF EXISTS nodes_fts_after_update;
   DROP TABLE IF EXISTS nodes_fts;
   DROP TABLE IF EXISTS structural_digest;
+  DROP TABLE IF EXISTS unresolved_refs;
 `;
 
 const CODE_INTEL_RECORDS_TABLE_SQL = `

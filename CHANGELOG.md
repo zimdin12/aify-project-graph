@@ -81,6 +81,9 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ### Removed
 
+- **The stored list of references that found no target.** Only the briefs read it, and it was up to 40% of a database. A refresh
+  drops the table and the sample of it in the manifest; the two counts stay. The file doesn't get smaller by itself:
+  `node scripts/compact-graph.mjs <project>` does that once.
 - **The precomputed briefs and the feature files**, `apg features` with them. Agents start from the dashboard, which holds the
   features. Files that earlier versions wrote stay in a project's `.aify-graph/`, and nothing updates them any more: delete
   `brief.md`, `brief.agent.md`, `brief.onboard.md`, `brief.plan.md`, `brief.json` and `unresolved-categorization.json` once.

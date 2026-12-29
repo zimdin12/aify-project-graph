@@ -35,7 +35,6 @@ import { upsertEdge, countEdges } from '../storage/edges.js';
 import { getHeadCommit, getDirtyFileEntries, getChangedFiles } from './git.js';
 import { appendAll } from '../util/append-all.js';
 import { loadManifest, writeManifest } from './manifest.js';
-import { replaceUnresolvedRefs } from '../storage/unresolved-refs.js';
 import { ATTESTATION, bumpGraphGeneration, classifyAttestation, readGraphPublication } from '../storage/publication-schema.js';
 import { countTrustRelevantDirtyEdges } from './unresolved-metrics.js';
 import { withWriteLock } from './lock.js';
@@ -148,10 +147,10 @@ function buildDeferredPartialResumeResult({ db, manifest, commit }) {
     extractorVersion: EXTRACTOR_VERSION,
     parserBundleVersion: PARSER_BUNDLE_VERSION,
     dirtyFiles: [],
-    dirtyEdgeCount: manifest.dirtyEdgeCount ?? (manifest.dirtyEdges ?? []).length,
+    dirtyEdgeCount: manifest.dirtyEdgeCount ?? 0,
     trustDirtyEdgeCount: manifest.trustDirtyEdgeCount
-      ?? (manifest.dirtyEdgeCount ?? (manifest.dirtyEdges ?? []).length),
-    unresolvedEdges: manifest.dirtyEdgeCount ?? (manifest.dirtyEdges ?? []).length,
+      ?? (manifest.dirtyEdgeCount ?? 0),
+    unresolvedEdges: manifest.dirtyEdgeCount ?? 0,
     nodes: countNodes(db),
     edges: countEdges(db),
     processedFiles: [],
@@ -339,23 +338,21 @@ export async function ensureFresh({
 
       if (!matters) {
         const trustDirtyEdgeCount = manifest.trustDirtyEdgeCount
-          ?? (manifest.dirtyEdgeCount ?? (manifest.dirtyEdges ?? []).length);
+          ?? (manifest.dirtyEdgeCount ?? 0);
         const noopResult = {
           indexed: true, commit, indexedAt: manifest.indexedAt,
           schemaVersion: SCHEMA_VERSION, extractorVersion: EXTRACTOR_VERSION,
           parserBundleVersion: PARSER_BUNDLE_VERSION,
           dirtyFiles: indexedDirty,
-          // Prefer authoritative dirtyEdgeCount (unchanged by the 500-row
-          // manifest sample cap); fall back to sample length for older
-          // graphs written before dirtyEdgeCount existed.
-          dirtyEdgeCount: manifest.dirtyEdgeCount ?? (manifest.dirtyEdges ?? []).length,
+          dirtyEdgeCount: manifest.dirtyEdgeCount ?? 0,
           trustDirtyEdgeCount,
-          unresolvedEdges: manifest.dirtyEdgeCount ?? (manifest.dirtyEdges ?? []).length,
+          unresolvedEdges: manifest.dirtyEdgeCount ?? 0,
           nodes: manifest.nodes ?? 0, edges: manifest.edges ?? 0,
           processedFiles: [],
         };
         // The commit may have moved. Record it, so the next call does not compare the same range again.
-        const recorded = { ...manifest, commit: commit ?? manifest.commit, ...whatIsRead, status: 'ok' };
+        // Earlier versions kept a sample of the references that found no target. Every question would go on reading it.
+        const recorded = { ...manifest, dirtyEdges: undefined, commit: commit ?? manifest.commit, ...whatIsRead, status: 'ok' };
         if (JSON.stringify(recorded) !== JSON.stringify(manifest)) await writeManifest(graphDir, recorded);
         if (!indexedDirty.length) freshCache.set(repoRoot, { ts: Date.now(), commit: commit ?? undefined, result: noopResult });
         return noopResult;
@@ -476,8 +473,7 @@ export async function ensureFresh({
       try {
         const r = await detectDocLinks(db, repoRoot);
         // ⛔ THE FULL LEDGER NEVER ENTERS THE MANIFEST. ~1,200 miss records on this repo would
-        // balloon a file that every verb reads on every call — the same reason `dirtyEdges` is
-        // capped with an UNCAPPED count beside it. Full list to a sidecar, a small sample and the
+        // balloon a file that every verb reads on every call . Full list to a sidecar, a small sample and the
         // true total to the manifest, so the cap can never make the loss look smaller than it is.
         const { misses, ...counts } = r;
         // ⛔ DEFERRED PAST THE COMMIT. Written here it would describe doc links that a rollback
@@ -538,15 +534,6 @@ export async function ensureFresh({
         extractorVersion: EXTRACTOR_VERSION,
         parserBundleVersion: PARSER_BUNDLE_VERSION,
         ...whatIsRead,
-        // Manifest keeps a 500-row SAMPLE for breakdown queries (status/health).
-        // ⚠ THE FULL AUTHORITATIVE LIST IS IN THE unresolved_refs TABLE, published by the same
-        // commit as the graph. This comment used to say "the sidecar below" and there is no
-        // sidecar below — a present-tense pointer at deleted code, sitting directly above the
-        // field it describes, which is the worst place for one. The cap still exists for the same
-        // reason: the manifest is read by every verb on every call and must not balloon.
-        dirtyEdges: resolved.unresolved.length > 500
-          ? resolved.unresolved.slice(0, 500)
-          : resolved.unresolved,
         dirtyEdgeCount: resolved.unresolved.length,
         trustDirtyEdgeCount,
         // ★ SUCCESS MUST ATTEST CORPUS AND SCOPE. `status: 'ok'` above says the run
@@ -554,10 +541,9 @@ export async function ensureFresh({
         // and costs 2 fields — the cost is paid only by indexes that actually lost
         // files, which are exactly the ones where it changes what an agent should do.
         //
-        // Capped at 50 for the same reason dirtyEdges is capped: a pathological repo
+        // Capped at 50: a pathological repo
         // must not balloon the manifest. The COUNT is uncapped, so the cap can never
-        // make the loss look smaller than it is — the failure mode that made
-        // `dirtyEdgeCount` necessary next to `dirtyEdges` in the first place.
+        // make the loss look smaller than it is — and the count is what a reader acts on.
         skippedFileCount: skipped.length,
         skippedFiles: skipped.slice(0, 50),
         // ⭐ THE CORPUS DENOMINATOR, FROM THE CODE THAT OWNS THE DECISION.
@@ -591,36 +577,9 @@ export async function ensureFresh({
       // best-effort, WRITE the manifest ok — so a failure between any two left an artifact
       // describing a graph that did not exist. They are now one event. There is nothing to keep in
       // sync because there is nothing separate to sync.
-      replaceUnresolvedRefs(db, resolved.unresolved);
-      // ⚠ THIS DESCRIBED A CAPTURE THAT NO LONGER HAPPENS. It said one digest per indexed commit is
-      // written inside this transaction — true when written, and contradicted by the very next
-      // paragraph since the withdrawal. Kept only as the reason the table exists at all: every other
-      // structural table is replace-on-write, so nothing else could ever answer "how did the shape
-      // change since commit X".
-      // ⛔⛔ NO DIGEST IS CAPTURED WHILE THE COMMIT-COMPARISON CLAIM IS WITHDRAWN.
-      //
-      // The guard that stood here checked the working tree at the start and end of the run and
-      // treated a clean pair of endpoints as attribution. It is not. This function reprocesses only
-      // the files it believes changed and CARRIES THE REST FORWARD, so a row parsed from an earlier
-      // dirty index survives into a later clean one and would be published under a commit that never
-      // contained it — tree clean at both ends, HEAD unmoved. `--assume-unchanged` hides a modified
-      // file from porcelain entirely and defeats the check outright.
-      //
-      // ⇒ Capturing an unattributable observation and refusing to compare it later would leave rows
-      // whose only purpose is to look like history. The capture stops at the source; see
-      // storage/delta-between.js for the boundary refusal and the reasoning.
-      //
-      // ⚠ EXISTING ROWS ARE LEFT ALONE — not deleted, not relabelled, not promoted. They were
-      // written under the old claim and stay as the record of it.
-      //
-      // ⚠ THIS IS NOT A DISABLED FEATURE WEARING A FLAG. Restoring it needs a source-attribution
-      // path — observations derived from immutable committed inputs — which is a new input and
-      // publication path, not a smaller guard.
-
-      // ⭐ THE AGGREGATES ARE PUBLISHED BY THE SAME COMMIT AS THE ROWS THEY COUNT.
+      // ⭐ THE COUNTS ARE PUBLISHED BY THE SAME COMMIT AS THE GRAPH THEY DESCRIBE.
       // The manifest keeps a copy below and ten call sites read it, three of them with no
-      // attestation gate at all — so the copy cannot be the authority. This row is, and it is
-      // written from the SAME array that replaceUnresolvedRefs just wrote.
+      // attestation gate at all — so the copy cannot be the authority. This row is.
       const generation = bumpGraphGeneration(db, {
         unresolvedCount: resolved.unresolved.length,
         trustUnresolvedCount: trustDirtyEdgeCount,

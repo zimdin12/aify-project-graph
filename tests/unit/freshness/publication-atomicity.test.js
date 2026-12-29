@@ -22,7 +22,6 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../../../mcp/stdio/storage/db.js';
-import { readUnresolvedRefs } from '../../../mcp/stdio/storage/unresolved-refs.js';
 import { readGraphGeneration } from '../../../mcp/stdio/storage/publication-schema.js';
 
 const getHeadCommit = vi.fn();
@@ -42,9 +41,9 @@ vi.mock('../../../mcp/stdio/freshness/lock.js', () => ({ withWriteLock }));
 const bumpSpy = vi.fn();
 vi.mock('../../../mcp/stdio/storage/publication-schema.js', async (importOriginal) => {
   const real = await importOriginal();
-  return { ...real, bumpGraphGeneration: (db) => (bumpSpy.getMockImplementation()
-    ? bumpSpy(db)
-    : real.bumpGraphGeneration(db)) };
+  return { ...real, bumpGraphGeneration: (...args) => (bumpSpy.getMockImplementation()
+    ? bumpSpy(...args)
+    : real.bumpGraphGeneration(...args)) };
 });
 
 // Failure AT the commit, which is a different window from failure before it. The rollback tests
@@ -70,7 +69,7 @@ function readPublished(repoRoot) {
   try {
     return {
       generation: readGraphGeneration(db),
-      refs: readUnresolvedRefs(db),
+      unresolved: db.all('SELECT unresolved_count AS n FROM graph_generation')[0].n,
       functions: db.all("SELECT label FROM nodes WHERE type = 'Function'").map((r) => r.label).sort(),
     };
   } finally { db.close(); }
@@ -97,12 +96,7 @@ describe('the graph and everything describing it are published by ONE commit', (
   afterEach(async () => { await rm(repoRoot, { recursive: true, force: true }); });
 
   const seed = async () => {
-    // ⚠ A REPO-SHAPED IMPORT THAT CANNOT RESOLVE, not a call to an unknown name. My first fixture
-    // was `return missing_one()`, which produces an EXTERNAL node — a deliberate link out of the
-    // repo, explicitly NOT a gap — and therefore ZERO unresolved refs. The rollback assertions
-    // would then have run over an empty table and passed while proving nothing, which is the exact
-    // shape of vacuous rollback test this file's header warns about. `unresolved` means a path
-    // shaped like this repository that we failed to resolve; only that fills the table.
+    // An import that finds no file, so the count that is published with the graph is not 0.
     await writeFile(join(repoRoot, 'src', 'a.js'),
       "import { gone } from './missing.js';\nexport function alpha() { return gone(); }\n");
     getHeadCommit.mockResolvedValue('head-1');
@@ -111,11 +105,10 @@ describe('the graph and everything describing it are published by ONE commit', (
     return readPublished(repoRoot);
   };
 
-  it('POSITIVE CONTROL: a successful rebuild publishes refs and a generation', async () => {
+  it('POSITIVE CONTROL: a successful rebuild publishes a count and a generation', async () => {
     const first = await seed();
     expect(first.generation, 'a committed graph is generation 1, never legacy null').toBe(1);
-    expect(first.refs, 'the table exists, so this is [] or rows — never null').not.toBeNull();
-    expect(first.refs.length, 'the fixture must actually produce an unresolved ref').toBeGreaterThan(0);
+    expect(first.unresolved, 'the fixture must actually produce an unresolved ref').toBeGreaterThan(0);
     expect(first.functions).toContain('alpha');
 
     const manifest = JSON.parse(await readFile(MANIFEST(repoRoot), 'utf8'));
@@ -123,10 +116,10 @@ describe('the graph and everything describing it are published by ONE commit', (
     expect(manifest.status).toBe('ok');
   });
 
-  it('a second rebuild advances the generation and replaces the refs', async () => {
-    await seed();
+  it('a second rebuild advances the generation and replaces the count', async () => {
+    const first = await seed();
     await writeFile(join(repoRoot, 'src', 'a.js'),
-      "import { other } from './absent.js';\nexport function beta() { return other(); }\n");
+      "import { other } from './absent.js';\nimport { more } from './absent-too.js';\nexport function beta() { return other(more()); }\n");
     getHeadCommit.mockResolvedValue('head-2');
     const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
     await ensureFresh({ repoRoot, force: true });
@@ -134,18 +127,17 @@ describe('the graph and everything describing it are published by ONE commit', (
     const after = readPublished(repoRoot);
     expect(after.generation).toBe(2);
     expect(after.functions).toContain('beta');
-    expect(after.refs.map((r) => r.target)).toContain('src/absent.js');
+    expect(after.unresolved).toBeGreaterThan(first.unresolved);
     const manifest = JSON.parse(await readFile(MANIFEST(repoRoot), 'utf8'));
     expect(manifest.generation).toBe(2);
   });
 
-  it('⛔ ROLLBACK: a failure before COMMIT leaves the OLD refs, generation AND graph intact', async () => {
+  it('⛔ ROLLBACK: a failure before COMMIT leaves the OLD count, generation AND graph intact', async () => {
     const before = await seed();
-    expect(before.refs.map((r) => r.target)).toContain('src/missing.js');
 
     // Rewrite the source so a SUCCESSFUL rebuild would visibly change all three.
     await writeFile(join(repoRoot, 'src', 'a.js'),
-      "import { other } from './absent.js';\nexport function beta() { return other(); }\n");
+      "import { other } from './absent.js';\nimport { more } from './absent-too.js';\nexport function beta() { return other(more()); }\n");
     getHeadCommit.mockResolvedValue('head-2');
     bumpSpy.mockImplementation(() => { throw new Error('induced failure before commit'); });
 
@@ -156,8 +148,7 @@ describe('the graph and everything describing it are published by ONE commit', (
     // written the NEW rows, which is the failure this is actually guarding against.
     const after = readPublished(repoRoot);
     expect(after.generation, 'the generation must not advance on a rolled-back rebuild').toBe(before.generation);
-    expect(after.refs.map((r) => r.target)).toContain('src/missing.js');
-    expect(after.refs.map((r) => r.target)).not.toContain('src/absent.js');
+    expect(after.unresolved).toBe(before.unresolved);
     expect(after.functions).toContain('alpha');
     expect(after.functions).not.toContain('beta');
   });
@@ -177,34 +168,6 @@ describe('the graph and everything describing it are published by ONE commit', (
     const manifest = JSON.parse(await readFile(MANIFEST(repoRoot), 'utf8'));
     expect(manifest.commit, 'the manifest names a graph that never committed').toBe('head-1');
     expect(manifest.generation).toBe(1);
-  });
-
-  // ⛔ FOUND BY A SURVIVING MUTANT. Deleting `|| carrySource.tier === 'force-full'` from the
-  // fullRebuild expression changed nothing that any test could see, so the escalation existed only
-  // in the source. That is the same shape as the unreadable-file gap in the bridge: the code was
-  // right for a reason nothing checked.
-  //
-  // The discriminator is a file the graph has never seen, with NO changed files reported. An
-  // incremental run takes the noop path and never sees it; a full rebuild walks the repository and
-  // picks it up. So the new function's presence IS the rebuild mode, observed rather than asserted.
-  it('⛔ a CORRUPT unresolved table does not stop the next build, which replaces it', async () => {
-    // Reading the table once could make every rebuild fail, force included, and the rebuild is the repair.
-    await seed();
-    const db = openDb(GRAPH(repoRoot));
-    try {
-      db.run("UPDATE unresolved_refs SET import_map_json = '{not valid json' "
-        + 'WHERE id = (SELECT MIN(id) FROM unresolved_refs)');
-    } finally { db.close(); }
-
-    await writeFile(join(repoRoot, 'src', 'newcomer.js'), 'export function newcomer() { return 7; }\n');
-    getHeadCommit.mockResolvedValue('head-2');
-    getChangedFiles.mockResolvedValue(['src/newcomer.js']);
-    const { ensureFresh } = await import('../../../mcp/stdio/freshness/orchestrator.js');
-    await ensureFresh({ repoRoot });
-
-    const after = readPublished(repoRoot);
-    expect(after.refs.length).toBeGreaterThan(0);
-    expect(after.functions).toContain('newcomer');
   });
 
   it('⛔ a failure AT the commit leaves no manifest describing the graph it would have published', async () => {

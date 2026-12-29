@@ -15,7 +15,6 @@ function defaultManifest() {
     extractorVersion: '0.0.0',
     parserBundleVersion: '0.0.0',
     dirtyFiles: [],
-    dirtyEdges: [],
     dirtyEdgeCount: 0,
     trustDirtyEdgeCount: null,
   };
@@ -45,7 +44,7 @@ export async function loadManifest(graphDir) {
       // The defaults are right for every ordinary reader — a missing count should behave as 0 so no
       // caller has to handle undefined. They are catastrophic for one question: "did this manifest
       // ever record an unresolved population?" A legacy manifest written before dirtyEdgeCount
-      // existed comes back as `dirtyEdgeCount: 0, dirtyEdges: []`, which the migration source then
+      // existed comes back as `dirtyEdgeCount: 0`, which the migration source then
       // certifies as PROVABLY COMPLETE AND EMPTY — a claim that this graph has zero unresolved refs,
       // manufactured entirely by defaultManifest().
       //

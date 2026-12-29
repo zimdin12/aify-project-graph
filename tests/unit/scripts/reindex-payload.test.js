@@ -44,6 +44,37 @@ describe('the refresh that the git hooks run', () => {
     } finally { await rm(repo, { recursive: true, force: true }); }
   }, 60_000);
 
+  it('takes the sample of references out of the manifest of an earlier version, also when there is nothing to read', async () => {
+    const { mkdtemp, rm, writeFile, readFile } = await import('node:fs/promises');
+    const { tmpdir } = await import('node:os');
+    const { execFileSync } = await import('node:child_process');
+    const repo = await mkdtemp(join(tmpdir(), 'apg-hook-sample-'));
+    const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
+    const refresh = (trigger) => execFileSync(process.execPath, [join(REPO, 'scripts', 'reindex.mjs'), repo, trigger], { stdio: 'ignore' });
+    const path = join(repo, '.aify-graph', 'manifest.json');
+    const manifest = async () => JSON.parse(await readFile(path, 'utf8'));
+    const withSample = async () => writeFile(path, JSON.stringify({ ...await manifest(), dirtyEdges: [{ relation: 'CALLS', target: 'gone' }] }));
+    try {
+      await writeFile(join(repo, '.gitignore'), '.aify-graph/\n');
+      await writeFile(join(repo, 'a.js'), "import './src/missing.js';\n");
+      git('init', '-q');
+      git('add', '-A');
+      git('commit', '-qm', 'one');
+      refresh('manual');
+      const built = await manifest();
+      expect(built.dirtyEdgeCount).toBe(1);
+
+      await withSample();
+      refresh('post-commit');
+      expect(await manifest(), 'the same commit').toEqual(built);
+
+      await withSample();
+      git('commit', '-q', '--allow-empty', '-m', 'two');
+      refresh('post-commit');
+      expect(await manifest(), 'a commit without a change').toEqual({ ...built, commit: git('rev-parse', 'HEAD') });
+    } finally { await rm(repo, { recursive: true, force: true }); }
+  }, 60_000);
+
   it('★★ never fails the git operation — RUN, not grepped', async () => {
     // the field test's adjudication (2026-08-11) named this the highest-consequence miss of
     // the eighteen source-contract tests, and they were right about why:

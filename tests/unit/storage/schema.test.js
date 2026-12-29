@@ -68,7 +68,7 @@ describe('schema', () => {
     ]));
   });
 
-  it('takes the tables of the retired viewer out of a graph that has them, and keeps the graph', () => {
+  it('takes the tables that nothing reads out of a graph that has them, and keeps the graph', () => {
     createSchema(db);
     ensurePublicationTables(db);
     db.exec(`
@@ -77,11 +77,14 @@ describe('schema', () => {
       CREATE TRIGGER nodes_fts_after_delete AFTER DELETE ON nodes BEGIN DELETE FROM nodes_fts WHERE id = old.id; END;
       CREATE TRIGGER nodes_fts_after_update AFTER UPDATE OF label ON nodes BEGIN DELETE FROM nodes_fts WHERE id = old.id; END;
       CREATE TABLE structural_digest (commit_sha TEXT PRIMARY KEY);
+      CREATE TABLE unresolved_refs (id INTEGER PRIMARY KEY, target TEXT, relation TEXT);
+      CREATE INDEX unresolved_refs_relation_idx ON unresolved_refs(relation);
+      INSERT INTO unresolved_refs (target, relation) VALUES ('gone', 'CALLS');
       INSERT INTO nodes (id, type, label) VALUES ('a', 'Function', 'kept');
       INSERT INTO graph_generation (id, generation, committed_at) VALUES (1, 7, '2026-01-01') ON CONFLICT DO UPDATE SET generation = 7;
     `);
-    const retired = () => db.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'nodes_fts%' OR name = 'structural_digest'").pluck().all();
-    expect(retired(), 'control: the old graph has them').toEqual(expect.arrayContaining(['nodes_fts', 'nodes_fts_after_insert', 'nodes_fts_after_delete', 'nodes_fts_after_update', 'structural_digest']));
+    const retired = () => db.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'nodes_fts%' OR name = 'structural_digest' OR name LIKE 'unresolved_refs%'").pluck().all();
+    expect(retired(), 'control: the old graph has them').toEqual(expect.arrayContaining(['nodes_fts', 'nodes_fts_after_insert', 'nodes_fts_after_delete', 'nodes_fts_after_update', 'structural_digest', 'unresolved_refs', 'unresolved_refs_relation_idx']));
     createSchema(db);
     expect(retired()).toEqual([]);
     db.exec("INSERT INTO nodes (id, type, label) VALUES ('b', 'Function', 'new')");

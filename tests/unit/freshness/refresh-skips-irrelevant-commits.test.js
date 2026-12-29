@@ -24,7 +24,7 @@ function graphOf(dir) {
     return {
       nodes: db.all('SELECT id, type, label, file_path, start_line, extra FROM nodes ORDER BY id'),
       edges: db.all('SELECT from_id, to_id, relation, source_file, source_line FROM edges ORDER BY from_id, to_id, relation, source_line'),
-      unresolved: db.all('SELECT * FROM unresolved_refs').map((r) => JSON.stringify({ ...r, id: undefined, rowid: undefined })).sort(),
+      unresolved: db.all('SELECT unresolved_count, trust_unresolved_count FROM graph_generation'),
     };
   } finally { db.close(); }
 }
