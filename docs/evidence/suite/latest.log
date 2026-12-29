@@ -1,28 +1,28 @@
  The full suite in 16 separate vitest runs, at most 4 workers each. Every test file on disk ran in exactly one.
 
-   run 1: 21 files, 218 passed, 0 skipped, exit 0, 89 s
-   run 2: 21 files, 256 passed, 0 skipped, exit 0, 22 s
-   run 3: 21 files, 142 passed, 1 skipped, exit 0, 16 s
-   run 4: 21 files, 148 passed, 0 skipped, exit 0, 61 s
-   run 5: 21 files, 126 passed, 0 skipped, exit 0, 8 s
-   run 6: 21 files, 111 passed, 0 skipped, exit 0, 22 s
-   run 7: 21 files, 168 passed, 0 skipped, exit 0, 44 s
-   run 8: 21 files, 219 passed, 0 skipped, exit 0, 6 s
-   run 9: 21 files, 225 passed, 0 skipped, exit 0, 12 s
-   run 10: 21 files, 139 passed, 0 skipped, exit 0, 6 s
-   run 11: 21 files, 165 passed, 0 skipped, exit 0, 14 s
-   run 12: 21 files, 151 passed, 0 skipped, exit 0, 13 s
-   run 13: 21 files, 308 passed, 0 skipped, exit 0, 50 s
-   run 14: 21 files, 116 passed, 0 skipped, exit 0, 11 s
-   run 15: 17 files, 154 passed, 0 skipped, exit 0, 11 s
-   run 16: 15 files, 91 passed, 0 skipped, exit 0, 187 s
+   run 1: 19 files, 206 passed, 0 skipped, exit 0, 65 s
+   run 2: 19 files, 216 passed, 0 skipped, exit 0, 23 s
+   run 3: 19 files, 107 passed, 1 skipped, exit 0, 6 s
+   run 4: 19 files, 165 passed, 0 skipped, exit 0, 69 s
+   run 5: 19 files, 126 passed, 0 skipped, exit 0, 5 s
+   run 6: 19 files, 97 passed, 0 skipped, exit 0, 19 s
+   run 7: 19 files, 132 passed, 0 skipped, exit 0, 19 s
+   run 8: 19 files, 206 passed, 0 skipped, exit 0, 5 s
+   run 9: 19 files, 211 passed, 0 skipped, exit 0, 11 s
+   run 10: 19 files, 110 passed, 0 skipped, exit 0, 5 s
+   run 11: 19 files, 142 passed, 0 skipped, exit 0, 6 s
+   run 12: 19 files, 320 passed, 0 skipped, exit 0, 20 s
+   run 13: 19 files, 184 passed, 0 skipped, exit 0, 42 s
+   run 14: 19 files, 152 passed, 0 skipped, exit 0, 11 s
+   run 15: 7 files, 44 passed, 0 skipped, exit 0, 2 s
+   run 16: 15 files, 91 passed, 0 skipped, exit 0, 175 s
 
- Test Files  326 passed (326)
-      Tests  2737 passed | 1 skipped
+ Test Files  288 passed (288)
+      Tests  2509 passed | 1 skipped
 
 SKIPPED TESTS (1) — a skip is not a pass:
   [skipped] tests/unit/code-intel/coverage-first-party-gate.test.js > compile-DB coverage requires first-party coverage keeps the foreign-toolchain verdict when the DB is also foreign
 
-SUITE FOR COMMIT 32a4524ee03651180e6915b3b2a56cc491c9c768
-FINISHED 2026-12-28T23:43:01.204Z
+SUITE FOR COMMIT 2181426353bd04da31f70356949c95d29ca70c2a
+FINISHED 2026-12-29T00:29:04.349Z
 VITEST_EXIT=0
