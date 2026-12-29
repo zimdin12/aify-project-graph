@@ -456,7 +456,7 @@ export async function ensureFresh({
 
       // The links a language server confirmed went with the rest. A failure here leaves them to the next collection.
       try { restoreVerifiedLinks(db, standing); } catch { /* see above */ }
-      const trustSpineDropped = lostVerifiedLinks(verifiedBefore, countVerifiedLinks(db), commit);
+      const trustSpineDropped = lostVerifiedLinks(verifiedBefore, countVerifiedLinks(db), { commit, repoRoot });
 
       // Post-indexing analysis (skip on very large graphs to avoid OOM)
 

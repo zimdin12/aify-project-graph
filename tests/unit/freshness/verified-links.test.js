@@ -77,8 +77,8 @@ it.each(['src/bar.cpp', 'src/foo.cpp'])('★★★ never bring back %s when the 
 });
 
 it('★★ a language that lost some of its links is named as lost, with both numbers, and never as kept', () => {
-  const told = lostVerifiedLinks({ python: 5, cpp: 3 }, { python: 2, cpp: 3 }, 'f'.repeat(40));
+  const told = lostVerifiedLinks({ python: 5, cpp: 3 }, { python: 2, cpp: 3 }, { commit: 'f'.repeat(40), repoRoot: 'C:/a project' });
   expect(told).toMatchObject({ languages: ['python'], stillConfirmed: ['cpp'] });
   expect(told.hint).toContain('python (5 before, 2 now)');
-  expect(lostVerifiedLinks({ python: 5 }, { python: 5 }, 'f'.repeat(40))).toBeNull();
+  expect(lostVerifiedLinks({ python: 5 }, { python: 5 }, { commit: 'f'.repeat(40), repoRoot: 'C:/a project' })).toBeNull();
 });

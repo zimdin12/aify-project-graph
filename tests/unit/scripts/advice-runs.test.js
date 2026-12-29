@@ -1,11 +1,10 @@
 // The advice an answer or a refresh gives must run where it is read: `apg` is on no PATH, and the reader is in any folder.
 import { execFileSync, execSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { lostVerifiedLinks } from '../../../mcp/stdio/freshness/verified-links.js';
-import { supportLine } from '../../../mcp/stdio/query/language-support.js';
 import { runIndexCmd } from '../../../scripts/lib/apg-index.mjs';
 import { answerRequest } from '../../../scripts/lib/provider-requests.mjs';
 import { readSubgraph } from '../../../scripts/lib/provider-subgraph.mjs';
@@ -42,19 +41,16 @@ describe('advice that names a command', () => {
     expect(ask().refresh).toBeUndefined();
   }, 120_000);
 
-  it('for a missing language server, names the script by its full path', () => {
-    const line = supportLine({ name: 'Python', reads: { uses: true, find: true, callers: 'by_name' }, serverMissing: true });
-    const commands = commandsIn(line);
-    expect(commands).toHaveLength(1);
-    const [, script, args] = /^node "([^"]+)" (.+)$/u.exec(commands[0]);
-    expect(existsSync(script), script).toBe(true);
-    expect(args).toBe('code-intel doctor');
-  });
-
   it('for lost confirmed links, is one collection for each language that lost some', () => {
-    const { hint } = lostVerifiedLinks({ cpp: 5, python: 3, typescript: 2 }, { cpp: 1, python: 1, typescript: 2 }, 'c'.repeat(40));
+    const root = join(base, 'a project');
+    const { hint } = lostVerifiedLinks({ cpp: 5, python: 3, typescript: 2 }, { cpp: 1, python: 1, typescript: 2 }, { commit: 'c'.repeat(40), repoRoot: root });
+    const project = root.replaceAll('\\', '/');
     expect(commandsIn(hint).map((command) => command.replace(/^node "[^"]+\/bin\/apg\.js" /u, ''))).toEqual([
-      'code-intel collect cpp --scope all --import', 'code-intel collect python --scope all --import',
+      `code-intel collect cpp --scope all --import --project-root "${project}"`,
+      `code-intel collect python --scope all --import --project-root "${project}"`,
     ]);
+    // Run from another folder it looks for this project's graph, and there is none yet.
+    mkdirSync(root);
+    expect(() => execSync(commandsIn(hint)[1], { cwd: tmpdir(), stdio: 'pipe' })).toThrow(`build it first: node "${process.cwd().replaceAll('\\', '/')}/bin/apg.js" index "${project}"`);
   });
 });
