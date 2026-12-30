@@ -157,21 +157,39 @@ function phpUses({ file, source, paths, grep }) {
 
 const GODOT = ['.gd', '.tscn', '.tres', '.gdshader', '.gdshaderinc'];
 
+/** The folder of the Godot project that `path` lies in, or null when it lies in none. A project inside another is its own. */
+function godotProjectOf(path, paths) {
+  for (let folder = dirname(path); ; folder = dirname(folder)) {
+    if (paths.has(join(folder, 'project.godot'))) return folder;
+    if (folder === '.') return null;
+  }
+}
+
 function godotUses({ file, source, paths, grep, read }) {
-  let root = dirname(file);
-  while (root !== '.' && !paths.has(`${root}/project.godot`)) root = dirname(root);
-  const resource = `res://${root === '.' ? file : file.slice(root.length + 1)}`;
+  const project = godotProjectOf(file, paths);
+  const root = project ?? '.';
+  const inRoot = root === '.' ? file : file.slice(root.length + 1);
   const uid = /uid:\/\/\w+/u.exec(paths.has(`${file}.uid`) ? read(`${file}.uid`) : source.split('\n', 1)[0])?.[0];
   const className = file.endsWith('.gd') ? /^class_name\s+(\w+)/mu.exec(source)?.[1] : undefined;
-  const literals = [resource, uid].filter(Boolean);
-  const pointsHere = new RegExp(`(?:${literals.map(escape).join('|')})(?![\\w.])`, 'u');
-  const inProject = ({ path }) => root === '.' || path.startsWith(`${root}/`);
+  const pointsHere = (literal) => literal && new RegExp(`${escape(literal)}(?![\\w.])`, 'u');
+  const [byPath, byUid] = [`res://${inRoot}`, uid].map(pointsHere);
   const spelledInCode = className && new RegExp(`(?<![\\w.])${className}\\b`, 'u');
-  return judged(grep([...literals, ...(className ? [className] : [])], [...globsOf(GODOT), '*.godot', '*.cfg', '*.py']).filter(inProject), ({ path, text }) => {
-    if (pointsHere.test(text)) return text.startsWith('#') ? null : 'uses';
+  const lines = grep([`res://${inRoot}`, uid, className].filter(Boolean), [...globsOf(GODOT), '*.godot', '*.cfg', '*.py']);
+
+  // Tests and tools often lie beside the project and are run inside it. Such a file means the one project that has what
+  // it names; when more have it, nothing in the file says which.
+  const otherRoots = ['.', ...[...paths].filter((path) => basename(path) === 'project.godot').map(dirname)].filter((folder) => folder !== root);
+  const pathElsewhere = otherRoots.some((folder) => paths.has(join(folder, inRoot)));
+  const classElsewhere = className && lines.some(({ path, text }) => new RegExp(`^class_name\\s+${className}\\b`, 'u').test(text) && godotProjectOf(path, paths) !== project);
+  return judged(lines, ({ path, text }) => {
+    const home = godotProjectOf(path, paths);
+    if (project !== null && home !== null && home !== project) return null;
+    const unless = (elsewhere) => (home === null && elsewhere ? 'ambiguous' : 'uses');
+    if (byUid?.test(text)) return text.startsWith('#') ? null : 'uses';
+    if (byPath.test(text)) return text.startsWith('#') ? null : unless(pathElsewhere);
     // A class name counts in code only, not inside a comment or a string.
     if (!className || !path.endsWith('.gd')) return null;
-    return spelledInCode.test(text.replace(/"[^"]*"|'[^']*'/gu, '""').replace(/#.*$/u, '')) ? 'uses' : null;
+    return spelledInCode.test(text.replace(/"[^"]*"|'[^']*'/gu, '""').replace(/#.*$/u, '')) ? unless(classElsewhere) : null;
   });
 }
 

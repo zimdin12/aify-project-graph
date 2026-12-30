@@ -64,7 +64,24 @@ const FILES = {
   'game/ui/scene.tscn': '[ext_resource type="Script" uid="uid://abc123flock" path="res://moved.gd" id="1"]\n',
   'game/tests/test_flock.gd': 'var f = load("res://sim/flock.gd")\n',
   'lab/project.godot': '[application]\n',
-  'lab/loads.gd': 'var f = preload("res://sim/flock.gd")\n',
+  'lab/loads.gd': 'var f = preload("res://sim/flock.gd")\nvar g: Flock\n',
+  // Outside every Godot project: they name what one project has, or what two have.
+  'checks/test_flock.gd': 'const F = preload("res://sim/flock.gd")\n',
+  'checks/by_name.gd': 'var f: Flock = null\n',
+  'checks/run.py': 'args = ["-s", "res://sim/flock.gd"]\n',
+  'checks/both.gd': 'const M = preload("res://sim/menu.gd")\nvar m: Menu\n',
+  'checks/by_uid.tscn': '[ext_resource type="Script" uid="uid://menu1" path="res://sim/menu.gd" id="1"]\n',
+  'checks/own.gd': 'const H = preload("res://checks/helper.gd")\n',
+  'checks/helper.gd': 'extends Node\n',
+  'checks/top.gd': 'const T = preload("res://sim/top.gd")\n',
+  'game/sim/top.gd': 'extends Node\n',
+  'sim/top.gd': 'extends Node\n',
+  'game/sim/menu.gd': 'class_name Menu\n',
+  'game/sim/menu.gd.uid': 'uid://menu1\n',
+  'lab/sim/menu.gd': 'class_name Menu\n',
+  // A project inside another one is its own.
+  'game/demo/project.godot': '[application]\n',
+  'game/demo/loads.gd': 'var f = preload("res://sim/flock.gd")\n',
   // Python
   'py/pkg/__init__.py': '',
   'py/pkg/core.py': 'VALUE = 1\n',
@@ -155,8 +172,17 @@ describe('each language names the files that use one, and not the look-alikes', 
     expect(usersOf('resources/views/books/show.blade.php')).toEqual(['app/Http/ShowsView.php:2']);
   });
 
-  it('★★★ Godot reads res:// paths, class names and uids, inside the same Godot project only', () => {
-    expect(usersOf('game/sim/flock.gd')).toEqual(['game/tests/test_flock.gd:1', 'game/ui/loads.gd:2', 'game/ui/names.gd:1', 'game/ui/scene.tscn:1']);
+  it('★★★ Godot reads res:// paths, class names and uids, and a file inside another Godot project never counts', () => {
+    expect(usersOf('game/sim/flock.gd').filter((user) => !user.startsWith('checks/'))).toEqual(['game/tests/test_flock.gd:1', 'game/ui/loads.gd:2', 'game/ui/names.gd:1', 'game/ui/scene.tscn:1']);
+  });
+
+  it('★★★ Godot files outside every project count for the project that has what they name', () => {
+    expect(usersOf('game/sim/flock.gd').filter((user) => user.startsWith('checks/'))).toEqual(['checks/by_name.gd:1', 'checks/run.py:1', 'checks/test_flock.gd:1']);
+    expect(usersOf('checks/helper.gd'), 'run from the top of the repository').toEqual(['checks/own.gd:1']);
+    const { users, ambiguous } = ask({ file: 'game/sim/menu.gd' }).value;
+    expect(users.map(({ path }) => path), 'the uid says which of the two').toEqual(['checks/by_uid.tscn']);
+    expect(ambiguous, 'a path and a class name that two projects have').toBe(1);
+    expect(ask({ file: 'game/sim/top.gd' }).value, 'the top of the repository has the path too').toMatchObject({ users: [], ambiguous: 1 });
   });
 
   it('Astro pages and components import like any script', () => {
