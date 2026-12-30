@@ -10,9 +10,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { answerRequest } from '../../../scripts/lib/provider-requests.mjs';
 import { providerReaders } from '../../../scripts/lib/provider-readers.mjs';
+import { USES_LIMIT } from '../../../scripts/lib/provider-uses.mjs';
 
-const validate = new Ajv2020({ strict: false, allErrors: true }).compile(JSON.parse(
-  readFileSync(new URL('../../../docs/schemas/provider-answer.v1.schema.json', import.meta.url), 'utf8')));
+const schema = JSON.parse(readFileSync(new URL('../../../docs/schemas/provider-answer.v1.schema.json', import.meta.url), 'utf8'));
+const validate = new Ajv2020({ strict: false, allErrors: true }).compile(schema);
 
 const FILES = {
   // JavaScript and TypeScript
@@ -128,6 +129,9 @@ const FILES = {
   // Nothing uses this one, and no rule reads the other
   'web/src/alone.ts': 'export const alone = 1;\n',
   'README.md': '[at](web/src/at.ts)\n',
+  // Many files use this one
+  'many/base.ts': 'export const base = 1;\n',
+  ...Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`many/user-${i}.ts`, 'import { base } from "./base.ts";\n'])),
 };
 
 let repoRoot;
@@ -235,6 +239,14 @@ describe('what the answer says about itself', () => {
     expect(value.users[1]).toEqual({ path: 'web/src/bare.ts', line: 1, text: "import { at } from './at';", test: false });
   });
 
+  it('★★★ gives every file when asked for as many as it may, five when nothing is said', () => {
+    const all = ask({ file: 'many/base.ts', limit: USES_LIMIT.max }).value;
+    expect([all.users.length, all.matched.product, all.truncated]).toEqual([60, 60, false]);
+    const short = ask({ file: 'many/base.ts' }).value;
+    expect([short.users.length, short.matched.product, short.truncated]).toEqual([5, 60, true]);
+    expect(schema.$defs.uses.properties.users.maxItems, 'the schema allows as many as the call').toBe(USES_LIMIT.max);
+  });
+
   it('no user found still says what the search cannot see', () => {
     const { value } = ask({ file: 'web/src/alone.ts' });
     expect(value).toMatchObject({ users: [], matched: { product: 0, test: 0 }, truncated: false });
@@ -270,7 +282,7 @@ describe('what the answer says about itself', () => {
 
   it.each([
     ['no file', {}], ['a path that leaves the repository', { file: '../x.ts' }], ['an unknown field', { file: 'a.ts', symbol: 'x' }],
-    ['a limit over the bound', { file: 'a.ts', limit: 51 }], ['a limit of null', { file: 'a.ts', limit: null }],
+    ['a limit over the bound', { file: 'a.ts', limit: USES_LIMIT.max + 1 }], ['a limit of null', { file: 'a.ts', limit: null }],
   ])('refuses %s', (_, args) => {
     const answer = ask(args);
     expect(answer.ok).toBe(false);
