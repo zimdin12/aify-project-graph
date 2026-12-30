@@ -87,6 +87,10 @@ const FILES = {
   'checks/moved.tscn': '[ext_resource type="Script" uid="uid://after1" path="res://sim/before.gd" id="1"]\n',
   'checks/lost_uid.tscn': '[ext_resource type="Script" uid="uid://nobody" path="res://sim/before.gd" id="1"]\n',
   'game/ui/foreign_uid.tscn': '[ext_resource type="Script" uid="uid://after1" path="res://sim/before.gd" id="1"]\n',
+  // Two .uid files whose scripts are gone: they give their uid to nothing.
+  'lab/sim/removed.gd.uid': 'uid://menu1\n',
+  'game/sim/removed.gd.uid': 'uid://left1\n',
+  'checks/left_uid.tscn': '[ext_resource type="Script" uid="uid://left1" path="res://sim/before.gd" id="1"]\n',
   // One file copied into two projects, with its uid; and a script with a class of the same name.
   'game/sim/copy.tscn': '[gd_scene format=3 uid="uid://copy1"]\n',
   'lab/sim/copy.tscn': '[gd_scene format=3 uid="uid://copy1"]\n',
@@ -203,7 +207,7 @@ describe('each language names the files that use one, and not the look-alikes', 
     expect(usersOf('game/sim/top.gd'), 'a file in a project means its own project').toEqual(['game/ui/top.gd:1']);
     expect(usersOf('sim/top.gd')).toEqual([]);
     expect(usersOf('lab/sim/after.gd'), 'the uid is of this one').toEqual(['checks/moved.tscn:1']);
-    expect(usersOf('game/sim/before.gd'), 'the path counts when nothing the scene can see has the uid').toEqual(['checks/lost_uid.tscn:1', 'game/ui/foreign_uid.tscn:1']);
+    expect(usersOf('game/sim/before.gd'), 'the path counts when nothing the scene can see has the uid').toEqual(['checks/left_uid.tscn:1', 'checks/lost_uid.tscn:1', 'game/ui/foreign_uid.tscn:1']);
     expect(ask({ file: 'game/sim/copy.tscn' }).value, 'three files have the uid, and the head that gives it is no use').toMatchObject({ users: [], ambiguous: 1 });
   });
 

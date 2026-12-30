@@ -179,6 +179,12 @@ function godotUses({ file, source, paths, grep, read }) {
   const [byPath, byUid] = [`res://${inRoot}`, uid].map(naming);
   const byClass = className && new RegExp(`(?<![\\w.])${className}\\b`, 'u');
   const declares = className && new RegExp(`^class_name\\s+${className}\\b`, 'u');
+  /** The file that a line gives its uid, or null. A .uid file that was left behind gives it to nothing. */
+  const uidOwner = (line) => {
+    if (!givesUid(line)) return null;
+    const owner = line.path.replace(/\.uid$/u, '');
+    return paths.has(owner) ? owner : null;
+  };
   const lines = grep([`res://${inRoot}`, uid, className].filter(Boolean), [...globsOf(GODOT), '*.godot', '*.cfg', '*.py', '*.uid'])
     .filter(({ path }) => path !== file && path !== `${file}.uid`);
 
@@ -186,14 +192,14 @@ function godotUses({ file, source, paths, grep, read }) {
   // it: such a file means the one project that has what it names, and when more have it, nothing in the file says which.
   const roots = new Set(['.', ...[...paths].filter((path) => basename(path) === 'project.godot').map(dirname)]);
   const pathElsewhere = [...roots].some((folder) => folder !== root && paths.has(join(folder, inRoot)));
-  const uidElsewhere = lines.some((line) => givesUid(line) && byUid?.test(line.text) && projectOf(line.path) !== project);
+  const uidElsewhere = lines.some((line) => byUid?.test(line.text) && uidOwner(line) !== null && projectOf(line.path) !== project);
   const declaring = new Set(declares ? lines.filter(({ text }) => declares.test(text)).map(({ path }) => path) : []);
   const classElsewhere = [...declaring].some((path) => projectOf(path) !== project);
 
   // The engine follows a resource's uid and takes its path only when nothing has that uid.
   const otherUid = ({ text }) => (/^\[ext_resource\b/u.test(text) && byPath.test(text) && !byUid?.test(text) ? /uid:\/\/\w+/u.exec(text)?.[0] : undefined);
   const asked = [...new Set(lines.map(otherUid).filter(Boolean))];
-  const givers = (asked.length ? grep(asked, ['*.uid', '*.tscn', '*.tres']) : []).filter(givesUid);
+  const givers = (asked.length ? grep(asked, ['*.uid', '*.tscn', '*.tres']) : []).filter((line) => uidOwner(line) !== null);
   const meansAnother = (line, home) => {
     const other = otherUid(line);
     return other !== undefined && givers.some(({ path, text }) => naming(other).test(text) && (home === null || projectOf(path) === home));
