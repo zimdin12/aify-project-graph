@@ -11,7 +11,7 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 - **`uses`: which files use one file**, a new call for the dashboard. It reads the text of the commit, so it needs no
   index and is never behind. It covers JavaScript and TypeScript, C and C++, PHP, Godot and Python, gives the line for up
-  to 50 files, counts product and test files apart, and always says what it cannot see. On one TypeScript project the
+  to 1000 files, counts product and test files apart, and always says what it cannot see. On one TypeScript project the
   index named 289 using files for a 40-file sample and text named 78; all ten of the extra ones that were read were wrong.
 - **A callers question from the dashboard says when the name is in files the graph does not read.** On a project written
   mostly in a language with no extractor here, a real function looked the same as an invented one. The refusal now names

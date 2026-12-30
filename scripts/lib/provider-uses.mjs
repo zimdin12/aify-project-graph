@@ -1,6 +1,6 @@
 // Answer the dashboard's `uses` call: which files use one file, read from the text of the commit asked about.
 //
-//   args    { file, limit? }   file repository-relative; limit 1..50 (5)
+//   args    { file, limit? }   file repository-relative; limit 1..1000 (5)
 //   answer  { file, commit, language, users: [{ path, line, text, test }], matched: { product, test }, truncated,
 //             ambiguous, cannotSee }
 //
@@ -11,7 +11,7 @@ import { supportLine, supportOf } from '../../mcp/stdio/query/language-support.j
 import { repoRelativeProblem } from './provider-paths.mjs';
 
 export const USES_HOW = 'apg text search of the commit, no index: lines that name the file; a use, not a proven call, and not every use';
-export const USES_LIMIT = Object.freeze({ fallback: 5, max: 50 });
+export const USES_LIMIT = Object.freeze({ fallback: 5, max: 1000 });
 const TEXT_SHOWN = 160;
 
 const refuse = (problem, reasonCode = 'invalid_request') => ({ ok: false, problem, reasonCode });
