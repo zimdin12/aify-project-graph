@@ -19,6 +19,9 @@ Dates are ISO 8601 (YYYY-MM-DD).
 
 ### Changed
 
+- **`uses` counts Godot tests and tools that lie outside the game's folder.** A `res://` path counted only in files below the
+  folder with `project.godot`, so a project that keeps its tests beside it always got "0 tests". Such a file now counts for
+  the one project that has the path it names, and as `ambiguous` when more have it.
 - **An import leads only to what it can name.** `#include <limits>` led to a function `limits` of the project, `import path from
   "path"` to a function `path`, and Python's `import math` to a folder `math`. In four projects 722 such links are gone. A C++
   or shader include now always leads to the file itself, and Python and Ruby find a script beside the importing one.

@@ -157,21 +157,64 @@ function phpUses({ file, source, paths, grep }) {
 
 const GODOT = ['.gd', '.tscn', '.tres', '.gdshader', '.gdshaderinc'];
 
+/** The folder of the Godot project that `path` lies in, or null when it lies in none. A project inside another is its own. */
+function godotProjectOf(path, paths) {
+  for (let folder = dirname(path); ; folder = dirname(folder)) {
+    if (paths.has(join(folder, 'project.godot'))) return folder;
+    if (folder === '.') return null;
+  }
+}
+
+/** A line that gives a file its uid: the .uid file beside a script, or the head of a scene or resource. */
+const givesUid = ({ path, text }) => path.endsWith('.uid') || /^\[gd_(?:scene|resource)\b/u.test(text);
+
 function godotUses({ file, source, paths, grep, read }) {
-  let root = dirname(file);
-  while (root !== '.' && !paths.has(`${root}/project.godot`)) root = dirname(root);
-  const resource = `res://${root === '.' ? file : file.slice(root.length + 1)}`;
+  const projectOf = (path) => godotProjectOf(path, paths);
+  const project = projectOf(file);
+  const root = project ?? '.';
+  const inRoot = root === '.' ? file : file.slice(root.length + 1);
   const uid = /uid:\/\/\w+/u.exec(paths.has(`${file}.uid`) ? read(`${file}.uid`) : source.split('\n', 1)[0])?.[0];
   const className = file.endsWith('.gd') ? /^class_name\s+(\w+)/mu.exec(source)?.[1] : undefined;
-  const literals = [resource, uid].filter(Boolean);
-  const pointsHere = new RegExp(`(?:${literals.map(escape).join('|')})(?![\\w.])`, 'u');
-  const inProject = ({ path }) => root === '.' || path.startsWith(`${root}/`);
-  const spelledInCode = className && new RegExp(`(?<![\\w.])${className}\\b`, 'u');
-  return judged(grep([...literals, ...(className ? [className] : [])], [...globsOf(GODOT), '*.godot', '*.cfg', '*.py']).filter(inProject), ({ path, text }) => {
-    if (pointsHere.test(text)) return text.startsWith('#') ? null : 'uses';
-    // A class name counts in code only, not inside a comment or a string.
-    if (!className || !path.endsWith('.gd')) return null;
-    return spelledInCode.test(text.replace(/"[^"]*"|'[^']*'/gu, '""').replace(/#.*$/u, '')) ? 'uses' : null;
+  const naming = (literal) => literal && new RegExp(`${escape(literal)}(?![\\w.])`, 'u');
+  const [byPath, byUid] = [`res://${inRoot}`, uid].map(naming);
+  const byClass = className && new RegExp(`(?<![\\w.])${className}\\b`, 'u');
+  const declares = className && new RegExp(`^class_name\\s+${className}\\b`, 'u');
+  /** The file that a line gives its uid, or null. A .uid file that was left behind gives it to nothing. */
+  const uidOwner = (line) => {
+    if (!givesUid(line)) return null;
+    const owner = line.path.replace(/\.uid$/u, '');
+    return paths.has(owner) ? owner : null;
+  };
+  const lines = grep([`res://${inRoot}`, uid, className].filter(Boolean), [...globsOf(GODOT), '*.godot', '*.cfg', '*.py', '*.uid'])
+    .filter(({ path }) => path !== file && path !== `${file}.uid`);
+
+  // A file in a project means its own project's files. Tests and tools often lie beside the project and are run inside
+  // it: such a file means the one project that has what it names, and when more have it, nothing in the file says which.
+  const roots = new Set(['.', ...[...paths].filter((path) => basename(path) === 'project.godot').map(dirname)]);
+  const pathElsewhere = [...roots].some((folder) => folder !== root && paths.has(join(folder, inRoot)));
+  const uidElsewhere = lines.some((line) => byUid?.test(line.text) && uidOwner(line) !== null && projectOf(line.path) !== project);
+  const declaring = new Set(declares ? lines.filter(({ text }) => declares.test(text)).map(({ path }) => path) : []);
+  const classElsewhere = [...declaring].some((path) => projectOf(path) !== project);
+
+  // The engine follows a resource's uid and takes its path only when nothing has that uid.
+  const otherUid = ({ text }) => (/^\[ext_resource\b/u.test(text) && byPath.test(text) && !byUid?.test(text) ? /uid:\/\/\w+/u.exec(text)?.[0] : undefined);
+  const asked = [...new Set(lines.map(otherUid).filter(Boolean))];
+  const givers = (asked.length ? grep(asked, ['*.uid', '*.tscn', '*.tres']) : []).filter((line) => uidOwner(line) !== null);
+  const meansAnother = (line, home) => {
+    const other = otherUid(line);
+    return other !== undefined && givers.some(({ path, text }) => naming(other).test(text) && (home === null || projectOf(path) === home));
+  };
+
+  return judged(lines, (line) => {
+    const { path, text } = line;
+    const home = projectOf(path);
+    if (home !== null && home !== project) return null;
+    const unless = (elsewhere) => (home === null && elsewhere ? 'ambiguous' : 'uses');
+    if (!givesUid(line) && byUid?.test(text)) return text.startsWith('#') ? null : unless(uidElsewhere);
+    if (byPath.test(text)) return text.startsWith('#') || meansAnother(line, home) ? null : unless(pathElsewhere);
+    // A class name counts in code only, not inside a comment or a string, and not in a script that declares its own.
+    if (!className || !path.endsWith('.gd') || declaring.has(path)) return null;
+    return byClass.test(text.replace(/"[^"]*"|'[^']*'/gu, '""').replace(/#.*$/u, '')) ? unless(classElsewhere) : null;
   });
 }
 
