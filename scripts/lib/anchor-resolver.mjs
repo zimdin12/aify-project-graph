@@ -71,33 +71,26 @@ export function restampCause(storedVersion, neededVersion, retired = RETIRED_STA
   return 'unknown-format';
 }
 
-/** Reasons an anchor goes unwatched. Each names what was not looked at, and why, in an operator's terms. */
+/**
+ * Why a node of a graph is not watched. The dashboard shows these to people and to agents, counted per reason: the first
+ * sentence says what is the matter and stands alone, and the next one what to do, where there is something to do.
+ * The dashboard takes a changed text for a new observation, so changing one gives every such node one more receipt.
+ */
 export const UNWATCHED_REASONS = Object.freeze({
-  symbol_kind_not_modelled: 'the file parses and is covered, but aify-project-graph extracted NO symbols '
-    + 'from it at all, so it cannot tell a deleted symbol from one it never models (it models functions, '
-    + 'including const-assigned arrows; it does not model data constants) — refusing rather than reporting '
-    + 'this anchor as gone',
-  symbol_name_unverified: 'the extractor did not resolve this name, and the source spelling check cannot '
-    + 'rule out an unmodeled symbol. No deletion is inferred',
-  too_large: 'file exceeds the extraction size cap and is absent from the graph by design',
-  unparseable: 'this file did not parse cleanly (a syntax error, or the parser failing outright), so the '
-    + 'extraction is partial and anything it missed is absent rather than proven absent',
-  extraction_truncated: 'the extractor stopped descending at its depth limit, so constructs nested below it '
-    + 'were never read — the extraction is incomplete, not proven complete',
-  coverage_unknown: 'the extractor did not report whether its extraction was complete, so this provider will '
-    + 'not vouch for a verdict built on it',
-  unsupported_anchor_kind: 'this provider resolves whole-file anchors (kind "module" or "file") and '
-    + 'kind "symbol"; it cannot honestly resolve this anchor kind and has not guessed at what its author '
-    + 'meant',
-  no_path: 'the anchor carries no usable repo-relative path, so there is nothing to resolve it against',
-  source_unreadable: 'the provider could not complete the source path lookup; it cannot tell whether the file is present',
-  unreadable_baseline: 'the stored baseline for this anchor is missing its hash or its version, so it cannot be '
-    + 'compared with anything — a damaged baseline is reported, not re-baselined over and not read as a change',
-  ambiguous_anchor: 'the anchor names more than one symbol in this file, so stamping any one of them would be a '
-    + 'guess about which was meant — name it by its qualified name to pick one',
+  symbol_kind_not_modelled: 'Nothing in this file is of a kind that is read, such as a function or a class. Point the node at the whole file instead.',
+  symbol_name_unverified: 'This name could not be tied to a declaration in the file, and it may still be there. Check the spelling, or point the node at the whole file.',
+  too_large: 'This file is too large to be read.',
+  unparseable: 'The parser could not read all of this file, so nothing is said about it.',
+  extraction_truncated: 'The code in this file is nested too deeply to be read to the end, so nothing is said about it.',
+  coverage_unknown: 'The reader did not say whether it read the whole file, so nothing is said about it. This is a fault in aify-project-graph.',
+  unsupported_anchor_kind: 'A node of this kind cannot be watched here. Files can, and names in the languages that are read in full.',
+  no_path: 'The node names no path inside the repository.',
+  source_unreadable: 'It was not possible to look whether this file is there.',
+  unreadable_baseline: 'What this node was last compared with is damaged, so nothing was compared.',
+  ambiguous_anchor: 'Several symbols in this file have this name, so it is not clear which one is meant. A `resolve` question lists their full names; where these differ, write the right one on the node.',
 });
 
-// The extraction cap the orchestrator enforces. Named once so the reason string and the check cannot disagree.
+// The extraction cap the orchestrator enforces. Named once, for everything here that checks it.
 export const SIZE_CAP_BYTES = 1_000_000;
 
 /**
@@ -121,6 +114,14 @@ const WHOLE_FILE_KINDS = Object.freeze(['module', 'file']);
 const FILE_LEVEL_TYPES = Object.freeze(['File', 'Module', 'Directory', 'Document', 'Config', 'Repository']);
 
 const IDENTIFIER = /[$_\p{ID_Start}][$‌‍\p{ID_Continue}]*/gu;
+
+/** In C++ and others a class and its constructors have one name, and it means the class: then only the class is left. */
+function classOfConstructors(matches) {
+  const isFunction = ({ type }) => type === 'Function' || type === 'Method';
+  const [type, ...others] = matches.filter((match) => !isFunction(match));
+  const itsOwn = (match) => match.extra?.qname === `${type.extra?.qname}.${type.label}`;
+  return type && others.length === 0 && matches.filter(isFunction).every(itsOwn) ? [type] : matches;
+}
 
 // A conservative veto, not an additional symbol extractor. A declaration, reference, or comment
 // with the same spelling is enough to withhold `gone`. APG qnames end with the written symbol name.
@@ -307,7 +308,7 @@ export function resolveAnchor({ item, deps }) {
   // EITHER.
   if (symbols.length === 0) return unwatched(watchId, 'symbol_kind_not_modelled');
 
-  const matches = symbols.filter((n) => n.label === name || n.extra?.qname === name);
+  const matches = classOfConstructors(symbols.filter((n) => n.label === name || n.extra?.qname === name));
   // ⛔ MORE THAN ONE MATCH IS REFUSED, NOT RESOLVED TO THE FIRST. Two `run` methods in two classes are two symbols;
   // stamping whichever the extractor emitted first tracks one of them under a name that means both. The candidates
   // travel BESIDE the row, so a sweep posts only the fields the service reads, and a resolve call can attach them.
