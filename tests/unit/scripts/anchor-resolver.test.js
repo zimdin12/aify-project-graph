@@ -362,7 +362,7 @@ describe('the batch proves its own completeness', () => {
     // rather than from a list repeated here.
     for (const [key, text] of Object.entries(UNWATCHED_REASONS)) {
       expect(typeof text, `${key} must carry prose`).toBe('string');
-      expect(text.length, `${key} must not be empty`).toBeGreaterThan(20);
+      expect(text.split(/(?<=\.) /u)[0], `${key} starts with one short sentence`).toMatch(/^[A-Z].{15,120}\.$/u);
     }
   });
 });

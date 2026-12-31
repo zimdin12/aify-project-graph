@@ -43,6 +43,19 @@ describe('an anchor that names more than one symbol', () => {
     ]);
   });
 
+  it('★★★ a class and its own constructors are one name, which means the class', () => {
+    const cls = (qname, line) => ({ ...fn('Buffer', qname, line), type: 'Class' });
+    const constructors = [fn('Buffer', 'app.Buffer.Buffer', 2), fn('Buffer', 'app.Buffer.Buffer', 3)];
+    const alone = resolve('Buffer', [cls('app.Buffer', 1)]);
+    expect(resolve('Buffer', [cls('app.Buffer', 1), ...constructors]), 'the same answer as without constructors').toEqual(alone);
+    expect(alone.row.status).toBe('restamp');
+    for (const [what, symbols] of Object.entries({
+      'a function of that name beside it': [cls('app.Buffer', 1), fn('Buffer', 'app.Buffer.Buffer', 2), fn('Buffer', 'other.Buffer', 9)],
+      'two classes': [cls('app.Buffer', 1), cls('other.Buffer', 5), fn('Buffer', 'app.Buffer.Buffer', 2)],
+      'constructors without their class': constructors,
+    })) expect(resolve('Buffer', symbols).row.reasonCode, what).toBe('ambiguous_anchor');
+  });
+
   it('★★★ the posted row carries only what the service reads; the candidates are not in it', () => {
     expect(Object.keys(resolve('run', TWO_RUNS).row).sort()).toEqual(['reason', 'reasonCode', 'watchId']);
   });
