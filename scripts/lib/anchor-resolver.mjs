@@ -85,9 +85,9 @@ export const UNWATCHED_REASONS = Object.freeze({
   coverage_unknown: 'The reader did not say whether it read the whole file, so nothing is said about it. This is a fault in aify-project-graph.',
   unsupported_anchor_kind: 'A node of this kind cannot be watched here. Files can, and names in the languages that are read in full.',
   no_path: 'The node names no path inside the repository.',
-  source_unreadable: 'It was not possible to look whether this file is there.',
+  source_unreadable: 'This could not be read as a text file. It may be a picture, a folder or a path outside the repository.',
   unreadable_baseline: 'What this node was last compared with is damaged, so nothing was compared.',
-  ambiguous_anchor: 'Several symbols in this file have this name, so it is not clear which one is meant. A `resolve` question lists their full names; where these differ, write the right one on the node.',
+  ambiguous_anchor: 'Several symbols in this file have this name, so it is not clear which one is meant. A `resolve` question lists their full names; write the right one on the node. Where they share that too, point the node at the whole file.',
 });
 
 // The extraction cap the orchestrator enforces. Named once, for everything here that checks it.
@@ -115,8 +115,8 @@ const FILE_LEVEL_TYPES = Object.freeze(['File', 'Module', 'Directory', 'Document
 
 const IDENTIFIER = /[$_\p{ID_Start}][$‌‍\p{ID_Continue}]*/gu;
 
-/** In C++ and others a class and its constructors have one name, and it means the class: then only the class is left. */
-function classOfConstructors(matches) {
+/** A name that only a class and its own functions share means the class: in C++ its constructors, elsewhere a method of that name. */
+function classOverItsFunctions(matches) {
   const isFunction = ({ type }) => type === 'Function' || type === 'Method';
   const [type, ...others] = matches.filter((match) => !isFunction(match));
   const itsOwn = (match) => match.extra?.qname === `${type.extra?.qname}.${type.label}`;
@@ -308,7 +308,7 @@ export function resolveAnchor({ item, deps }) {
   // EITHER.
   if (symbols.length === 0) return unwatched(watchId, 'symbol_kind_not_modelled');
 
-  const matches = classOfConstructors(symbols.filter((n) => n.label === name || n.extra?.qname === name));
+  const matches = classOverItsFunctions(symbols.filter((n) => n.label === name || n.extra?.qname === name));
   // ⛔ MORE THAN ONE MATCH IS REFUSED, NOT RESOLVED TO THE FIRST. Two `run` methods in two classes are two symbols;
   // stamping whichever the extractor emitted first tracks one of them under a name that means both. The candidates
   // travel BESIDE the row, so a sweep posts only the fields the service reads, and a resolve call can attach them.
